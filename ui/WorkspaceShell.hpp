@@ -88,6 +88,15 @@ class WorkspaceShell {
 public:
     explicit WorkspaceShell(std::filesystem::path custom_dict_path = bos::core::SpellChecker::default_custom_dict_path())
         : custom_dict_path_(std::move(custom_dict_path)) {
+        formula_bar_buf_.fill('\0');
+        word_editor_buf_.fill('\0');
+        slide_title_buf_.fill('\0');
+        mermaid_editor_buf_.fill('\0');
+        mail_from_buf_.fill('\0');
+        mail_to_buf_.fill('\0');
+        mail_subj_buf_.fill('\0');
+        mail_body_buf_.fill('\0');
+        mail_search_buf_.fill('\0');
         (void)spell_checker_.load_custom_dictionary(custom_dict_path_);
         sync_formula_bar_from_selection();
     }
@@ -99,28 +108,6 @@ public:
 
     [[nodiscard]] const std::filesystem::path& custom_dictionary_path() const noexcept {
         return custom_dict_path_;
-    },
-            {"BriansWord - PieceTable & LaTeX Editor", ActiveApp::Word,   0.0f,  48.0f, 1280.0f, 752.0f, true},
-            {"BriansSheets - Formula Bar & Grid",      ActiveApp::Sheets, 0.0f,  48.0f, 1280.0f, 752.0f, false},
-            {"BriansSlides - Vector & Mermaid Deck",   ActiveApp::Slides, 0.0f,  48.0f, 1280.0f, 752.0f, false},
-            {"BriansMail - Inbox & Thread Viewer",     ActiveApp::Mail,   0.0f,  48.0f, 1280.0f, 752.0f, false}
-        };
-        formula_bar_buf_.fill('\0');
-        word_editor_buf_.fill('\0');
-        slide_title_buf_.fill('\0');
-        mermaid_editor_buf_.fill('\0');
-        mail_from_buf_.fill('\0');
-        mail_to_buf_.fill('\0');
-        mail_subj_buf_.fill('\0');
-        mail_body_buf_.fill('\0');
-        imap_host_buf_.fill('\0');
-        smtp_host_buf_.fill('\0');
-        mail_status_buf_.fill('\0');
-
-        std::snprintf(mail_from_buf_.data(), mail_from_buf_.size(), "brian@brians.dev");
-        std::snprintf(imap_host_buf_.data(), imap_host_buf_.size(), "imap.brians.dev");
-        std::snprintf(smtp_host_buf_.data(), smtp_host_buf_.size(), "smtp.brians.dev");
-        std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Local .bos Mail Store Ready");
     }
 
     void bind_models(WorkspaceModels models) noexcept {
