@@ -2964,6 +2964,10 @@ private:
 
 private:
     bool right_pane_focused_{false};
+
+private:
+    bool live_chart_enabled_{false};
+    bos::sheets::LiveChartSeries live_chart_;
 };
 
 } // namespace bos::ui
