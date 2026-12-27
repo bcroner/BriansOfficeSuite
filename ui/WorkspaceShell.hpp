@@ -2129,6 +2129,21 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            {
+                const auto theme_pal = slide_master_palette();
+                const int32_t anim_dx = slide_animator_.compute_offset_x(1200);
+                fb.fill_rect(28 + anim_dx, 72, 1224, 520, theme_pal.canvas_bg_argb);
+                fb.fill_rect(28 + anim_dx, 72, 1224, 54, theme_pal.header_bg_argb);
+                fb.stroke_rect(28 + anim_dx, 72, 1224, 520, theme_pal.border_argb);
+                if (theme_pal.draw_blueprint_grid) {
+                    for (int32_t gx = 60; gx < 1240; gx += 40) {
+                        fb.fill_rect(gx + anim_dx, 126, 1, 464, 0xFF1E3A8AU);
+                    }
+                    for (int32_t gy = 150; gy < 580; gy += 40) {
+                        fb.fill_rect(30 + anim_dx, gy, 1220, 1, 0xFF1E3A8AU);
+                    }
+                }
+            }
             if (presenter_view_open_) {
                 const int32_t py = static_cast<int32_t>(fb.height()) - 170;
                 fb.fill_rect(28, py, static_cast<int32_t>(fb.width()) - 56, 140, 0xFF311042U);
@@ -2626,6 +2641,9 @@ private:
 private:
     bos::core::CrashRecoveryDaemon recovery_daemon_;
     bool pending_crash_recovery_{false};
+
+private:
+    bos::slides::SlideThemeKind active_slide_theme_{bos::slides::SlideThemeKind::DarkNebula};
 };
 
 } // namespace bos::ui
