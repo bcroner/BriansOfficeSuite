@@ -1906,6 +1906,12 @@ private:
     size_t selection_anchor_row_{0};
     bool dragging_sheet_range_{false};
     std::vector<bos::sheets::ConditionalFormatRule> cond_format_rules_;
+
+private:
+    size_t frozen_rows_{0};
+    uint32_t frozen_cols_{0};
+    size_t sheet_scroll_row_{0};
+    uint32_t sheet_scroll_col_{0};
 };
 
 } // namespace bos::ui
