@@ -159,6 +159,39 @@ public:
             return std::atan(*x);
         }
 
+        if (fn == "FACT" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value() || *x < 0.0 || *x > 170.0) return std::nullopt;
+            const int n = static_cast<int>(std::trunc(*x));
+            double res = 1.0;
+            for (int i = 2; i <= n; ++i) res *= static_cast<double>(i);
+            return res;
+        }
+
+        if ((fn == "COMBIN" || fn == "PERMUT") && args.size() == 2) {
+            const auto n_opt = resolve_scalar_number(args[0], default_store, resolver);
+            const auto k_opt = resolve_scalar_number(args[1], default_store, resolver);
+            if (!n_opt.has_value() || !k_opt.has_value()) return std::nullopt;
+            const int n = static_cast<int>(std::trunc(*n_opt));
+            const int k = static_cast<int>(std::trunc(*k_opt));
+            if (n < 0 || k < 0 || k > n) return std::nullopt;
+
+            if (fn == "PERMUT") {
+                double res = 1.0;
+                for (int i = 0; i < k; ++i) {
+                    res *= static_cast<double>(n - i);
+                }
+                return std::isfinite(res) ? std::optional<double>(res) : std::nullopt;
+            }
+
+            const int r = std::min(k, n - k);
+            double res = 1.0;
+            for (int i = 1; i <= r; ++i) {
+                res = (res * static_cast<double>(n - r + i)) / static_cast<double>(i);
+            }
+            return std::isfinite(res) ? std::optional<double>(res) : std::nullopt;
+        }
+
         return std::nullopt;
     }
 
