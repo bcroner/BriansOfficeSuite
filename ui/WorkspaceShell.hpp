@@ -212,7 +212,13 @@ public:
         if (models_.word_doc) {
             ok |= recovery_daemon_.write_slot_with("word", [&](const auto& p) { return write_doc_bos(p, *models_.word_doc); });
         }
-        ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) { return write_doc_bos(p, workbook_); });
+        ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) {
+            const auto raw = workbook_.serialize_raw();
+            std::ofstream out(p, std::ios::binary);
+            if (!out) return false;
+            out.write(reinterpret_cast<const char*>(raw.data()), static_cast<std::streamsize>(raw.size()));
+            return out.good();
+        });
         if (models_.slide_deck) {
             ok |= recovery_daemon_.write_slot_with("slides", [&](const auto& p) { return write_doc_bos(p, *models_.slide_deck); });
         }
@@ -237,7 +243,12 @@ public:
                 restored = true;
             }
         }
-        if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) { return read_doc_bos(p, workbook_); })) {
+        if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) {
+            std::ifstream in(p, std::ios::binary);
+            if (!in) return false;
+            std::vector<uint8_t> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            return workbook_.deserialize_raw(raw);
+        })) {
             models_.sheet_store = &workbook_.active_sheet().store;
             recalculate_cross_sheet_cascade();
             sync_formula_bar_from_selection();
@@ -2162,7 +2173,8 @@ public:
                 }
             }
         }
-                                if (pending_crash_recovery_) {
+                        #if defined(BOS_HAS_IMGUI)
+        if (pending_crash_recovery_) {
             ImGui::TextColored(ImVec4(0.98f, 0.75f, 0.14f, 1.0f),
                                "Crash Recovery: Unsaved .bos workspace snapshot detected!");
             ImGui::SameLine();
@@ -2175,6 +2187,7 @@ public:
             }
             ImGui::Separator();
         }
+#endif
 
 if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
