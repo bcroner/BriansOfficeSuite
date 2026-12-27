@@ -5,6 +5,95 @@
 namespace bos::core {
 class PDFExporter {
 public:
+
+    // Exports a multi-page landscape PDF (one PDF page per slide, vector shapes + Mermaid labels)
+    static bool export_slides_pdf(const bos::slides::SlideDeckDocument& deck,
+                                  const std::filesystem::path& filepath) {
+        std::ofstream out(filepath, std::ios::binary);
+        if (!out) return false;
+
+        const auto& slides = deck.slides();
+        const size_t page_count = std::max<size_t>(1, slides.size());
+
+        std::vector<size_t> offsets;
+        auto write_obj = [&](size_t id, const std::string& body) {
+            if (offsets.size() <= id) offsets.resize(id + 1, 0);
+            offsets[id] = static_cast<size_t>(out.tellp());
+            out << id << " 0 obj\n" << body << "\nendobj\n";
+        };
+
+        out << "%PDF-1.4\n";
+        // Obj 1: Catalog, Obj 2: Pages, Obj 3: Helvetica Font
+        write_obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+
+        std::string kids_refs;
+        for (size_t i = 0; i < page_count; ++i) {
+            const size_t page_obj_id = 4 + i * 2;
+            if (i > 0) kids_refs += " ";
+            kids_refs += std::to_string(page_obj_id) + " 0 R";
+        }
+        write_obj(2, "<< /Type /Pages /Kids [" + kids_refs + "] /Count " + std::to_string(page_count) + " >>");
+        write_obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+
+        for (size_t i = 0; i < page_count; ++i) {
+            const size_t page_obj_id = 4 + i * 2;
+            const size_t stream_obj_id = 5 + i * 2;
+
+            std::string stream;
+            if (i < slides.size()) {
+                const auto& slide = slides[i];
+                stream += "BT /F1 20 Tf 48 540 Td (" + escape_pdf_str(slide.title) + ") Tj ET\n";
+                for (const auto& el : slide.elements) {
+                    const float px = 48.0f + el.position.x * 0.55f;
+                    const float py = 500.0f - el.position.y * 0.55f;
+                    if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
+                        const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(el.content, el.position);
+                        for (const auto& node : scene.nodes) {
+                            const float nx = 48.0f + node.position.x * 0.55f;
+                            const float ny = 500.0f - node.position.y * 0.55f;
+                            stream += std::to_string(nx) + " " + std::to_string(ny - 24.0f) + " 110 28 re S\n";
+                            stream += "BT /F1 10 Tf " + std::to_string(nx + 6.0f) + " " + std::to_string(ny - 14.0f) +
+                                      " Td (" + escape_pdf_str(node.label) + ") Tj ET\n";
+                        }
+                    } else {
+                        stream += std::to_string(px) + " " + std::to_string(py - 30.0f) + " 160 32 re S\n";
+                        stream += "BT /F1 11 Tf " + std::to_string(px + 6.0f) + " " + std::to_string(py - 18.0f) +
+                                  " Td (" + escape_pdf_str(el.content) + ") Tj ET\n";
+                    }
+                }
+            } else {
+                stream += "BT /F1 18 Tf 48 540 Td (Empty Presentation) Tj ET\n";
+            }
+
+            write_obj(page_obj_id,
+                      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] "
+                      "/Resources << /Font << /F1 3 0 R >> >> /Contents " +
+                      std::to_string(stream_obj_id) + " 0 R >>");
+            write_obj(stream_obj_id,
+                      "<< /Length " + std::to_string(stream.size()) + " >>\nstream\n" + stream + "endstream");
+        }
+
+        const size_t xref_pos = static_cast<size_t>(out.tellp());
+        out << "xref\n0 " << offsets.size() << "\n";
+        out << "0000000000 65535 f \n";
+        for (size_t id = 1; id < offsets.size(); ++id) {
+            char line[32];
+            std::snprintf(line, sizeof(line), "%010zu 00000 n \n", offsets[id]);
+            out << line;
+        }
+        out << "trailer\n<< /Size " << offsets.size() << " /Root 1 0 R >>\n";
+        out << "startxref\n" << xref_pos << "\n%%EOF\n";
+        return out.good();
+    }
+    static std::string escape_pdf_str(std::string_view sv) {
+        std::string out;
+        out.reserve(sv.size());
+        for (char c : sv) {
+            if (c == '(' || c == ')' || c == '\\') out.push_back('\\');
+            if (c >= 0x20 && c <= 0x7E) out.push_back(c);
+        }
+        return out;
+    }
     static bool export_pdfa(const DocumentBase& doc, const std::filesystem::path& output_path);
 };
 } // namespace bos::core

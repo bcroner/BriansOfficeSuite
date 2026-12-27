@@ -100,6 +100,9 @@ public:
 
     void bind_models(WorkspaceModels models) noexcept {
         models_ = models;
+        if (!models_.sheet_store) {
+            models_.sheet_store = &workbook_.active_sheet().store;
+        }
         sync_formula_bar_from_selection();
         sync_word_buffer_from_model();
         sync_slide_buffers_from_model();
@@ -175,6 +178,28 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- Multi-Sheet Workbook Tabs (Sheet1, Sheet2, + Add Sheet) ---
+    size_t add_sheet_tab(std::string name = "") {
+        const size_t idx = workbook_.add_sheet(std::move(name));
+        models_.sheet_store = &workbook_.active_sheet().store;
+        sync_formula_bar_from_selection();
+        return idx;
+    }
+
+    bool select_sheet_tab(size_t index) {
+        if (!workbook_.select_sheet(index)) return false;
+        models_.sheet_store = &workbook_.active_sheet().store;
+        sync_formula_bar_from_selection();
+        return true;
+    }
+
+    [[nodiscard]] const bos::sheets::WorkbookStore& workbook() const noexcept { return workbook_; }
+
+    bool export_slides_to_pdf(const std::filesystem::path& filepath = "BriansSlides_Export.pdf") const {
+        if (!models_.slide_deck) return false;
+        return bos::core::PDFExporter::export_slides_pdf(*models_.slide_deck, filepath);
     }
 
     // --- Native .bos Container Save / Open Dialogs (Cmd+S / Cmd+O) ---
@@ -481,6 +506,19 @@ public:
                 commit_word_editor_text(word_editor_buf_.data());
             }
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            for (size_t s = 0; s < workbook_.sheet_count(); ++s) {
+                if (s > 0) ImGui::SameLine();
+                const bool is_cur = (workbook_.active_index() == s);
+                if (ImGui::Selectable(workbook_.sheets()[s].name.c_str(), is_cur, 0, ImVec2(90, 0))) {
+                    select_sheet_tab(s);
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("+ Add Sheet", ImVec2(105, 0))) {
+                add_sheet_tab();
+            }
+            ImGui::Separator();
+
             if (ImGui::CollapsingHeader("BriansDB (.bdb) Browser & Visual Query Builder")) {
                 if (ImGui::Button("Scan .bdb Files", ImVec2(140, 0))) {
                     refresh_bdb_browser(bdb_scan_dir_);
@@ -607,6 +645,10 @@ public:
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
             if (ImGui::Button("+ Add Slide", ImVec2(110, 0))) {
                 add_new_slide("New Slide", "graph TD; A[Start] --> B[End];");
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
+                export_slides_to_pdf("BriansSlides_Export.pdf");
             }
             ImGui::SameLine();
             if (ImGui::Button("< Prev", ImVec2(75, 0)) && active_slide_idx_ > 0) {
@@ -835,6 +877,12 @@ public:
             word_caret_pos_ = std::min(word_caret_pos_, doc_str.size());
             fb.draw_text_with_caret(28, 72, doc_str, word_caret_pos_, caret_on, 0xFFE8EEF8U, 0xFF00E5FFU, 1);
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            for (size_t s = 0; s < std::min<size_t>(workbook_.sheet_count(), 6); ++s) {
+                const int32_t sx = 540 + static_cast<int32_t>(s) * 96;
+                const bool cur = (workbook_.active_index() == s);
+                fb.fill_rect(sx, 58, 90, 22, cur ? 0xFF059669U : 0xFF1E293BU);
+                fb.draw_text(sx + 10, 61, workbook_.sheets()[s].name, 0xFFFFFFFFU, 1);
+            }
             fb.draw_text(28, 64, "Formula: " + std::string(formula_bar_buf_.data()), 0xFF6EE7B7U, 1);
             for (int r = 0; r < 10; ++r) {
                 for (int c = 0; c < 6; ++c) {
@@ -1135,6 +1183,7 @@ private:
     bool dragging_slide_element_{false};
     float drag_offset_x_{0.0f};
     float drag_offset_y_{0.0f};
+    bos::sheets::WorkbookStore workbook_{};
     bos::sheets::SheetChartSpec active_chart_spec_{};
     bool has_active_chart_{false};
     std::filesystem::path bdb_scan_dir_{"."};

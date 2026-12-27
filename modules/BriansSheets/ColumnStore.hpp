@@ -275,4 +275,42 @@ private:
     std::unordered_map<uint32_t, std::unordered_map<size_t, std::string>> string_cols_;
 };
 
+
+struct SheetTab {
+    std::string name{"Sheet1"};
+    ColumnStore store;
+};
+
+class WorkbookStore {
+public:
+    WorkbookStore() {
+        tabs_.push_back({"Sheet1", ColumnStore{}});
+    }
+
+    size_t add_sheet(std::string name = "") {
+        if (name.empty()) {
+            name = "Sheet" + std::to_string(tabs_.size() + 1);
+        }
+        tabs_.push_back({std::move(name), ColumnStore{}});
+        active_idx_ = tabs_.size() - 1;
+        return active_idx_;
+    }
+
+    bool select_sheet(size_t index) noexcept {
+        if (index >= tabs_.size()) return false;
+        active_idx_ = index;
+        return true;
+    }
+
+    [[nodiscard]] size_t active_index() const noexcept { return active_idx_; }
+    [[nodiscard]] size_t sheet_count() const noexcept { return tabs_.size(); }
+    [[nodiscard]] SheetTab& active_sheet() noexcept { return tabs_[active_idx_]; }
+    [[nodiscard]] const SheetTab& active_sheet() const noexcept { return tabs_[active_idx_]; }
+    [[nodiscard]] const std::vector<SheetTab>& sheets() const noexcept { return tabs_; }
+
+private:
+    std::vector<SheetTab> tabs_;
+    size_t active_idx_{0};
+};
+
 } // namespace bos::sheets

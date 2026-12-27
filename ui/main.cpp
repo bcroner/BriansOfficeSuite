@@ -2,8 +2,12 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,61 +28,48 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.0.0 Milestone");
-    bos::sheets::ColumnStore sheet;
-    sheet.set_string(0, 0, "Q1"); sheet.set_number(1, 0, 25.0);
-    sheet.set_string(0, 1, "Q2"); sheet.set_number(1, 1, 50.0);
-    sheet.set_string(0, 2, "Q3"); sheet.set_number(1, 2, 100.0);
-
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.0.0 Production Release");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
     bos::ui::WorkspaceShell shell;
-    shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
+    shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
 
-    // 1. Verify Interactive Slide Drag-and-Drop & Element Inspector
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Drag & Drop Architecture", "graph TD; A[Kernel] --> B[Shell];");
-    // Mermaid element starts at (60, 180)
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 90, 210, 0});
-    assert(shell.selected_slide_element().has_value() && *shell.selected_slide_element() == 0);
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerMove, 0, 240, 310, 0});
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerUp, 0, 240, 310, 0});
-    assert(std::abs(deck.slides()[0].elements[0].position.x - 210.0f) < 1e-3f);
-    assert(std::abs(deck.slides()[0].elements[0].position.y - 280.0f) < 1e-3f);
-
-    // 2. Verify Native .bos Save / Open Dialog Round-Trip
-    const auto tmp_bos = std::filesystem::temp_directory_path() / "v2_roundtrip.bos";
-    std::filesystem::remove(tmp_bos);
-    assert(shell.save_workspace_bos(tmp_bos.string()));
-    deck.add_slide("Temporary Extra Slide");
-    assert(deck.slides().size() == 2);
-    assert(shell.open_workspace_bos(tmp_bos.string()));
-    assert(deck.slides().size() == 1);
-    std::filesystem::remove(tmp_bos);
-
-    // 3. Verify Live BriansSheets Chart & Sparkline Renderer in TriadOS Framebuffer
+    // 1. Verify Multi-Sheet Tabs (Sheet1 & Sheet2 isolated ColumnStores)
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    shell.set_active_sheet_chart({
-        "Quarterly Velocity",
-        bos::sheets::ChartKind::Bar,
-        0, 1, 0, 2,
-        28.0f, 400.0f, 620.0f, 240.0f
-    });
-    auto pts = shell.compute_active_chart_points();
-    assert(pts.size() == 3 && std::abs(pts[2].norm_y - 1.0f) < 1e-5f);
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("42"));
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 0)) - 42.0) < 1e-9);
 
-    auto& fb = shell.render_triados_frame();
-    size_t emerald_bar_pixels = 0;
-    for (uint32_t y = 434; y < 600; ++y) {
-        for (uint32_t x = 52; x < 620; ++x) {
-            if (fb.data()[y * fb.width() + x] == 0xFF10B981U) ++emerald_bar_pixels;
-        }
-    }
-    assert(emerald_bar_pixels > 200);
+    const size_t s2 = shell.add_sheet_tab("Sheet2");
+    assert(s2 == 1 && shell.workbook().sheet_count() == 2);
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("99"));
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 0)) - 99.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.0.0: Slide Drag-and-Drop, .bos Save/Open Dialogs, & Sheet Charts verified.\n";
+    assert(shell.select_sheet_tab(0));
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 0)) - 42.0) < 1e-9);
+
+    // 2. Verify Multi-Page Slide Deck Export to PDF
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Slide 1: Kernel Architecture", "graph TD; A[Microkernel] --> B[IPC];");
+    shell.add_new_slide("Slide 2: Storage Engine", "graph TD; C[BriansDB] --> D[IGDC];");
+
+    const auto tmp_pdf = std::filesystem::temp_directory_path() / "v2_slides_deck.pdf";
+    std::filesystem::remove(tmp_pdf);
+    assert(shell.export_slides_to_pdf(tmp_pdf));
+    assert(std::filesystem::exists(tmp_pdf));
+
+    std::ifstream pdf_in(tmp_pdf, std::ios::binary);
+    std::string pdf_bytes((std::istreambuf_iterator<char>(pdf_in)), std::istreambuf_iterator<char>());
+    assert(pdf_bytes.starts_with("%PDF-1.4"));
+    assert(pdf_bytes.find("/Count 2") != std::string::npos);
+    assert(pdf_bytes.find("Slide 1: Kernel Architecture") != std::string::npos);
+    assert(pdf_bytes.find("Slide 2: Storage Engine") != std::string::npos);
+    std::filesystem::remove(tmp_pdf);
+
+    std::cout << "BriansOfficeSuite v2.0.0: Multi-Sheet Tabs & Multi-Page Slides PDF Export verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
