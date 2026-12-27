@@ -1324,6 +1324,16 @@ public:
     [[nodiscard]] size_t word_caret_position() const noexcept { return word_caret_pos_; }
 
 private:
+    [[nodiscard]] std::string inspect_workbook_cell_text(size_t sheet_idx, uint32_t col, size_t row) const {
+        if (sheet_idx >= workbook_.sheet_count()) return {};
+        const std::string key = make_sheet_cell_key(sheet_idx, col, row);
+        auto fit = workbook_formulas_.find(key);
+        if (fit != workbook_formulas_.end()) return fit->second;
+        const auto val = workbook_.sheets()[sheet_idx].store.get_cell(col, row);
+        if (std::holds_alternative<std::string>(val)) return std::get<std::string>(val);
+        return {};
+    }
+
     [[nodiscard]] static std::string make_sheet_cell_key(size_t sheet_idx, uint32_t col, size_t row) {
         return std::to_string(sheet_idx) + ":" + std::to_string(col) + ":" + std::to_string(row);
     }
