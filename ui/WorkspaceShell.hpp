@@ -455,6 +455,42 @@ public:
         Drafts  = 3
     };
 
+    // --- BriansMail Message Priority Flag (High / Normal / Low) & Priority Filter ---
+    enum class MailPriority : uint8_t {
+        Normal = 0,
+        High   = 1,
+        Low    = 2
+    };
+
+    enum class MailPriorityFilter : uint8_t {
+        All        = 0,
+        HighOnly   = 1,
+        NormalOnly = 2,
+        LowOnly    = 3
+    };
+
+    void set_mail_priority(size_t store_msg_index, MailPriority priority) {
+        if (priority == MailPriority::Normal) {
+            mail_priorities_.erase(store_msg_index);
+        } else {
+            mail_priorities_[store_msg_index] = priority;
+        }
+    }
+
+    [[nodiscard]] MailPriority mail_priority(size_t store_msg_index) const {
+        const auto it = mail_priorities_.find(store_msg_index);
+        return (it != mail_priorities_.end()) ? it->second : MailPriority::Normal;
+    }
+
+    void set_mail_priority_filter(MailPriorityFilter filter) noexcept {
+        active_mail_priority_filter_ = filter;
+        selected_mail_idx_ = 0;
+    }
+
+    [[nodiscard]] MailPriorityFilter mail_priority_filter() const noexcept {
+        return active_mail_priority_filter_;
+    }
+
     // --- BriansMail Drafts Folder & Auto-Save Drafts ---
     struct MailDraft {
         uint64_t id{0};
@@ -715,6 +751,10 @@ public:
             } else {
                 if (is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
             }
+            const MailPriority p = mail_priority(i);
+            if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
+            if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
+            if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
             out.push_back(m);
         }
         return out;
@@ -2881,6 +2921,15 @@ public:
             if (ImGui::SmallButton("Reply")) (void)reply_to_selected_mail();
             ImGui::SameLine();
             if (ImGui::SmallButton("Forward")) (void)forward_selected_mail();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Priority: High")) set_mail_priority(selected_mail_idx_, MailPriority::High);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Priority: Low")) set_mail_priority(selected_mail_idx_, MailPriority::Low);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Filter: High Only")) {
+                set_mail_priority_filter(active_mail_priority_filter_ == MailPriorityFilter::HighOnly
+                    ? MailPriorityFilter::All : MailPriorityFilter::HighOnly);
+            }
             ImGui::Text("Unread Badges -> Inbox: %zu | Starred: %zu | Sent: %zu",
                         unread_mail_count(MailFolder::Inbox),
                         unread_mail_count(MailFolder::Starred),
@@ -3845,6 +3894,10 @@ private:
 
 private:
     std::unordered_map<size_t, SlideLayoutKind> slide_layouts_;
+
+private:
+    std::unordered_map<size_t, MailPriority> mail_priorities_;
+    MailPriorityFilter active_mail_priority_filter_{MailPriorityFilter::All};
 };
 
 } // namespace bos::ui
