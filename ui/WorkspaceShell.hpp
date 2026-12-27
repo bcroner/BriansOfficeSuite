@@ -1,3 +1,5 @@
+#include "ConditionalFormatting.hpp"
+#include "DateFormulaFunctions.hpp"
 #include "CellValidation.hpp"
 #include "MathFormulaFunctions.hpp"
 #include "HtmlExporter.hpp"
@@ -1958,6 +1960,17 @@ public:
         }
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto date_res = bos::sheets::DateFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                date_res.has_value()) {
+                if (std::holds_alternative<std::string>(*date_res)) {
+                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*date_res));
+                } else if (std::holds_alternative<double>(*date_res)) {
+                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*date_res));
+                }
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto math_res = bos::sheets::MathFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 math_res.has_value()) {
                 models_.sheet_store->set_number(selected_col_, selected_row_, *math_res);
@@ -2797,6 +2810,13 @@ public:
             word_caret_pos_ = std::min(word_caret_pos_, doc_str.size());
             fb.draw_text_with_caret(28, 72, doc_str, word_caret_pos_, caret_on, 0xFFE8EEF8U, 0xFF00E5FFU, 1);
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            for (size_t r = 0; r < 12; ++r) {
+                for (uint32_t c = 0; c < 6; ++c) {
+                    if (const auto bg = cell_conditional_bg_color(c, r); bg.has_value()) {
+                        fb.fill_rect(48 + static_cast<int32_t>(c) * 116, 128 + static_cast<int32_t>(r) * 28, 112, 24, *bg);
+                    }
+                }
+            }
             if (live_chart_enabled_ && !live_chart_.points.empty()) {
                 const int32_t cx = 780;
                 const int32_t cy = 120;
@@ -3487,6 +3507,9 @@ private:
 
 private:
     bos::sheets::CellValidationStore cell_validation_;
+
+private:
+    bos::sheets::ConditionalFormatStore cond_formats_;
 };
 
 } // namespace bos::ui
