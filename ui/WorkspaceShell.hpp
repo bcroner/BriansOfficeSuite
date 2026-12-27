@@ -2883,6 +2883,9 @@ private:
     bool command_palette_open_{false};
     std::array<char, 128> command_palette_buf_{};
     std::vector<PaletteCommand> filtered_palette_cmds_;
+
+private:
+    bool right_pane_focused_{false};
 };
 
 } // namespace bos::ui
