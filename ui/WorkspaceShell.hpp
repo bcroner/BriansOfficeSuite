@@ -213,10 +213,10 @@ public:
             ok |= recovery_daemon_.write_slot_with("word", [&](const auto& p) { return write_doc_bos(p, *models_.word_doc); });
         }
         ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) {
-            const auto raw = workbook_.serialize_raw();
+            const std::string csv = export_active_sheet_csv();
             std::ofstream out(p, std::ios::binary);
             if (!out) return false;
-            out.write(reinterpret_cast<const char*>(raw.data()), static_cast<std::streamsize>(raw.size()));
+            out.write(csv.data(), static_cast<std::streamsize>(csv.size()));
             return out.good();
         });
         if (models_.slide_deck) {
@@ -246,8 +246,8 @@ public:
         if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) {
             std::ifstream in(p, std::ios::binary);
             if (!in) return false;
-            std::vector<uint8_t> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            return workbook_.deserialize_raw(raw);
+            std::string csv((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            return import_csv_into_active_sheet(csv);
         })) {
             models_.sheet_store = &workbook_.active_sheet().store;
             recalculate_cross_sheet_cascade();
