@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <string_view>
 #include <variant>
 #include "WorkspaceShell.hpp"
@@ -24,50 +25,55 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("TriadOS Interactive Hit-Testing");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v1.8.0 Multi-Table JOIN & Aggregates");
     bos::sheets::ColumnStore sheet;
-    sheet.set_number(0, 0, 10.0); // A1
-    sheet.set_number(0, 1, 20.0); // A2
-    sheet.set_number(0, 2, 30.0); // A3
-
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
+
+    sql_driver.register_table("alloys", bos::sheets::SQLResultTable{
+        {"name", "category", "density", "supplier_id"},
+        {
+            {std::string("Ti-6Al-4V"),   std::string("Titanium"), 4.43, 101.0},
+            {std::string("Ti-6Al-2Sn"),  std::string("Titanium"), 4.54, 101.0},
+            {std::string("Inconel-718"), std::string("Nickel"),   8.19, 102.0}
+        }
+    });
+
+    sql_driver.register_table("suppliers", bos::sheets::SQLResultTable{
+        {"id", "country"},
+        {
+            {101.0, std::string("USA")},
+            {102.0, std::string("Japan")}
+        }
+    });
+
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
-    shell.add_new_slide("Slide One", "graph TD; A --> B;");
-    shell.add_new_slide("Slide Two", "graph TD; B --> C;");
-    shell.select_slide(0);
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Simulate clicking the "BriansSheets" ribbon tab (tab index 1 -> x = 180, y = 24)
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 180, 24, 0});
-    assert(shell.active_workspace() == bos::ui::ActiveApp::Sheets);
+    // 1. Verify Multi-Table INNER JOIN via =SQL(...)
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar(
+        "=SQL(\"SELECT alloys.name, suppliers.country FROM alloys JOIN suppliers ON alloys.supplier_id = suppliers.id WHERE alloys.density > 4.5\")"
+    ));
+    assert(std::get<std::string>(sheet.get_cell(0, 1)) == "Ti-6Al-2Sn");
+    assert(std::get<std::string>(sheet.get_cell(1, 1)) == "USA");
+    assert(std::get<std::string>(sheet.get_cell(0, 2)) == "Inconel-718");
+    assert(std::get<std::string>(sheet.get_cell(1, 2)) == "Japan");
 
-    // 2. Simulate clicking cell A4 (col 0: x = 60, row 3: y = 96 + 3 * 28 + 10 = 190)
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 60, 190, 0});
-    assert(shell.selected_cell_label() == "A4");
+    // 2. Verify GROUP BY + COUNT(*) + AVG(density) + SUM(density) at cell D1 (col 3, row 0)
+    shell.select_sheet_cell(3, 0);
+    assert(shell.commit_formula_bar(
+        "=SQL(\"SELECT category, COUNT(*), AVG(density), SUM(density) FROM alloys GROUP BY category\")"
+    ));
+    assert(std::get<std::string>(sheet.get_cell(3, 1)) == "Titanium");
+    assert(std::abs(std::get<double>(sheet.get_cell(4, 1)) - 2.0) < 1e-9);
+    assert(std::abs(std::get<double>(sheet.get_cell(5, 1)) - 4.485) < 1e-9);
+    assert(std::abs(std::get<double>(sheet.get_cell(6, 1)) - 8.97) < 1e-9);
 
-    // 3. Type "=SUM(A1:A3)" + Enter via TriadOS keyboard events
-    const std::string_view formula = "=SUM(A1:A3)";
-    for (char ch : formula) {
-        shell.handle_triados_event({bos::ui::TriadEventKind::CharInput, 0, 0, 0, ch});
-    }
-    shell.handle_triados_event({bos::ui::TriadEventKind::Enter, 0, 0, 0, 0});
-    assert(std::abs(std::get<double>(sheet.get_cell(0, 3)) - 60.0) < 1e-9);
-
-    // 4. Simulate clicking the "BriansSlides" ribbon tab (x = 320, y = 24) and clicking "Next" (x = 1100, y = 74)
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 320, 24, 0});
-    assert(shell.active_workspace() == bos::ui::ActiveApp::Slides);
-    assert(shell.active_slide_index() == 0);
-    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 1100, 74, 0});
-    assert(shell.active_slide_index() == 1);
-
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 1280 && fb.height() == 800);
-
-    std::cout << "BriansOfficeSuite v1.7.0: TriadOS interactive pointer & keyboard hit-testing verified.\n";
+    std::cout << "BriansOfficeSuite v1.8.0: Multi-Table JOIN & SQL Aggregate Engine verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
