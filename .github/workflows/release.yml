@@ -1,4 +1,4 @@
-name: BriansOfficeSuite Release
+name: BriansOfficeSuite Release & Homebrew Bottle
 
 on:
   push:
@@ -38,6 +38,58 @@ jobs:
           name: macos-release
           path: dist/BriansOfficeSuite-*-macOS.dmg
 
+  build-macos-bottle:
+    runs-on: macos-14
+    outputs:
+      bottle_sha: ${{ steps.bottle.outputs.BOTTLE_SHA }}
+      bottle_file: ${{ steps.bottle.outputs.BOTTLE_FILE }}
+    steps:
+      - name: Checkout BriansOfficeSuite
+        uses: actions/checkout@v4
+
+      - name: Extract Version Tag
+        id: meta
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & Package Apple Silicon Homebrew Bottle
+        id: bottle
+        env:
+          VER: ${{ steps.meta.outputs.VERSION }}
+        run: |
+          CELLAR_PREFIX="/opt/homebrew/Cellar/brians-office-suite/${VER}"
+          STAGE_DIR="$PWD/bottle_stage/brians-office-suite/${VER}"
+          mkdir -p "${STAGE_DIR}/bin" "${STAGE_DIR}/Applications"
+
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="${CELLAR_PREFIX}" \
+            -DBOS_USE_SYSTEM_BRIANSDB=OFF \
+            -DBOS_BUILD_MACOS_BUNDLE=ON
+          cmake --build build --config Release -j4
+
+          cp -R build/BriansOfficeSuite.app "${STAGE_DIR}/Applications/"
+          cp build/bos-cli "${STAGE_DIR}/bin/"
+          cp README.md "${STAGE_DIR}/"
+
+          cat << WRAPPER > "${STAGE_DIR}/bin/BriansOfficeSuite"
+          #!/bin/bash
+          exec "${CELLAR_PREFIX}/Applications/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite" "\$@"
+          WRAPPER
+          chmod +x "${STAGE_DIR}/bin/BriansOfficeSuite"
+
+          BOTTLE_NAME="brians-office-suite--${VER}.arm64_sonoma.bottle.tar.gz"
+          mkdir -p dist
+          tar -czf "dist/${BOTTLE_NAME}" -C bottle_stage brians-office-suite
+          BOTTLE_SHA=$(shasum -a 256 "dist/${BOTTLE_NAME}" | awk '{print $1}')
+
+          echo "BOTTLE_FILE=${BOTTLE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "BOTTLE_SHA=${BOTTLE_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Apple Silicon Bottle Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-bottle
+          path: dist/*.bottle.tar.gz
+
   build-linux-tarball:
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +128,7 @@ jobs:
           path: dist/BriansOfficeSuite-*-Linux-x86_64.tar.gz
 
   publish-github-release:
-    needs: [build-macos-dmg, build-linux-tarball]
+    needs: [build-macos-dmg, build-macos-bottle, build-linux-tarball]
     runs-on: ubuntu-latest
     steps:
       - name: Download Built Artifacts
@@ -90,11 +142,101 @@ jobs:
           cd release-assets
           sha256sum * > SHA256SUMS.txt
 
-      - name: Create GitHub Release & Attach Binaries
+      - name: Create GitHub Release & Attach Binaries & Bottle
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             release-assets/BriansOfficeSuite-*-macOS.dmg
             release-assets/BriansOfficeSuite-*-Linux-x86_64.tar.gz
+            release-assets/*.bottle.tar.gz
             release-assets/SHA256SUMS.txt
+
+  update-homebrew-tap:
+    needs: [build-macos-bottle, publish-github-release]
+    runs-on: ubuntu-latest
+    if: ${{ secrets.TAP_GITHUB_TOKEN != '' }}
+    steps:
+      - name: Checkout bcroner/homebrew-tap
+        uses: actions/checkout@v4
+        with:
+          repository: bcroner/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: homebrew-tap
+
+      - name: Bump Formula Version, Source SHA-256, & Apple Silicon Bottle Block
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          BOTTLE_SHA: ${{ needs.build-macos-bottle.outputs.bottle_sha }}
+        run: |
+          python3 - << 'PY'
+          import hashlib
+          import os
+          import urllib.request
+          from pathlib import Path
+
+          tag = os.environ["TAG_NAME"]
+          bottle_sha = os.environ["BOTTLE_SHA"]
+          repo = "bcroner/BriansOfficeSuite"
+          gh = "https://github." + "com/" + repo
+          tar_url = f"{gh}/archive/refs/tags/{tag}.tar.gz"
+          root_url = f"{gh}/releases/download/{tag}"
+          sha = hashlib.sha256(urllib.request.urlopen(tar_url).read()).hexdigest()
+
+          formula = f'''class BriansOfficeSuite < Formula
+            desc "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression"
+            homepage "{gh}"
+            url "{tar_url}"
+            sha256 "{sha}"
+            license "GPL-3.0-or-later"
+            head "{gh}.git", branch: "main"
+
+            bottle do
+              root_url "{root_url}"
+              sha256 cellar: :any_skip_relocation, arm64_sonoma: "{bottle_sha}"
+              sha256 cellar: :any_skip_relocation, arm64_sequoia: "{bottle_sha}"
+            end
+
+            depends_on "cmake" => :build
+            depends_on "openssl@3"
+            depends_on "sdl2" => :recommended
+
+            def install
+              system "cmake", "-S", ".", "-B", "build",
+                     "-DBOS_USE_SYSTEM_BRIANSDB=OFF",
+                     "-DBOS_BUILD_MACOS_BUNDLE=ON",
+                     *std_cmake_args
+              system "cmake", "--build", "build", "-j#{{ENV.make_jobs}}"
+              system "cmake", "--install", "build"
+
+              bin.write_exec_script "#{{prefix}}/Applications/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite"
+            end
+
+            def caveats
+              <<~EOS
+                To add BriansOfficeSuite.app to your macOS Applications folder and Spotlight:
+                  ln -sf "#{{opt_prefix}}/Applications/BriansOfficeSuite.app" /Applications/BriansOfficeSuite.app
+              EOS
+            end
+
+            test do
+              system "#{{bin}}/bos-cli", "--help"
+              system "#{{prefix}}/Applications/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite", "--headless"
+            end
+          end
+          '''
+          out_path = Path("homebrew-tap/Formula/brians-office-suite.rb")
+          out_path.parent.mkdir(parents=True, exist_ok=True)
+          out_path.write_text(formula)
+          PY
+
+      - name: Commit & Push Updated Bottle Formula to bcroner/homebrew-tap
+        working-directory: homebrew-tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add Formula/brians-office-suite.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "brians-office-suite ${{ github.ref_name }} (arm64 bottle)"
+            git push origin main
+          fi
