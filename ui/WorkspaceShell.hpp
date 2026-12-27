@@ -1903,8 +1903,8 @@ public:
             }
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
-                const std::string up_in = to_upper_copy(input);
-                if (up_in.starts_with("=LEN(")) {
+                const std::string low_in = to_lower_copy(input);
+                if (low_in.starts_with("=len(")) {
                     models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
                 } else {
                     models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
@@ -3406,6 +3406,9 @@ private:
 private:
     std::unordered_set<size_t> explicitly_read_mail_indices_;
     std::unordered_set<size_t> explicitly_unread_mail_indices_;
+
+private:
+    std::vector<MailContact> mail_contacts_;
 };
 
 } // namespace bos::ui
