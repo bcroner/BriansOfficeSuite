@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
-    mail_store.add_message({101, "ops@triados.org", "brian@triados.org", "Flight Brief", "Attached PDF brief.", 1735300000});
+    mail_store.add_message({"101", "ops@triados.org", "brian@triados.org", "Flight Brief", "2026-12-27T08:00:00Z", "Attached PDF brief."});
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});

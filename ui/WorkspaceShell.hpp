@@ -207,7 +207,7 @@ public:
         mail_attachments_.attach_bytes(message_id, std::move(filename), std::move(bytes), std::move(mime_type));
     }
 
-    [[nodiscard]] const std::vector<bos::mail::MailAttachment>& mail_attachments_for(uint64_t message_id) const noexcept {
+    [[nodiscard]] const std::vector<bos::mail::PackedMailAttachment>& mail_attachments_for(uint64_t message_id) const noexcept {
         return mail_attachments_.get_attachments(message_id);
     }
 

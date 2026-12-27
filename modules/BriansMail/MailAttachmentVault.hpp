@@ -14,7 +14,7 @@
 
 namespace bos::mail {
 
-struct MailAttachment {
+struct PackedMailAttachment {
     uint64_t message_id{0};
     std::string filename;
     std::string mime_type{"application/octet-stream"};
@@ -41,7 +41,7 @@ public:
             mime_type = infer_mime_type(filepath.extension().string());
         }
         attachments_[message_id].push_back(
-            MailAttachment{message_id, filepath.filename().string(), std::move(mime_type), std::move(payload)});
+            PackedMailAttachment{message_id, filepath.filename().string(), std::move(mime_type), std::move(payload)});
         return true;
     }
 
@@ -50,11 +50,11 @@ public:
                       std::vector<uint8_t> bytes,
                       std::string mime_type = "application/octet-stream") {
         attachments_[message_id].push_back(
-            MailAttachment{message_id, std::move(filename), std::move(mime_type), std::move(bytes)});
+            PackedMailAttachment{message_id, std::move(filename), std::move(mime_type), std::move(bytes)});
     }
 
-    [[nodiscard]] const std::vector<MailAttachment>& get_attachments(uint64_t message_id) const noexcept {
-        static const std::vector<MailAttachment> kEmpty;
+    [[nodiscard]] const std::vector<PackedMailAttachment>& get_attachments(uint64_t message_id) const noexcept {
+        static const std::vector<PackedMailAttachment> kEmpty;
         auto it = attachments_.find(message_id);
         return (it != attachments_.end()) ? it->second : kEmpty;
     }
@@ -105,7 +105,7 @@ public:
         uint32_t count = 0;
         if (!read_u32(data, off, count) || count > 100000) return false;
 
-        std::unordered_map<uint64_t, std::vector<MailAttachment>> loaded;
+        std::unordered_map<uint64_t, std::vector<PackedMailAttachment>> loaded;
         for (uint32_t i = 0; i < count; ++i) {
             uint64_t msg_id = 0;
             std::string fname;
@@ -121,7 +121,7 @@ public:
             std::vector<uint8_t> payload(data.begin() + static_cast<ptrdiff_t>(off),
                                          data.begin() + static_cast<ptrdiff_t>(off + byte_len));
             off += byte_len;
-            loaded[msg_id].push_back(MailAttachment{msg_id, std::move(fname), std::move(mime), std::move(payload)});
+            loaded[msg_id].push_back(PackedMailAttachment{msg_id, std::move(fname), std::move(mime), std::move(payload)});
         }
         attachments_ = std::move(loaded);
         return true;
@@ -176,7 +176,7 @@ private:
         return true;
     }
 
-    std::unordered_map<uint64_t, std::vector<MailAttachment>> attachments_;
+    std::unordered_map<uint64_t, std::vector<PackedMailAttachment>> attachments_;
 };
 
 } // namespace bos::mail
