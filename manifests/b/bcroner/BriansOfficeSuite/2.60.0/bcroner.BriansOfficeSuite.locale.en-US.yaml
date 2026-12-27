@@ -1,0 +1,17 @@
+PackageIdentifier: bcroner.BriansOfficeSuite
+PackageVersion: 2.60.0
+PackageLocale: en-US
+Publisher: bcroner
+PublisherUrl: https://github.com/bcroner/BriansOfficeSuite
+PackageName: BriansOfficeSuite
+PackageUrl: https://github.com/bcroner/BriansOfficeSuite
+License: GPL-3.0-or-later
+ShortDescription: Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression
+Tags:
+  - office
+  - spreadsheet
+  - markdown
+  - pdf
+  - briansdb
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
