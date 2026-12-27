@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 0.3.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,7 +26,9 @@ if(BOS_USE_SYSTEM_BRIANSDB)
     endif()
 endif()
 
+find_package(ZLIB QUIET)
 find_package(SDL2 QUIET)
+find_package(imgui QUIET)
 
 add_library(bos_core STATIC
     core/DocumentBase.cpp
@@ -34,6 +36,9 @@ add_library(bos_core STATIC
     core/PDFExporter.cpp
 )
 target_include_directories(bos_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
+if(ZLIB_FOUND)
+    target_link_libraries(bos_core PUBLIC ZLIB::ZLIB)
+endif()
 
 add_library(bos_word STATIC modules/BriansWord/WordEngine.cpp)
 target_include_directories(bos_word PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/BriansWord")
@@ -58,4 +63,8 @@ target_link_libraries(BriansOfficeSuite PRIVATE bos_word bos_sheets bos_slides b
 if(SDL2_FOUND)
     target_include_directories(BriansOfficeSuite PRIVATE ${SDL2_INCLUDE_DIRS})
     target_link_libraries(BriansOfficeSuite PRIVATE ${SDL2_LIBRARIES})
+endif()
+
+if(imgui_FOUND)
+    target_link_libraries(BriansOfficeSuite PRIVATE imgui::imgui)
 endif()

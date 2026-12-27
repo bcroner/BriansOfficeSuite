@@ -1,23 +1,26 @@
 #pragma once
 #include "ColumnStore.hpp"
-#include <charconv>
+#include "ZipArchiveReader.hpp"
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace bos::sheets {
 
 struct ImportStats {
     size_t rows_imported{0};
     uint32_t cols_imported{0};
+    size_t sheets_imported{0};
     bool success{false};
 };
 
 class SheetImporter {
 public:
-    // Streams RFC 4180 CSV directly into ColumnStore without intermediate DOM allocation
     static ImportStats import_csv_stream(ColumnStore& store,
                                          std::istream& in,
                                          char delimiter = ',',
@@ -69,6 +72,7 @@ public:
             ++stats.rows_imported;
         }
 
+        stats.sheets_imported = 1;
         stats.success = true;
         return stats;
     }
@@ -79,7 +83,29 @@ public:
         return import_csv_stream(store, file);
     }
 
-    // Streams OpenXML worksheet XML (<row><c t="s|n"><v>...</v></c></row>) directly into ColumnStore
+    [[nodiscard]] static std::vector<std::string> parse_shared_strings_xml(std::string_view xml) {
+        std::vector<std::string> strings;
+        size_t pos = 0;
+        while ((pos = xml.find("<si>", pos)) != std::string_view::npos) {
+            size_t si_end = xml.find("</si>", pos);
+            if (si_end == std::string_view::npos) break;
+            std::string_view si_block = xml.substr(pos, si_end - pos);
+
+            std::string combined;
+            size_t t_pos = 0;
+            while ((t_pos = si_block.find("<t", t_pos)) != std::string_view::npos) {
+                size_t gt = si_block.find('>', t_pos);
+                size_t t_end = si_block.find("</t>", gt);
+                if (gt == std::string_view::npos || t_end == std::string_view::npos) break;
+                combined.append(si_block.substr(gt + 1, t_end - (gt + 1)));
+                t_pos = t_end + 4;
+            }
+            strings.push_back(std::move(combined));
+            pos = si_end + 5;
+        }
+        return strings;
+    }
+
     static ImportStats import_xlsx_worksheet_xml(ColumnStore& store,
                                                  std::string_view sheet_xml,
                                                  const std::vector<std::string>& shared_strings = {}) {
@@ -133,8 +159,54 @@ public:
             pos = row_end + 6;
         }
 
+        stats.sheets_imported = (stats.rows_imported > 0) ? 1 : 0;
         stats.success = (stats.rows_imported > 0);
         return stats;
+    }
+
+    static ImportStats import_xlsx_archive(const std::filesystem::path& xlsx_path,
+                                           std::unordered_map<std::string, ColumnStore>& out_sheets) {
+        bos::core::ZipArchiveReader zip;
+        if (!zip.open(xlsx_path)) return ImportStats{};
+
+        std::vector<std::string> shared_strings;
+        if (zip.has_entry("xl/sharedStrings.xml")) {
+            shared_strings = parse_shared_strings_xml(zip.extract_string("xl/sharedStrings.xml"));
+        }
+
+        ImportStats total{};
+        for (const auto& entry_name : zip.list_entries()) {
+            if (entry_name.starts_with("xl/worksheets/sheet") && entry_name.ends_with(".xml")) {
+                ColumnStore sheet_store;
+                auto st = import_xlsx_worksheet_xml(sheet_store, zip.extract_string(entry_name), shared_strings);
+                if (st.success) {
+                    std::string sheet_key = entry_name.substr(14, entry_name.size() - 18);
+                    out_sheets[sheet_key] = std::move(sheet_store);
+                    total.rows_imported += st.rows_imported;
+                    total.cols_imported = std::max(total.cols_imported, st.cols_imported);
+                    ++total.sheets_imported;
+                }
+            }
+        }
+        total.success = (total.sheets_imported > 0);
+        return total;
+    }
+
+    [[nodiscard]] static std::string extract_docx_text(const std::filesystem::path& docx_path) {
+        bos::core::ZipArchiveReader zip;
+        if (!zip.open(docx_path) || !zip.has_entry("word/document.xml")) return {};
+        const std::string xml = zip.extract_string("word/document.xml");
+
+        std::string text;
+        size_t pos = 0;
+        while ((pos = xml.find("<w:t", pos)) != std::string::npos) {
+            size_t gt = xml.find('>', pos);
+            size_t end_t = xml.find("</w:t>", gt);
+            if (gt == std::string::npos || end_t == std::string::npos) break;
+            text.append(xml.substr(gt + 1, end_t - (gt + 1)));
+            pos = end_t + 6;
+        }
+        return text;
     }
 };
 
