@@ -28,8 +28,14 @@ jobs:
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build Suite
+      - name: Build Suite & CLI
         run: cmake --build build --config Release -j4
 
       - name: Run Verification Suite
-        run: ./build/BriansOfficeSuite
+        run: |
+          if [ -f ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite ]; then
+            ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --headless
+          else
+            ./build/BriansOfficeSuite --headless
+          fi
+          ./build/bos-cli --help
