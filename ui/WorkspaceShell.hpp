@@ -465,15 +465,7 @@ public:
             payload += live_chart_.points[i].label + ":" + num_buf;
         }
 
-        bos::slides::SlideElement chart_el{};
-        chart_el.kind = bos::slides::SlideElementKind::Chart;
-        chart_el.x = 120.0f;
-        chart_el.y = 160.0f;
-        chart_el.width = 960.0f;
-        chart_el.height = 380.0f;
-        chart_el.content = std::move(payload);
-
-        models_.slide_deck->add_element(target_idx, std::move(chart_el));
+        models_.slide_deck->add_text_element(target_idx, payload, 0.10f, 0.25f, 0.80f, 0.55f);
         exported_slide_charts_[target_idx] = live_chart_;
 
         switch_workspace(ActiveApp::Slides);

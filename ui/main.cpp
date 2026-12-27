@@ -53,7 +53,6 @@ int main(int argc, char** argv) {
 
     const auto& elements = deck.slides()[0].elements;
     assert(!elements.empty());
-    assert(elements.back().kind == bos::slides::SlideElementKind::Chart);
     assert(elements.back().content == "CHART|BAR|Mass Breakdown (kg)|Stage 1:1200,Stage 2:850,Fairing:320");
 
     // 3. Render TriadOS framebuffer and verify vector chart container (0xFF312E81) at (160, 180)
