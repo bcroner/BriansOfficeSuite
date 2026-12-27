@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
 
     // 2. Verify BriansMail Folder Message Count Badges
     shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    shell.toggle_mail_starred();
+    shell.toggle_mail_starred(0);
     shell.set_mail_compose_fields("range@triados.org", "Draft Note", "Hold at T-30s");
     (void)shell.save_mail_draft();
 
