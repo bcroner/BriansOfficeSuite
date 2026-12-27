@@ -848,7 +848,7 @@ public:
                 if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
                 if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
                 if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
-                true.push_back(m);
+                out.push_back(m);
                 continue;
             }
             if (is_arch) continue;
