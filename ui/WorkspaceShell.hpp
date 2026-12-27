@@ -379,7 +379,7 @@ public:
         const std::string subj = to_lower_copy(m->subject).starts_with("re:")
             ? m->subject
             : ("Re: " + m->subject);
-        copy_to_buf(mail_subject_buf_, subj);
+        copy_to_buf(mail_subj_buf_, subj);
         const std::string quoted = "\n\n> On thread, " + m->from + " wrote:\n> " + m->body_plain;
         copy_to_buf(mail_body_buf_, quoted);
         return true;
@@ -397,7 +397,7 @@ public:
         const std::string subj = to_lower_copy(m->subject).starts_with("fwd:")
             ? m->subject
             : ("Fwd: " + m->subject);
-        copy_to_buf(mail_subject_buf_, subj);
+        copy_to_buf(mail_subj_buf_, subj);
         const std::string fwd_body = "\n\n---------- Forwarded message ----------\nFrom: " + m->from +
                                      "\nSubject: " + m->subject + "\n\n" + m->body_plain;
         copy_to_buf(mail_body_buf_, fwd_body);
@@ -1007,13 +1007,13 @@ public:
     [[nodiscard]] std::string render_slides_html5() const {
         if (!models_.slide_deck) return {};
         return bos::slides::SlideHtmlExporter::to_html5_slideshow(
-            *models_.slide_deck, slide_speaker_notes_, slide_master_theme_name());
+            *models_.slide_deck, slide_speaker_notes_, (slide_master_theme() == bos::slides::SlideThemeKind::Blueprint ? "Blueprint" : (slide_master_theme() == bos::slides::SlideThemeKind::SolarizedLight ? "Solarized Light" : "Dark Nebula")));
     }
 
     bool export_slides_html(const std::filesystem::path& output_path) const {
         if (!models_.slide_deck) return false;
         return bos::slides::SlideHtmlExporter::export_file(
-            output_path, *models_.slide_deck, slide_speaker_notes_, slide_master_theme_name());
+            output_path, *models_.slide_deck, slide_speaker_notes_, (slide_master_theme() == bos::slides::SlideThemeKind::Blueprint ? "Blueprint" : (slide_master_theme() == bos::slides::SlideThemeKind::SolarizedLight ? "Solarized Light" : "Dark Nebula")));
     }
 
     // --- BriansSlides Duplicate Slide & Reorder Slide Up/Down Controls ---

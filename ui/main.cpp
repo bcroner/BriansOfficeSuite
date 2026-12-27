@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
 
     // 2. Verify BriansSlides Export Presentation Deck to Standalone HTML5 Slideshow
     shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.set_slide_master_theme(bos::ui::SlideMasterTheme::Blueprint);
+    shell.set_slide_master_theme(bos::slides::SlideThemeKind::Blueprint);
     shell.add_new_slide("Orbital Flight Plan", "Stage separation at T+162s");
     shell.set_active_slide_notes("Verify range safety telemetry.");
 
