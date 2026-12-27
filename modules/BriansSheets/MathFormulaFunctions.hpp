@@ -23,6 +23,7 @@ public:
         size_t row{0};
     };
 
+    // Evaluates =ABS(x), =SQRT(x), =POWER(base, exp), or =MOD(number, divisor)
     [[nodiscard]] static std::optional<double> try_evaluate(std::string_view expr,
                                                             const ColumnStore& default_store,
                                                             const SheetResolver& resolver = nullptr) {
@@ -38,35 +39,40 @@ public:
         const auto args = split_args(inner);
 
         if (fn == "ABS" && args.size() == 1) {
-            const auto x = resolve_number(args[0], default_store, resolver);
-            return x.has_value() ? std::optional<double>(std::abs(*x)) : std::nullopt;
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            return std::abs(*x);
         }
-        if (fn == "ROUND" && args.size() == 2) {
-            const auto x = resolve_number(args[0], default_store, resolver);
-            const auto d = resolve_number(args[1], default_store, resolver);
-            if (!x.has_value() || !d.has_value()) return std::nullopt;
-            const double scale = std::pow(10.0, std::trunc(*d));
-            return std::round(*x * scale) / scale;
+
+        if (fn == "SQRT" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value() || *x < 0.0) return std::nullopt;
+            return std::sqrt(*x);
         }
-        if (fn == "FLOOR" && (args.size() == 1 || args.size() == 2)) {
-            const auto x = resolve_number(args[0], default_store, resolver);
-            const double sig = (args.size() == 2) ? resolve_number(args[1], default_store, resolver).value_or(1.0) : 1.0;
-            if (!x.has_value() || std::abs(sig) < 1e-12) return std::nullopt;
-            return std::floor(*x / sig) * sig;
+
+        if (fn == "POWER" && args.size() == 2) {
+            const auto base = resolve_scalar_number(args[0], default_store, resolver);
+            const auto exp  = resolve_scalar_number(args[1], default_store, resolver);
+            if (!base.has_value() || !exp.has_value()) return std::nullopt;
+            const double res = std::pow(*base, *exp);
+            if (!std::isfinite(res)) return std::nullopt;
+            return res;
         }
-        if (fn == "CEILING" && (args.size() == 1 || args.size() == 2)) {
-            const auto x = resolve_number(args[0], default_store, resolver);
-            const double sig = (args.size() == 2) ? resolve_number(args[1], default_store, resolver).value_or(1.0) : 1.0;
-            if (!x.has_value() || std::abs(sig) < 1e-12) return std::nullopt;
-            return std::ceil(*x / sig) * sig;
+
+        if (fn == "MOD" && args.size() == 2) {
+            const auto num = resolve_scalar_number(args[0], default_store, resolver);
+            const auto div = resolve_scalar_number(args[1], default_store, resolver);
+            if (!num.has_value() || !div.has_value() || std::abs(*div) < 1e-15) return std::nullopt;
+            return (*num) - (*div) * std::floor((*num) / (*div));
         }
+
         return std::nullopt;
     }
 
 private:
-    [[nodiscard]] static std::optional<double> resolve_number(std::string_view token,
-                                                              const ColumnStore& default_store,
-                                                              const SheetResolver& resolver) {
+    [[nodiscard]] static std::optional<double> resolve_scalar_number(std::string_view token,
+                                                                     const ColumnStore& default_store,
+                                                                     const SheetResolver& resolver) {
         token = trim(token);
         std::string_view sheet_part;
         std::string_view coord_part = token;

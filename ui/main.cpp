@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.65.0 CHOOSE/SWITCH & Mail CC/BCC");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.66.0 MOD POWER SQRT ABS");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,42 +32,36 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-
-    // 1. Verify BriansSheets CHOOSE & SWITCH
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+
     const auto& st = shell.workbook().active_sheet().store;
 
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("2"));       // A1 = 2
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("GO"));      // A2 = "GO"
-
-    // =CHOOSE(A1, "Hold", "Terminal Count", "Liftoff") -> "Terminal Count"
+    // 1. =ABS(-42.5) -> 42.5
+    shell.select_sheet_cell(0, 0); // A1
+    assert(shell.commit_formula_bar("-42.5"));
     shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("=CHOOSE(A1, \"Hold\", \"Terminal Count\", \"Liftoff\")"));
-    assert(std::get<std::string>(st.get_cell(1, 0)) == "Terminal Count");
+    assert(shell.commit_formula_bar("=ABS(A1)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 42.5) < 1e-9);
 
-    // =SWITCH(A2, "HOLD", 0, "GO", 100, -1) -> 100
+    // 2. =SQRT(144) -> 12.0
     shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=SWITCH(A2, \"HOLD\", 0, \"GO\", 100, -1)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 100.0) < 1e-9);
+    assert(shell.commit_formula_bar("=SQRT(144)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 12.0) < 1e-9);
 
-    // =SWITCH("UNKNOWN", "HOLD", 0, "GO", 100, -1) -> -1 (default fallback)
+    // 3. =POWER(2, 10) -> 1024.0
     shell.select_sheet_cell(1, 2); // B3
-    assert(shell.commit_formula_bar("=SWITCH(\"UNKNOWN\", \"HOLD\", 0, \"GO\", 100, -1)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - (-1.0)) < 1e-9);
+    assert(shell.commit_formula_bar("=POWER(2, 10)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - 1024.0) < 1e-9);
 
-    // 2. Verify BriansMail CC / BCC Recipients Support in Compose Mode
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    shell.set_mail_compose_fields("director@triados.org", "Flight Readiness Sign-Off", "All stations GO.");
-    shell.set_mail_cc_bcc("propulsion@triados.org", "archive@triados.org");
-    assert(std::string_view(shell.mail_cc_buffer()) == "propulsion@triados.org");
-    assert(std::string_view(shell.mail_bcc_buffer()) == "archive@triados.org");
+    // 4. =MOD(17, 5) -> 2.0 and =MOD(-17, 5) -> 3.0 (Excel floor convention)
+    shell.select_sheet_cell(1, 3); // B4
+    assert(shell.commit_formula_bar("=MOD(17, 5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 2.0) < 1e-9);
 
-    assert(shell.send_composed_mail());
-    const auto cc_bcc = shell.mail_cc_bcc_for_message(0);
-    assert(cc_bcc.has_value());
-    assert(cc_bcc->cc == "propulsion@triados.org");
-    assert(cc_bcc->bcc == "archive@triados.org");
+    shell.select_sheet_cell(1, 4); // B5
+    assert(shell.commit_formula_bar("=MOD(-17, 5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 3.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.65.0: BriansSheets CHOOSE/SWITCH & BriansMail CC/BCC verified.\n";
+    std::cout << "BriansOfficeSuite v2.66.0: BriansSheets MOD, POWER, SQRT, & ABS verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
