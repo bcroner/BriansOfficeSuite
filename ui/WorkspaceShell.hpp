@@ -1,3 +1,4 @@
+#include "LogicalFormulaFunctions.hpp"
 #include "TextFormulaFunctions.hpp"
 #include "MarkdownTocGenerator.hpp"
 #include "ConditionalAggFunctions.hpp"
@@ -1684,6 +1685,17 @@ public:
     bool commit_formula_bar(std::string_view input) {
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto logic_res = bos::sheets::LogicalFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                logic_res.has_value()) {
+                if (std::holds_alternative<std::string>(*logic_res)) {
+                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*logic_res));
+                } else if (std::holds_alternative<double>(*logic_res)) {
+                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*logic_res));
+                }
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
                 models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);

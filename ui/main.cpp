@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,53 +24,43 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.36.0 Mail Folders & Stars");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.37.0 IF & IFERROR Formulas");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    // Seed 2 incoming messages + 1 outgoing sent message
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "flight@triados.org", .to = "brian@triados.org",
-        .subject = "Range Clearance", .body_plain = "Weather green at T-0."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "avionics@triados.org", .to = "brian@triados.org",
-        .subject = "Avionics Sign-Off", .body_plain = "IMU calibration nominal."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "brian@triados.org", .to = "director@triados.org",
-        .subject = "Go For Launch", .body_plain = "All stations report GO."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Default Inbox folder -> 2 received messages
-    assert(shell.mail_folder() == bos::ui::WorkspaceShell::MailFolder::Inbox);
-    assert(shell.filtered_mail_messages().size() == 2);
+    // 1. Seed chamber pressure readings in A2:A3
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("ChamberPSI"));
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("145")); // > 100 -> Pass
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("82"));  // <= 100 -> Hold
 
-    // 2. Sent folder -> 1 outgoing message ("Go For Launch")
-    shell.set_mail_folder(bos::ui::WorkspaceShell::MailFolder::Sent);
-    const auto sent_msgs = shell.filtered_mail_messages();
-    assert(sent_msgs.size() == 1);
-    assert(sent_msgs[0]->subject == "Go For Launch");
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // 3. Star message index 1 ("Avionics Sign-Off") -> Starred folder returns 1 message
-    shell.set_mail_starred(1, true);
-    assert(shell.is_mail_starred(1));
-    shell.set_mail_folder(bos::ui::WorkspaceShell::MailFolder::Starred);
-    const auto starred_msgs = shell.filtered_mail_messages();
-    assert(starred_msgs.size() == 1);
-    assert(starred_msgs[0]->subject == "Avionics Sign-Off");
+    // 2. =IF(A2>100, "Pass", "Hold") -> "Pass"
+    shell.select_sheet_cell(1, 1); // B2
+    assert(shell.commit_formula_bar("=IF(A2>100, \"Pass\", \"Hold\")"));
+    assert(std::get<std::string>(st.get_cell(1, 1)) == "Pass");
 
-    // Toggle star off -> Starred folder becomes empty
-    shell.toggle_mail_starred(1);
-    assert(!shell.is_mail_starred(1));
-    assert(shell.filtered_mail_messages().empty());
+    // 3. =IF(A3>100, "Pass", "Hold") -> "Hold"
+    shell.select_sheet_cell(1, 2); // B3
+    assert(shell.commit_formula_bar("=IF(A3>100, \"Pass\", \"Hold\")"));
+    assert(std::get<std::string>(st.get_cell(1, 2)) == "Hold");
 
-    std::cout << "BriansOfficeSuite v2.36.0: BriansMail Starred Messages & Folder Filter (Inbox, Starred, Sent) verified.\n";
+    // 4. =IFERROR(VLOOKUP(999, A2:B3, 2, FALSE), "Fallback") -> "Fallback"
+    shell.select_sheet_cell(2, 1); // C2
+    assert(shell.commit_formula_bar("=IFERROR(VLOOKUP(999, A2:B3, 2, FALSE), \"Fallback\")"));
+    assert(std::get<std::string>(st.get_cell(2, 1)) == "Fallback");
+
+    // 5. =IFERROR(A2/0, -1) -> -1
+    shell.select_sheet_cell(2, 2); // C3
+    assert(shell.commit_formula_bar("=IFERROR(A2/0, -1)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 2)) - (-1.0)) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.37.0: BriansSheets IF & IFERROR Conditional Formula Functions verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
