@@ -457,10 +457,57 @@ public:
 
     void disable_split_pane() noexcept {
         split_pane_enabled_ = false;
+        right_pane_focused_ = false;
     }
 
     [[nodiscard]] bool is_split_pane_enabled() const noexcept { return split_pane_enabled_; }
     [[nodiscard]] ActiveApp secondary_app() const noexcept { return secondary_app_; }
+
+    // --- Interactive Dual-Pane Focus Switching (Tab / Click) ---
+    void focus_split_pane(bool right_pane) noexcept {
+        if (!split_pane_enabled_) {
+            right_pane_focused_ = false;
+            return;
+        }
+        right_pane_focused_ = right_pane;
+    }
+
+    void toggle_split_pane_focus() noexcept {
+        if (split_pane_enabled_) {
+            right_pane_focused_ = !right_pane_focused_;
+        }
+    }
+
+    void focus_split_pane_at_x(int32_t x, int32_t viewport_width = 1280) noexcept {
+        if (!split_pane_enabled_) return;
+        focus_split_pane(x >= (viewport_width / 2));
+    }
+
+    [[nodiscard]] bool is_right_pane_focused() const noexcept {
+        return split_pane_enabled_ && right_pane_focused_;
+    }
+
+    [[nodiscard]] ActiveApp focused_split_app() const noexcept {
+        return (split_pane_enabled_ && right_pane_focused_) ? secondary_app_ : active_app_;
+    }
+
+    bool handle_split_pane_text_input(std::string_view utf8_text) {
+        const ActiveApp target = focused_split_app();
+        if (target == ActiveApp::Word && models_.word_doc) {
+            word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, std::string(utf8_text))
+            );
+            word_caret_pos_ += utf8_text.size();
+            sync_word_buffer_from_model();
+            return true;
+        }
+        if (target == ActiveApp::Sheets) {
+            const std::string next = std::string(formula_bar_buf_.data()) + std::string(utf8_text);
+            return commit_formula_bar(next);
+        }
+        return false;
+    }
 
     // --- Command Palette (Cmd+K / Ctrl+K) ---
     struct PaletteCommand {
@@ -2317,6 +2364,16 @@ public:
 #endif
 
 #if defined(BOS_HAS_IMGUI)
+        if (split_pane_enabled_) {
+            ImGui::Text("Split Focus: %s", right_pane_focused_ ? "Right Pane" : "Left Pane");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Switch Pane Focus (Tab)")) {
+                toggle_split_pane_focus();
+            }
+            ImGui::Separator();
+        }
+#endif
+#if defined(BOS_HAS_IMGUI)
         if (command_palette_open_) {
             ImGui::SetNextItemWidth(340.0f);
             if (ImGui::InputTextWithHint("##CommandPaletteInput", "Type a command (Cmd+K)...",
@@ -2350,8 +2407,12 @@ public:
         }
                 if (split_pane_enabled_) {
             const int32_t mid_x = static_cast<int32_t>(fb.width()) / 2;
-            fb.fill_rect(mid_x, 56, 640 - 24, static_cast<int32_t>(fb.height()) - 96, 0xFF111827U);
-            fb.fill_rect(mid_x - 2, 56, 4, static_cast<int32_t>(fb.height()) - 96, 0xFF38BDF8U);
+            const int32_t pane_h = static_cast<int32_t>(fb.height()) - 96;
+            fb.fill_rect(mid_x, 56, 640 - 24, pane_h, 0xFF111827U);
+            fb.fill_rect(mid_x - 2, 56, 4, pane_h, 0xFF38BDF8U);
+            const int32_t focus_x = right_pane_focused_ ? (mid_x + 2) : 24;
+            const int32_t focus_w = right_pane_focused_ ? (640 - 26) : (mid_x - 26);
+            fb.stroke_rect(focus_x, 56, focus_w, pane_h, 0xFF34D399U);
             const char* sec_lbl = (secondary_app_ == ActiveApp::Word) ? "BriansWord"
                                 : (secondary_app_ == ActiveApp::Sheets) ? "BriansSheets"
                                 : (secondary_app_ == ActiveApp::Slides) ? "BriansSlides" : "BriansMail";
@@ -2482,6 +2543,11 @@ public:
                             if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) {
                                 if (command_palette_open_) close_command_palette();
                                 else open_command_palette();
+                            }
+                            break;
+                        case SDLK_TAB:
+                            if (split_pane_enabled_ && !command_palette_open_ && !global_search_open_) {
+                                toggle_split_pane_focus();
                             }
                             break;
                         case SDLK_ESCAPE: running = false; break;
