@@ -2379,6 +2379,14 @@ private:
 
 private:
     bos::mail::MailAttachmentVault mail_attachments_;
+
+private:
+    bos::slides::SlideTransitionAnimator slide_animator_;
+    std::unordered_map<size_t, bos::slides::SlideTransitionSpec> slide_transitions_;
+    bool rehearsal_mode_active_{false};
+    uint32_t rehearsal_interval_ms_{3000};
+    uint32_t rehearsal_accum_ms_{0};
+    std::unordered_map<size_t, uint32_t> rehearsal_recorded_ms_;
 };
 
 } // namespace bos::ui
