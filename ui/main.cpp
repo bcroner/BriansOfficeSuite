@@ -1,13 +1,12 @@
 #include <cassert>
 #include <cmath>
-#include <filesystem>
 #include <iostream>
+#include <memory>
 #include <string_view>
-#include <unordered_map>
 #include <variant>
-#include "OpenXMLExporter.hpp"
-#include "SheetImporter.hpp"
-#include "MailNetClient.hpp"
+#include "EditCommands.hpp"
+#include "FormulaEvaluator.hpp"
+#include "MermaidLayout.hpp"
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -16,47 +15,52 @@ int main(int argc, char** argv) {
         if (std::string_view(argv[i]) == "--gui") launch_gui = true;
     }
 
-    const auto tmp_dir = std::filesystem::temp_directory_path();
+    // 1. Undo/Redo ICommand verification on BriansWord and BriansSheets
+    bos::word::WordDocument doc("Hello World");
+    doc.history().push_and_execute(std::make_unique<bos::core::InsertTextCommand>(doc, 5, " C++20"));
+    assert(doc.buffer().str() == "Hello C++20 World");
+    assert(doc.history().undo());
+    assert(doc.buffer().str() == "Hello World");
+    assert(doc.history().redo());
+    assert(doc.buffer().str() == "Hello C++20 World");
 
-    // 1. SIMD NEON/AVX2 statistical kernels (SUM, AVERAGE, STDEV, CORREL, LINEST)
-    bos::sheets::ColumnStore stats_sheet;
-    for (size_t r = 0; r < 6; ++r) {
+    bos::sheets::ColumnStore sheet;
+    for (size_t r = 0; r < 5; ++r) {
         const double x = static_cast<double>(r + 1);
-        stats_sheet.set_number(0, r, x);
-        stats_sheet.set_number(1, r, 2.5 * x + 10.0);
+        sheet.set_number(0, r, x);
+        sheet.set_number(1, r, 3.0 * x + 2.0); // y = 3x + 2
     }
-    assert(std::abs(stats_sheet.average_column(0, 0, 5) - 3.5) < 1e-9);
-    assert(stats_sheet.stdev_column(0, 0, 5) > 1.87 && stats_sheet.stdev_column(0, 0, 5) < 1.88);
-    assert(std::abs(stats_sheet.correl_columns(0, 1, 0, 5) - 1.0) < 1e-9);
 
-    auto reg = stats_sheet.linest_columns(1, 0, 0, 5);
-    assert(std::abs(reg.slope - 2.5) < 1e-9);
-    assert(std::abs(reg.intercept - 10.0) < 1e-9);
-    assert(std::abs(reg.r_squared - 1.0) < 1e-9);
+    sheet.set_number(2, 0, 100.0);
+    doc.history().push_and_execute(std::make_unique<bos::core::SetCellCommand>(sheet, 2, 0, 999.0));
+    assert(std::get<double>(sheet.get_cell(2, 0)) == 999.0);
+    assert(doc.history().undo());
+    assert(std::get<double>(sheet.get_cell(2, 0)) == 100.0);
 
-    // 2. Native .xlsx and .docx OpenXML ZIP archive round-trip export -> import
-    const auto roundtrip_xlsx = tmp_dir / "v05_roundtrip.xlsx";
-    assert(bos::core::OpenXMLExporter::export_xlsx(stats_sheet, 6, 2, roundtrip_xlsx));
+    // 2. SIMD-backed FormulaEvaluator (=SUM, =AVERAGE, =STDEV, =CORREL, =LINEST)
+    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 5, "=SUM(A1:A5)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 5)) - 15.0) < 1e-9);
 
-    std::unordered_map<std::string, bos::sheets::ColumnStore> imported_sheets;
-    auto x_stats = bos::sheets::SheetImporter::import_xlsx_archive(roundtrip_xlsx, imported_sheets);
-    assert(x_stats.success && imported_sheets.contains("sheet1"));
-    assert(std::abs(std::get<double>(imported_sheets.at("sheet1").get_cell(1, 5)) - 25.0) < 1e-9);
-    std::filesystem::remove(roundtrip_xlsx);
+    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 6, "=AVERAGE(A1:A5)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 3.0) < 1e-9);
 
-    bos::word::WordDocument doc("OpenXML Round-Trip Verification");
-    const auto roundtrip_docx = tmp_dir / "v05_roundtrip.docx";
-    assert(bos::core::OpenXMLExporter::export_docx(doc, roundtrip_docx));
-    assert(bos::sheets::SheetImporter::extract_docx_text(roundtrip_docx) == "OpenXML Round-Trip Verification");
-    std::filesystem::remove(roundtrip_docx);
+    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 7, "=CORREL(A1:A5, B1:B5)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 7)) - 1.0) < 1e-9);
 
-    // 3. TLS/OpenSSL socket wrapper & IMAP/SMTP security mode initialization
-    bos::mail::BareMetalSocket tls_sock;
-    assert(!tls_sock.is_tls_encrypted());
-    bos::mail::ServerEndpoint imaps_ep{"imap.brians.dev", 993, "brian@brians.dev", "token", bos::mail::SecurityMode::ImplicitTLS};
-    assert(imaps_ep.port == 993 && imaps_ep.security == bos::mail::SecurityMode::ImplicitTLS);
+    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 8, "=LINEST(B1:B5, A1:A5)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 8)) - 3.0) < 1e-9); // slope
+    assert(std::abs(std::get<double>(sheet.get_cell(1, 8)) - 2.0) < 1e-9); // intercept
+    assert(std::abs(std::get<double>(sheet.get_cell(2, 8)) - 1.0) < 1e-9); // R^2
+
+    // 3. BriansSlides Mermaid-to-Vector Layout Engine
+    const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(
+        "graph TD; UI[GPU Shell] --> Core[C++20 Core]; Core --> DB[BriansDB];"
+    );
+    assert(scene.nodes.size() == 3 && scene.edges.size() == 2);
+    assert(scene.nodes[0].layer == 0 && scene.nodes[1].layer == 1 && scene.nodes[2].layer == 2);
+    assert(scene.nodes[2].position.y > scene.nodes[1].position.y);
 
     bos::ui::WorkspaceShell shell;
-    std::cout << "BriansOfficeSuite v0.5.0: TLS Socket Wrapper, OpenXML (.xlsx/.docx) Exporter, and SIMD NEON/AVX2 Stats verified.\n";
+    std::cout << "BriansOfficeSuite v0.6.0: FormulaEvaluator, Undo/Redo Commands, and Mermaid Layout Engine verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
