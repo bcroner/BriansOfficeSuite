@@ -454,6 +454,13 @@ public:
             if (ImGui::Selectable("BriansMail", active_app_ == ActiveApp::Mail, 0, ImVec2(130, 0))) {
                 switch_workspace(ActiveApp::Mail);
             }
+            ImGui::Separator();
+            if (ImGui::Button("Save .bos", ImVec2(95, 0))) {
+                save_workspace_bos();
+            }
+            if (ImGui::Button("Open .bos", ImVec2(95, 0))) {
+                open_workspace_bos();
+            }
             ImGui::EndMenuBar();
         }
 
@@ -554,6 +561,49 @@ public:
                 }
                 ImGui::EndTable();
             }
+
+            if (ImGui::CollapsingHeader("Live Chart & Sparkline Builder", ImGuiTreeNodeFlags_DefaultOpen)) {
+                const char* chart_types[] = {"Bar", "Line", "Sparkline"};
+                int kind_idx = static_cast<int>(active_chart_spec_.kind);
+                if (ImGui::Combo("Chart Type", &kind_idx, chart_types, 3)) {
+                    active_chart_spec_.kind = static_cast<bos::sheets::ChartKind>(kind_idx);
+                    has_active_chart_ = true;
+                }
+                int lbl_c = static_cast<int>(active_chart_spec_.label_col);
+                int val_c = static_cast<int>(active_chart_spec_.value_col);
+                int r0 = static_cast<int>(active_chart_spec_.start_row);
+                int r1 = static_cast<int>(active_chart_spec_.end_row);
+                bool chart_dirty = false;
+                chart_dirty |= ImGui::InputInt("Label Col", &lbl_c);
+                chart_dirty |= ImGui::InputInt("Value Col", &val_c);
+                chart_dirty |= ImGui::InputInt("Start Row", &r0);
+                chart_dirty |= ImGui::InputInt("End Row", &r1);
+                if (chart_dirty) {
+                    active_chart_spec_.label_col = static_cast<uint32_t>(std::max(0, lbl_c));
+                    active_chart_spec_.value_col = static_cast<uint32_t>(std::max(0, val_c));
+                    active_chart_spec_.start_row = static_cast<size_t>(std::max(0, r0));
+                    active_chart_spec_.end_row = static_cast<size_t>(std::max(r0, r1));
+                    has_active_chart_ = true;
+                }
+                if (ImGui::Button("Render / Refresh Chart", ImVec2(190, 0))) {
+                    has_active_chart_ = true;
+                }
+                if (has_active_chart_) {
+                    const auto pts = compute_active_chart_points();
+                    std::vector<float> vals;
+                    vals.reserve(pts.size());
+                    for (const auto& pt : pts) vals.push_back(static_cast<float>(pt.value));
+                    if (!vals.empty()) {
+                        if (active_chart_spec_.kind == bos::sheets::ChartKind::Bar) {
+                            ImGui::PlotHistogram("##SheetBarPlot", vals.data(), static_cast<int>(vals.size()),
+                                                 0, active_chart_spec_.title.c_str(), FLT_MAX, FLT_MAX, ImVec2(-1.0f, 140.0f));
+                        } else {
+                            ImGui::PlotLines("##SheetLinePlot", vals.data(), static_cast<int>(vals.size()),
+                                             0, active_chart_spec_.title.c_str(), FLT_MAX, FLT_MAX, ImVec2(-1.0f, 140.0f));
+                        }
+                    }
+                }
+            }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
             if (ImGui::Button("+ Add Slide", ImVec2(110, 0))) {
                 add_new_slide("New Slide", "graph TD; A[Start] --> B[End];");
@@ -578,6 +628,31 @@ public:
                 changed |= ImGui::InputText("Mermaid Graph", mermaid_editor_buf_.data(), mermaid_editor_buf_.size());
                 if (changed) {
                     update_active_slide(slide_title_buf_.data(), mermaid_editor_buf_.data());
+                }
+
+                const auto& cur_slide = models_.slide_deck->slides()[active_slide_idx_];
+                if (!cur_slide.elements.empty() && ImGui::CollapsingHeader("Element Inspector (Drag & Resize)", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    size_t el_idx = selected_slide_element_.value_or(0);
+                    if (el_idx >= cur_slide.elements.size()) el_idx = 0;
+                    int sel_i = static_cast<int>(el_idx);
+                    if (ImGui::SliderInt("Element Index", &sel_i, 0, static_cast<int>(cur_slide.elements.size() - 1))) {
+                        el_idx = static_cast<size_t>(sel_i);
+                        selected_slide_element_ = el_idx;
+                    }
+                    const auto& el = cur_slide.elements[el_idx];
+                    float pos_x = el.position.x;
+                    float pos_y = el.position.y;
+                    float sz_w = el.size.x;
+                    float sz_h = el.size.y;
+                    bool geom_changed = false;
+                    geom_changed |= ImGui::DragFloat("Position X", &pos_x, 1.0f, 0.0f, 1280.0f);
+                    geom_changed |= ImGui::DragFloat("Position Y", &pos_y, 1.0f, 48.0f, 800.0f);
+                    geom_changed |= ImGui::DragFloat("Width", &sz_w, 1.0f, 20.0f, 1280.0f);
+                    geom_changed |= ImGui::DragFloat("Height", &sz_h, 1.0f, 20.0f, 800.0f);
+                    if (geom_changed) {
+                        selected_slide_element_ = el_idx;
+                        update_selected_element_geometry(pos_x, pos_y, sz_w, sz_h);
+                    }
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
