@@ -1553,11 +1553,28 @@ public:
         return col_str + std::to_string(selected_row_ + 1);
     }
 
+    [[nodiscard]] bos::sheets::LookupFormulaEngine::SheetResolver make_workbook_sheet_resolver() const {
+        return [this](std::string_view sheet_name) -> const bos::sheets::ColumnStore* {
+            const std::string target = to_lower_copy(sheet_name);
+            for (const auto& tab : workbook_.sheets()) {
+                if (to_lower_copy(tab.name) == target) {
+                    return &tab.store;
+                }
+            }
+            return nullptr;
+        };
+    }
+
     bool commit_formula_bar(std::string_view input) {
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
-            if (const auto cell_res = bos::sheets::LookupFormulaEngine::try_evaluate_cell(input, *models_.sheet_store);
-                cell_res.has_value() && std::holds_alternative<std::string>(*cell_res)) {
-                models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*cell_res));
+            const auto resolver = make_workbook_sheet_resolver();
+            if (const auto cell_res = bos::sheets::LookupFormulaEngine::try_evaluate_cell(input, *models_.sheet_store, resolver);
+                cell_res.has_value()) {
+                if (std::holds_alternative<std::string>(*cell_res)) {
+                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*cell_res));
+                } else if (std::holds_alternative<double>(*cell_res)) {
+                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*cell_res));
+                }
                 recalculate_cross_sheet_cascade();
                 sync_formula_bar_from_selection();
                 return true;
