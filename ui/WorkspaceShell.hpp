@@ -441,6 +441,50 @@ public:
         return read_doc_bos(filepath, mail_attachments_);
     }
 
+    // --- Export BriansSheets Live Chart directly into BriansSlides as Vector Chart Element ---
+    bool export_live_chart_to_slide(bool create_new_slide_if_empty = true) {
+        if (!live_chart_enabled_ || live_chart_.points.empty() || !models_.slide_deck) {
+            return false;
+        }
+        sync_live_charts();
+
+        if (models_.slide_deck->slides().empty() && create_new_slide_if_empty) {
+            add_new_slide(live_chart_.title, "Auto-exported vector chart from BriansSheets");
+        }
+        if (models_.slide_deck->slides().empty()) return false;
+
+        const size_t target_idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        const char* kind_tag = (live_chart_.kind == bos::sheets::LiveChartKind::Bar) ? "BAR"
+                             : (live_chart_.kind == bos::sheets::LiveChartKind::Line) ? "LINE" : "PIE";
+
+        std::string payload = std::string("CHART|") + kind_tag + "|" + live_chart_.title + "|";
+        for (size_t i = 0; i < live_chart_.points.size(); ++i) {
+            if (i > 0) payload += ",";
+            char num_buf[64];
+            std::snprintf(num_buf, sizeof(num_buf), "%.6g", live_chart_.points[i].value);
+            payload += live_chart_.points[i].label + ":" + num_buf;
+        }
+
+        bos::slides::SlideElement chart_el{};
+        chart_el.kind = bos::slides::SlideElementKind::Chart;
+        chart_el.x = 120.0f;
+        chart_el.y = 160.0f;
+        chart_el.width = 960.0f;
+        chart_el.height = 380.0f;
+        chart_el.content = std::move(payload);
+
+        models_.slide_deck->add_element(target_idx, std::move(chart_el));
+        exported_slide_charts_[target_idx] = live_chart_;
+
+        switch_workspace(ActiveApp::Slides);
+        select_slide_with_transition(target_idx);
+        return true;
+    }
+
+    [[nodiscard]] bool slide_has_exported_chart(size_t slide_idx) const {
+        return exported_slide_charts_.find(slide_idx) != exported_slide_charts_.end();
+    }
+
     // --- BriansSheets Live Chart Data-Range Auto-Sync (Bar, Line, Pie) ---
     void bind_live_chart(std::string title,
                          bos::sheets::LiveChartKind kind,
@@ -577,6 +621,7 @@ public:
             {"split.off", "Exit Split-Pane Dual-App Mode", "Layout"},
             {"word.insert_table", "BriansWord: Insert 3x3 Markdown Table", "BriansWord"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
+            {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
             {"slides.theme_solarized", "BriansSlides: Apply Solarized Light Theme", "BriansSlides"},
             {"suite.global_search", "Open Unified Global Search (Cmd+Shift+F)", "Navigation"},
@@ -611,6 +656,7 @@ public:
         if (cmd_id == "split.off") { disable_split_pane(); return true; }
         if (cmd_id == "word.insert_table") { switch_workspace(ActiveApp::Word); return insert_word_table(2, 3); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
+        if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.theme_blueprint") {
             switch_workspace(ActiveApp::Slides);
             set_slide_master_theme(bos::slides::SlideThemeKind::Blueprint);
@@ -1775,6 +1821,12 @@ public:
             if (ImGui::SmallButton("Bind Pie Chart")) {
                 bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Pie, 0, 1, 1, 4);
             }
+            if (live_chart_enabled_) {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Export Chart to Slide")) {
+                    (void)export_live_chart_to_slide(true);
+                }
+            }
             for (size_t s = 0; s < workbook_.sheet_count(); ++s) {
                 if (s > 0) ImGui::SameLine();
                 const bool is_cur = (workbook_.active_index() == s);
@@ -2389,6 +2441,31 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (auto cit = exported_slide_charts_.find(active_slide_idx_); cit != exported_slide_charts_.end()) {
+                const auto& sc = cit->second;
+                const auto pal = slide_master_palette();
+                const int32_t anim_dx = slide_animator_.compute_offset_x(1200);
+                const int32_t vx = 140 + anim_dx;
+                const int32_t vy = 165;
+                const int32_t vw = 980;
+                const int32_t vh = 360;
+                fb.fill_rect(vx, vy, vw, vh, pal.header_bg_argb);
+                fb.stroke_rect(vx, vy, vw, vh, pal.accent_argb);
+                fb.draw_text(vx + 16, vy + 12, "VECTOR CHART: " + sc.title, pal.title_text_argb, 1);
+
+                const size_t n = std::max<size_t>(1, sc.points.size());
+                const int32_t slot_w = std::max<int32_t>(36, (vw - 60) / static_cast<int32_t>(n));
+                for (size_t i = 0; i < sc.points.size(); ++i) {
+                    const double norm = (sc.max_value > 0.0)
+                        ? std::clamp(sc.points[i].value / sc.max_value, 0.0, 1.0)
+                        : 0.0;
+                    const int32_t bar_h = std::max<int32_t>(6, static_cast<int32_t>(norm * 240.0));
+                    const int32_t bx = vx + 30 + static_cast<int32_t>(i) * slot_w;
+                    const int32_t by = vy + vh - 36 - bar_h;
+                    fb.fill_rect(bx, by, slot_w - 14, bar_h, pal.accent_argb);
+                    fb.draw_text(bx, vy + vh - 24, sc.points[i].label, pal.body_text_argb, 1);
+                }
+            }
             {
                 const auto theme_pal = slide_master_palette();
                 const int32_t anim_dx = slide_animator_.compute_offset_x(1200);
@@ -2985,6 +3062,9 @@ private:
 private:
     bool live_chart_enabled_{false};
     bos::sheets::LiveChartSeries live_chart_;
+
+private:
+    std::unordered_map<size_t, bos::sheets::LiveChartSeries> exported_slide_charts_;
 };
 
 } // namespace bos::ui
