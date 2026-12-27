@@ -1,3 +1,4 @@
+#include "SystemClipboard.hpp"
 #pragma once
 #include <algorithm>
 #include <array>
@@ -254,7 +255,7 @@ public:
         const auto msgs = filtered_mail_messages();
         if (msgs.empty()) return {};
         const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
-        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
+        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
     }
 
     // --- Multi-Sheet Workbook Tabs (Sheet1, Sheet2, + Add Sheet) ---
@@ -488,13 +489,13 @@ public:
         }
 
         if (text.front() == '=') {
-            const std::string wb_key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
-        if (!trimmed.empty() && trimmed.front() == '=') {
-            workbook_formulas_[wb_key] = std::string(trimmed);
+    raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
+        const std::string wb_key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
+        if (!text.empty() && text.front() == '=') {
+            workbook_formulas_[wb_key] = std::string(text);
         } else {
             workbook_formulas_.erase(wb_key);
         }
-        raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
             if (models_.dep_graph) {
                 return models_.dep_graph->set_formula(
                     *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
@@ -821,7 +822,7 @@ public:
                 ImGui::Text("From: %s", msgs[idx]->from.c_str());
                 ImGui::Text("Subject: %s", msgs[idx]->subject.c_str());
                 ImGui::Separator();
-                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
+                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
                 for (const auto& line : preview_lines) {
                     if (line.kind == bos::mail::PreviewLineKind::Heading) {
                         ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "%s", line.text.c_str());
@@ -1024,7 +1025,7 @@ public:
                 const int32_t pane_w = std::max<int32_t>(220, static_cast<int32_t>(fb.width()) - 630);
                 const int32_t pane_h = std::max<int32_t>(180, static_cast<int32_t>(fb.height()) - 120);
                 fb.stroke_rect(600, 84, pane_w, pane_h, 0xFF78350FU);
-                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
+                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
                 for (size_t l = 0; l < std::min<size_t>(lines.size(), 24); ++l) {
                     const uint32_t col = (lines[l].kind == bos::mail::PreviewLineKind::Heading)
                         ? 0xFF38BDF8U : 0xFFFEF3C7U;
@@ -1324,6 +1325,8 @@ private:
     std::array<char, 8192> mail_body_buf_{};
     std::array<char, 128> imap_host_buf_{};
     std::array<char, 128> smtp_host_buf_{};
+    std::array<char, 256> mail_search_buf_{};
+    std::unordered_map<std::string, std::string> workbook_formulas_;
     std::array<char, 128> mail_status_buf_{};
     uint16_t imap_port_{993};
     uint16_t smtp_port_{465};
