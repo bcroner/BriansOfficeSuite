@@ -1,0 +1,100 @@
+name: BriansOfficeSuite Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-dmg:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout BriansOfficeSuite
+        uses: actions/checkout@v4
+
+      - name: Extract Version Tag
+        id: meta
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure & Build macOS Bundle
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBOS_USE_SYSTEM_BRIANSDB=OFF -DBOS_BUILD_MACOS_BUNDLE=ON
+          cmake --build build --config Release -j4
+
+      - name: Verify macOS Bundle & CLI
+        run: |
+          ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --headless
+          ./build/bos-cli --help
+
+      - name: Package macOS .dmg Disk Image
+        run: ./scripts/package_dmg.sh "${{ steps.meta.outputs.VERSION }}" build
+
+      - name: Upload macOS .dmg Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: dist/BriansOfficeSuite-*-macOS.dmg
+
+  build-linux-tarball:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BriansOfficeSuite
+        uses: actions/checkout@v4
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev zlib1g-dev libsdl2-dev
+
+      - name: Extract Version Tag
+        id: meta
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure & Build Linux Release
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBOS_USE_SYSTEM_BRIANSDB=OFF
+          cmake --build build --config Release -j4
+
+      - name: Verify Linux Binaries
+        run: |
+          ./build/BriansOfficeSuite --headless
+          ./build/bos-cli --help
+
+      - name: Package Linux .tar.gz Archive
+        run: |
+          mkdir -p dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64
+          cp build/BriansOfficeSuite build/bos-cli README.md dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64/
+          tar -czf dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64.tar.gz -C dist BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64
+
+      - name: Upload Linux .tar.gz Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: dist/BriansOfficeSuite-*-Linux-x86_64.tar.gz
+
+  publish-github-release:
+    needs: [build-macos-dmg, build-linux-tarball]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Compute SHA-256 Checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release & Attach Binaries
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/BriansOfficeSuite-*-macOS.dmg
+            release-assets/BriansOfficeSuite-*-Linux-x86_64.tar.gz
+            release-assets/SHA256SUMS.txt
