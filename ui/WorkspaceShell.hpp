@@ -1372,6 +1372,21 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Background Watermark / Badge Text ---
+    void set_slide_watermark(std::string watermark) {
+        slide_watermark_ = std::move(watermark);
+        copy_to_buf(slide_watermark_buf_, slide_watermark_);
+    }
+
+    [[nodiscard]] const std::string& slide_watermark() const noexcept {
+        return slide_watermark_;
+    }
+
+    void clear_slide_watermark() {
+        slide_watermark_.clear();
+        copy_to_buf(slide_watermark_buf_, "");
+    }
+
     // --- BriansSlides Slide Grid Overview / Thumbnail Strip Mode ---
     void set_slide_overview_mode(bool enabled) noexcept {
         slide_overview_mode_ = enabled;
@@ -3134,6 +3149,13 @@ public:
             ImGui::SameLine();
             bool ov_on = slide_overview_mode_;
             if (ImGui::Checkbox("Slide Grid Overview", &ov_on)) set_slide_overview_mode(ov_on);
+            if (ImGui::InputText("Watermark", slide_watermark_buf_.data(), slide_watermark_buf_.size())) {
+                slide_watermark_ = std::string(slide_watermark_buf_.data());
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Watermark: CONFIDENTIAL")) set_slide_watermark("CONFIDENTIAL");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear Watermark")) clear_slide_watermark();
             if (slide_overview_mode_ && models_.slide_deck) {
                 const auto& sls = models_.slide_deck->slides();
                 for (size_t ti = 0; ti < sls.size(); ++ti) {
@@ -3586,6 +3608,11 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (!slide_watermark_.empty()) {
+                fb.fill_rect(510, 120, 218, 22, 0xFF334155U);
+                fb.fill_rect(511, 121, 216, 20, 0xFF1E293BU);
+                fb.draw_text(518, 127, slide_watermark_.substr(0, 24), 0xFF64748BU, 1);
+            }
             if (auto cit = exported_slide_charts_.find(active_slide_idx_); cit != exported_slide_charts_.end()) {
                 const auto& sc = cit->second;
                 const auto pal = slide_master_palette();
@@ -4274,6 +4301,10 @@ private:
 
 private:
     std::unordered_set<size_t> archived_mail_indices_;
+
+private:
+    std::string slide_watermark_;
+    std::array<char, 128> slide_watermark_buf_{};
 };
 
 } // namespace bos::ui
