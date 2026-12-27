@@ -1,0 +1,34 @@
+{
+  "version": "2.13.0",
+  "description": "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression",
+  "homepage": "https://github.com/bcroner/BriansOfficeSuite",
+  "license": "GPL-3.0-or-later",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/bcroner/BriansOfficeSuite/releases/download/v2.13.0/BriansOfficeSuite-2.13.0-Windows-x64.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "extract_dir": "BriansOfficeSuite-2.13.0-Windows-x64"
+    }
+  },
+  "bin": [
+    "BriansOfficeSuite.exe",
+    "bos-cli.exe"
+  ],
+  "shortcuts": [
+    [
+      "BriansOfficeSuite.exe",
+      "BriansOfficeSuite"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/bcroner/BriansOfficeSuite"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/bcroner/BriansOfficeSuite/releases/download/v$version/BriansOfficeSuite-$version-Windows-x64.zip",
+        "extract_dir": "BriansOfficeSuite-$version-Windows-x64"
+      }
+    }
+  }
+}

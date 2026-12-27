@@ -177,6 +177,16 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Generate Scoop & Winget Windows Manifests
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          VER="${TAG_NAME#v}"
+          WIN_ZIP="release-assets/BriansOfficeSuite-${VER}-Windows-x64.zip"
+          python3 scripts/generate_windows_manifests.py             --version "${VER}"             --zip-path "${WIN_ZIP}"             --scoop-out "release-assets/brians-office-suite.json"             --winget-dir "release-assets/winget"
+          tar -czf "release-assets/BriansOfficeSuite-${VER}-Winget-Manifests.tar.gz" -C release-assets winget
+          rm -rf release-assets/winget
+
       - name: Compute SHA-256 Checksums
         run: |
           cd release-assets
@@ -191,6 +201,8 @@ jobs:
             release-assets/BriansOfficeSuite-*-Linux-x86_64.tar.gz
             release-assets/BriansOfficeSuite-*-Windows-x64.zip
             release-assets/*.bottle.tar.gz
+            release-assets/brians-office-suite.json
+            release-assets/BriansOfficeSuite-*-Winget-Manifests.tar.gz
             release-assets/SHA256SUMS.txt
 
   update-homebrew-tap:
