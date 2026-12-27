@@ -1,3 +1,4 @@
+#include "HtmlExporter.hpp"
 #include "LogicalFormulaFunctions.hpp"
 #include "TextFormulaFunctions.hpp"
 #include "MarkdownTocGenerator.hpp"
@@ -274,6 +275,18 @@ public:
 
     [[nodiscard]] uint64_t autosave_snapshot_count() const noexcept {
         return recovery_daemon_.snapshot_count();
+    }
+
+    // --- BriansWord Export to Standalone HTML5 ---
+    [[nodiscard]] std::string render_word_html5(std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return {};
+        return bos::word::HtmlExporter::to_html5(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_html(const std::filesystem::path& output_path,
+                          std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return false;
+        return bos::word::HtmlExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Table of Contents (TOC) Auto-Generator (# / ## / ###) ---
@@ -756,6 +769,7 @@ public:
             {"split.off", "Exit Split-Pane Dual-App Mode", "Layout"},
             {"word.insert_table", "BriansWord: Insert 3x3 Markdown Table", "BriansWord"},
             {"word.insert_toc", "BriansWord: Generate Table of Contents", "BriansWord"},
+            {"word.export_html", "BriansWord: Export Standalone HTML5", "BriansWord"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -795,6 +809,7 @@ public:
         if (cmd_id == "split.off") { disable_split_pane(); return true; }
         if (cmd_id == "word.insert_table") { switch_workspace(ActiveApp::Word); return insert_word_table(2, 3); }
         if (cmd_id == "word.insert_toc") { switch_workspace(ActiveApp::Word); return insert_word_table_of_contents(); }
+        if (cmd_id == "word.export_html") { switch_workspace(ActiveApp::Word); return export_word_html("briansword_export.html"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }
