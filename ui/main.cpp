@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,14 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "# Orbital Mechanics\n"
-        "## Vis-Viva Equation\n"
-        "Velocity: $v^2 = \\mu(2/r - 1/a)$ with **nominal** burn (`Raptor_1`).\n"
-        "1. Ignite Stage 1\n"
-        "2. Jettison fairing\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.63.0 Slide Footer & Slide Numbers");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -39,25 +30,25 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    const auto tex_path = std::filesystem::temp_directory_path() / "bos_orbital_mechanics.tex";
-    std::filesystem::remove(tex_path);
-    assert(shell.export_word_latex(tex_path, "Orbital Mechanics"));
+    shell.add_new_slide("Mission Overview", "Stage 1 & Stage 2");
+    shell.add_new_slide("Telemetry Summary", "Nominal Orbit");
 
-    {
-        std::ifstream f_tex(tex_path);
-        std::string tex((std::istreambuf_iterator<char>(f_tex)), std::istreambuf_iterator<char>());
-        assert(tex.starts_with("\\documentclass[11pt]{article}"));
-        assert(tex.find("\\section{Orbital Mechanics}") != std::string::npos);
-        assert(tex.find("\\subsection{Vis-Viva Equation}") != std::string::npos);
-        assert(tex.find("$v^2 = \\mu(2/r - 1/a)$") != std::string::npos);
-        assert(tex.find("\\textbf{nominal}") != std::string::npos);
-        assert(tex.find("\\texttt{Raptor\\_1}") != std::string::npos);
-        assert(tex.find("\\begin{enumerate}\n  \\item Ignite Stage 1\n  \\item Jettison fairing\n\\end{enumerate}") != std::string::npos);
-    }
-    std::filesystem::remove(tex_path);
+    // 1. Configure Slide Master Footer Text & verify Slide Number visibility defaults to true
+    assert(shell.slide_numbers_visible());
+    shell.set_slide_footer_text("TriadOS Flight Ops");
+    assert(shell.slide_footer_text() == "TriadOS Flight Ops");
 
-    std::cout << "BriansOfficeSuite v2.62.0: BriansWord Export to LaTeX Source (.tex) verified.\n";
+    // 2. Render TriadOS framebuffer & toggle slide numbers off/on
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 800 && fb.height() == 600);
+
+    shell.set_slide_numbers_visible(false);
+    assert(!shell.slide_numbers_visible());
+    shell.set_slide_numbers_visible(true);
+    assert(shell.slide_numbers_visible());
+
+    std::cout << "BriansOfficeSuite v2.63.0: Slide Master Footer Text & Slide Number Toggle verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

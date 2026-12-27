@@ -1299,6 +1299,23 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Footer Text & Slide Number Toggle ---
+    void set_slide_footer_text(std::string footer) {
+        slide_footer_text_ = std::move(footer);
+    }
+
+    [[nodiscard]] const std::string& slide_footer_text() const noexcept {
+        return slide_footer_text_;
+    }
+
+    void set_slide_numbers_visible(bool visible) noexcept {
+        show_slide_numbers_ = visible;
+    }
+
+    [[nodiscard]] bool slide_numbers_visible() const noexcept {
+        return show_slide_numbers_;
+    }
+
     // --- BriansSlides Slide Master Font Size & Accent Color Customization ---
     struct SlideMasterTypography {
         uint8_t title_font_scale{2};
@@ -3011,6 +3028,9 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton("Reset Master Style")) reset_slide_master_typography();
             ImGui::SameLine();
+            bool sn_vis = show_slide_numbers_;
+            if (ImGui::Checkbox("Show Slide Numbers", &sn_vis)) set_slide_numbers_visible(sn_vis);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
             ImGui::SameLine();
             if (ImGui::SmallButton("Move Down")) (void)move_active_slide_down();
@@ -4113,6 +4133,10 @@ private:
 
 private:
     std::string mail_signature_;
+
+private:
+    std::string slide_footer_text_;
+    bool show_slide_numbers_{true};
 };
 
 } // namespace bos::ui
