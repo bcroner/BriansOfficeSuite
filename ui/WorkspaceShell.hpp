@@ -22,6 +22,7 @@
 #include "MermaidLayout.hpp"
 #include "MailEngine.hpp"
 #include "MailNetClient.hpp"
+#include "TriadOSBackend.hpp"
 
 #if __has_include(<SDL2/SDL.h>)
   #include <SDL2/SDL.h>
@@ -484,10 +485,66 @@ public:
 #endif
     }
 
+
+    // Renders the active workspace directly into the TriadOS ARGB8888 linear framebuffer
+    TriadFramebufferSurface& render_triados_frame() {
+        auto& fb = triados_backend_.surface();
+        uint32_t bg = 0xFF121826U;
+        switch (active_app_) {
+            case ActiveApp::Word:   bg = 0xFF121826U; break;
+            case ActiveApp::Sheets: bg = 0xFF10241CU; break;
+            case ActiveApp::Slides: bg = 0xFF241426U; break;
+            case ActiveApp::Mail:   bg = 0xFF221C12U; break;
+        }
+        fb.clear(bg);
+
+        // Top 48px Ribbon Bar + Active Tab Highlight
+        fb.fill_rect(0, 0, static_cast<int32_t>(fb.width()), 48, 0xFF1A2234U);
+        const int32_t tab_x = static_cast<int32_t>(active_app_) * 140 + 8;
+        fb.fill_rect(tab_x, 6, 132, 36, 0xFF2A76F6U);
+
+        if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+            fb.render_slide_vectors(models_.slide_deck->slides()[idx]);
+        }
+        return fb;
+    }
+
+    int run_triados_compositor_loop() {
+        if (!triados_backend_.create_window("BriansOfficeSuite [TriadOS Native]", 1280, 800)) {
+            return 1;
+        }
+        bool running = true;
+        TriadWindowEvent ev{};
+        while (running) {
+            while (triados_backend_.poll_event(ev)) {
+                if (ev.kind == TriadEventKind::Quit) running = false;
+                else if (ev.kind == TriadEventKind::SwitchApp && ev.app_index < 4) {
+                    switch_workspace(static_cast<ActiveApp>(ev.app_index));
+                } else if (ev.kind == TriadEventKind::NextSlide && models_.slide_deck) {
+                    if (active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
+                        select_slide(active_slide_idx_ + 1);
+                    }
+                } else if (ev.kind == TriadEventKind::PrevSlide && active_slide_idx_ > 0) {
+                    select_slide(active_slide_idx_ - 1);
+                }
+            }
+            render_triados_frame();
+            triados_backend_.present_frame();
+#if !defined(BOS_TRIADOS_SYS_HEADERS)
+            running = false; // Single-frame offscreen render when TriadOS compositor daemon is absent
+#endif
+        }
+        triados_backend_.destroy_window();
+        return 0;
+    }
+
     int run_interactive_gpu_loop(bool launch_window) {
         if (!launch_window) return 0;
 
-#if defined(BOS_HAS_SDL2)
+#if defined(__TRIADOS__)
+        return run_triados_compositor_loop();
+#elif defined(BOS_HAS_SDL2)
         if (SDL_Init(SDL_INIT_VIDEO) != 0) {
             std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
             return 1;
@@ -663,6 +720,7 @@ private:
 #endif
 
     ActiveApp active_app_{ActiveApp::Word};
+    TriadOSWindowBackend triados_backend_;
     std::vector<DockPanel> panels_;
     WorkspaceModels models_{};
     std::array<char, 512> formula_bar_buf_{};

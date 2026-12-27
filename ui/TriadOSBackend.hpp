@@ -1,0 +1,209 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
+#include <vector>
+#include "SlideDeck.hpp"
+#include "MermaidLayout.hpp"
+
+#if defined(__TRIADOS__)
+  #if __has_include(<triados/compositor.h>)
+    #include <triados/compositor.h>
+    #define BOS_TRIADOS_SYS_HEADERS 1
+  #endif
+#endif
+
+namespace bos::ui {
+
+enum class TriadEventKind : uint8_t {
+    None          = 0,
+    Quit          = 1,
+    SwitchApp     = 2,
+    NextSlide     = 3,
+    PrevSlide     = 4,
+    PointerClick  = 5
+};
+
+struct TriadWindowEvent {
+    TriadEventKind kind{TriadEventKind::None};
+    uint8_t app_index{0};
+    int32_t pointer_x{0};
+    int32_t pointer_y{0};
+};
+
+// Direct ARGB8888 linear framebuffer surface for TriadOS bare-metal/compositor presentation
+class TriadFramebufferSurface {
+public:
+    TriadFramebufferSurface(uint32_t width = 1280, uint32_t height = 800)
+        : width_(width), height_(height), pixels_(static_cast<size_t>(width) * height, 0xFF121826U) {}
+
+    void resize(uint32_t width, uint32_t height) {
+        width_ = width;
+        height_ = height;
+        pixels_.assign(static_cast<size_t>(width_) * height_, 0xFF121826U);
+    }
+
+    void clear(uint32_t argb) noexcept {
+        std::fill(pixels_.begin(), pixels_.end(), argb);
+    }
+
+    void put_pixel(int32_t x, int32_t y, uint32_t argb) noexcept {
+        if (x < 0 || y < 0 || x >= static_cast<int32_t>(width_) || y >= static_cast<int32_t>(height_)) return;
+        pixels_[static_cast<size_t>(y) * width_ + static_cast<size_t>(x)] = argb;
+    }
+
+    void fill_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t argb) noexcept {
+        const int32_t x0 = std::max<int32_t>(0, x);
+        const int32_t y0 = std::max<int32_t>(0, y);
+        const int32_t x1 = std::min<int32_t>(static_cast<int32_t>(width_), x + w);
+        const int32_t y1 = std::min<int32_t>(static_cast<int32_t>(height_), y + h);
+        for (int32_t row = y0; row < y1; ++row) {
+            uint32_t* dst = pixels_.data() + static_cast<size_t>(row) * width_ + static_cast<size_t>(x0);
+            std::fill_n(dst, x1 - x0, argb);
+        }
+    }
+
+    void stroke_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t argb) noexcept {
+        if (w <= 0 || h <= 0) return;
+        fill_rect(x, y, w, 1, argb);
+        fill_rect(x, y + h - 1, w, 1, argb);
+        fill_rect(x, y, 1, h, argb);
+        fill_rect(x + w - 1, y, 1, h, argb);
+    }
+
+    void draw_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t argb) noexcept {
+        int32_t dx = std::abs(x1 - x0);
+        int32_t sx = (x0 < x1) ? 1 : -1;
+        int32_t dy = -std::abs(y1 - y0);
+        int32_t sy = (y0 < y1) ? 1 : -1;
+        int32_t err = dx + dy;
+
+        while (true) {
+            put_pixel(x0, y0, argb);
+            if (x0 == x1 && y0 == y1) break;
+            const int32_t e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    void render_slide_vectors(const bos::slides::Slide& slide) noexcept {
+        for (const auto& el : slide.elements) {
+            if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBox) {
+                const int32_t x = static_cast<int32_t>(el.position.x);
+                const int32_t y = static_cast<int32_t>(el.position.y);
+                const int32_t w = static_cast<int32_t>(el.size.x);
+                const int32_t h = static_cast<int32_t>(el.size.y);
+                fill_rect(x, y, w, h, 0xFF303E5CU);
+                stroke_rect(x, y, w, h, 0xFF6EB4FFU);
+            } else if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
+                const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(el.content, el.position);
+                for (const auto& edge : scene.edges) {
+                    const int32_t sx = static_cast<int32_t>(edge.start_pt.x);
+                    const int32_t sy = static_cast<int32_t>(edge.start_pt.y);
+                    const int32_t ex = static_cast<int32_t>(edge.end_pt.x);
+                    const int32_t ey = static_cast<int32_t>(edge.end_pt.y);
+                    draw_line(sx, sy, ex, ey, 0xFF00E5FFU);
+
+                    const float dx = edge.end_pt.x - edge.start_pt.x;
+                    const float dy = edge.end_pt.y - edge.start_pt.y;
+                    const float len = std::hypot(dx, dy);
+                    if (len > 1.0f) {
+                        const float ux = dx / len;
+                        const float uy = dy / len;
+                        const float arrow_sz = 9.0f;
+                        const int32_t lx = static_cast<int32_t>(edge.end_pt.x - arrow_sz * (ux - 0.45f * uy));
+                        const int32_t ly = static_cast<int32_t>(edge.end_pt.y - arrow_sz * (uy + 0.45f * ux));
+                        const int32_t rx = static_cast<int32_t>(edge.end_pt.x - arrow_sz * (ux + 0.45f * uy));
+                        const int32_t ry = static_cast<int32_t>(edge.end_pt.y - arrow_sz * (uy - 0.45f * ux));
+                        draw_line(ex, ey, lx, ly, 0xFF00E5FFU);
+                        draw_line(ex, ey, rx, ry, 0xFF00E5FFU);
+                    }
+                }
+                for (const auto& node : scene.nodes) {
+                    const int32_t nx = static_cast<int32_t>(node.position.x);
+                    const int32_t ny = static_cast<int32_t>(node.position.y);
+                    const int32_t nw = static_cast<int32_t>(node.size.x);
+                    const int32_t nh = static_cast<int32_t>(node.size.y);
+                    fill_rect(nx, ny, nw, nh, 0xFF1A2C44U);
+                    stroke_rect(nx, ny, nw, nh, 0xFF00E5FFU);
+                }
+            }
+        }
+    }
+
+    [[nodiscard]] uint32_t width() const noexcept { return width_; }
+    [[nodiscard]] uint32_t height() const noexcept { return height_; }
+    [[nodiscard]] const uint32_t* data() const noexcept { return pixels_.data(); }
+
+private:
+    uint32_t width_{1280};
+    uint32_t height_{800};
+    std::vector<uint32_t> pixels_;
+};
+
+class TriadOSWindowBackend {
+public:
+    bool create_window(std::string_view title, uint32_t width = 1280, uint32_t height = 800) {
+        (void)title;
+        surface_.resize(width, height);
+#if defined(BOS_TRIADOS_SYS_HEADERS)
+        window_handle_ = triados_compositor_create_surface(title.data(), width, height);
+        return window_handle_ != 0;
+#else
+        window_handle_ = 1; // Virtual surface ready for IPC shared-memory blit
+        return true;
+#endif
+    }
+
+    bool poll_event(TriadWindowEvent& out_event) {
+        out_event = TriadWindowEvent{};
+#if defined(BOS_TRIADOS_SYS_HEADERS)
+        triados_event_t ev{};
+        if (!triados_compositor_poll_event(window_handle_, &ev)) return false;
+        if (ev.type == TRIADOS_EVENT_QUIT) out_event.kind = TriadEventKind::Quit;
+        else if (ev.type == TRIADOS_EVENT_KEY_1) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 0; }
+        else if (ev.type == TRIADOS_EVENT_KEY_2) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 1; }
+        else if (ev.type == TRIADOS_EVENT_KEY_3) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 2; }
+        else if (ev.type == TRIADOS_EVENT_KEY_4) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 3; }
+        else if (ev.type == TRIADOS_EVENT_KEY_ESC) out_event.kind = TriadEventKind::Quit;
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    void present_frame() {
+#if defined(BOS_TRIADOS_SYS_HEADERS)
+        if (window_handle_ != 0) {
+            triados_compositor_blit_argb8888(window_handle_, surface_.data(), surface_.width(), surface_.height());
+        }
+#endif
+    }
+
+    void destroy_window() {
+#if defined(BOS_TRIADOS_SYS_HEADERS)
+        if (window_handle_ != 0) {
+            triados_compositor_destroy_surface(window_handle_);
+        }
+#endif
+        window_handle_ = 0;
+    }
+
+    TriadFramebufferSurface& surface() noexcept { return surface_; }
+    [[nodiscard]] const TriadFramebufferSurface& surface() const noexcept { return surface_; }
+
+private:
+    uint64_t window_handle_{0};
+    TriadFramebufferSurface surface_;
+};
+
+} // namespace bos::ui

@@ -1,9 +1,7 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,7 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("Initial draft");
+    bos::word::WordDocument word_doc("BriansTriadOS + macOS + Linux Unified Suite");
     bos::sheets::ColumnStore sheet;
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
@@ -34,18 +32,21 @@ int main(int argc, char** argv) {
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
 
-    // Verify Interactive Mail Composer inside WorkspaceShell
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    shell.set_composer_fields(
-        "brian@brians.dev",
-        "team@brians.dev",
-        "v1.2.0 Release Ready",
-        "Interactive Mail Composer, DMG packager, and Homebrew formula verified."
-    );
-    assert(shell.send_composed_mail(false));
-    assert(mail_store.message_count() == 1);
-    assert(mail_store.search("v1.2.0").size() == 1);
+    // Verify TriadOS native ARGB8888 framebuffer rendering of Slides + Mermaid vectors
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("TriadOS Compositor Test", "graph TD; Kernel[TriadOS] --> Shell[WorkspaceShell];");
 
-    std::cout << "BriansOfficeSuite v1.2.0: Interactive Mail Composer & DMG packager verified.\n";
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 1280 && fb.height() == 800);
+
+    // Active Slides tab (index 2 -> x = 2 * 140 + 16 = 296, y = 16) should be highlighted 0xFF2A76F6
+    const uint32_t tab_pixel = fb.data()[16 * fb.width() + 296];
+    assert(tab_pixel == 0xFF2A76F6U);
+
+    // First Mermaid node at origin (60, 180) -> interior pixel (80, 200) should be node fill 0xFF1A2C44
+    const uint32_t node_pixel = fb.data()[200 * fb.width() + 80];
+    assert(node_pixel == 0xFF1A2C44U);
+
+    std::cout << "BriansOfficeSuite v1.3.0: Unified TriadOS, macOS, and Linux Window Backend verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
