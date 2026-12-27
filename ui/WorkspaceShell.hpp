@@ -187,6 +187,19 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- BriansSheets Keyboard Cell Navigation & Formula Bar Commit ---
+    void move_sheet_selection(int d_col, int d_row) {
+        const int64_t next_c = std::max<int64_t>(0, static_cast<int64_t>(selected_col_) + d_col);
+        const int64_t next_r = std::max<int64_t>(0, static_cast<int64_t>(selected_row_) + d_row);
+        select_sheet_cell(static_cast<uint32_t>(next_c), static_cast<size_t>(next_r));
+    }
+
+    bool commit_formula_bar_and_advance() {
+        if (!commit_formula_bar(formula_bar_buf_.data())) return false;
+        move_sheet_selection(0, 1);
+        return true;
+    }
+
     // --- BriansSheets Multi-Column Sorting (A->Z / Z->A) & Auto-Filter ---
     bool sort_active_sheet(const std::vector<bos::sheets::SortKey>& keys, bool has_header = true) {
         if (!models_.sheet_store || keys.empty()) return false;
@@ -1212,6 +1225,28 @@ public:
                 ++word_caret_pos_;
                 sync_word_buffer_from_model();
             }
+        } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            if (ev.kind == TriadEventKind::CursorLeft) {
+                move_sheet_selection(-1, 0);
+            } else if (ev.kind == TriadEventKind::CursorRight) {
+                move_sheet_selection(1, 0);
+            } else if (ev.kind == TriadEventKind::CursorUp) {
+                move_sheet_selection(0, -1);
+            } else if (ev.kind == TriadEventKind::CursorDown) {
+                move_sheet_selection(0, 1);
+            } else if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
+                std::string cur(formula_bar_buf_.data());
+                cur.push_back(ev.ascii_char);
+                copy_to_buf(formula_bar_buf_, cur);
+            } else if (ev.kind == TriadEventKind::Backspace) {
+                std::string cur(formula_bar_buf_.data());
+                if (!cur.empty()) {
+                    cur.pop_back();
+                    copy_to_buf(formula_bar_buf_, cur);
+                }
+            } else if (ev.kind == TriadEventKind::Enter) {
+                (void)commit_formula_bar_and_advance();
+            }
         }
     }
 
@@ -1389,6 +1424,22 @@ public:
                             break;
                         case SDLK_o:
                             if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_workspace_bos();
+                            break;
+                        case SDLK_LEFT:
+                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(-1, 0);
+                            break;
+                        case SDLK_RIGHT:
+                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(1, 0);
+                            break;
+                        case SDLK_UP:
+                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(0, -1);
+                            break;
+                        case SDLK_DOWN:
+                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(0, 1);
+                            break;
+                        case SDLK_RETURN:
+                        case SDLK_KP_ENTER:
+                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) (void)commit_formula_bar_and_advance();
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;

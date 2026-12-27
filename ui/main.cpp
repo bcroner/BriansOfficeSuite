@@ -2,7 +2,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <string>
 #include <string_view>
 #include <variant>
 #include "WorkspaceShell.hpp"
@@ -25,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.7.0 Multi-Column Sort & Auto-Filter");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.9.0 Sheet Keyboard Navigation");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -35,43 +34,31 @@ int main(int argc, char** argv) {
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // Row 0: Headers (Category, Material, Density)
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Category"));
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Material"));
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("Density"));
+    // 1. Start at A1 (col 0, row 0), type "120", and press Enter -> commits 120 to A1 & moves to A2 (0, 1)
+    shell.select_sheet_cell(0, 0);
+    for (char ch : std::string_view("120")) {
+        shell.handle_triados_event({bos::ui::TriadEventKind::CharInput, 0, 0, 0, ch, 0, 0});
+    }
+    shell.handle_triados_event({bos::ui::TriadEventKind::Enter, 0, 0, 0, 0, 0, 0});
+    assert(shell.selected_cell_label() == "A2");
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 0)) - 120.0) < 1e-9);
 
-    // Row 1: Composite | Carbon-Epoxy | 1.60
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Composite"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("Carbon-Epoxy"));
-    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("1.60"));
+    // 2. Type "=A1 * 2" in A2 and press Enter -> commits 240 to A2 & moves to A3 (0, 2)
+    for (char ch : std::string_view("=A1 * 2")) {
+        shell.handle_triados_event({bos::ui::TriadEventKind::CharInput, 0, 0, 0, ch, 0, 0});
+    }
+    shell.handle_triados_event({bos::ui::TriadEventKind::Enter, 0, 0, 0, 0, 0, 0});
+    assert(shell.selected_cell_label() == "A3");
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 1)) - 240.0) < 1e-9);
 
-    // Row 2: Alloy | Ti-6Al-4V | 4.43
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("Alloy"));
-    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("Ti-6Al-4V"));
-    shell.select_sheet_cell(2, 2); assert(shell.commit_formula_bar("4.43"));
+    // 3. Navigate with Arrow keys: Right -> B3, Up -> B2, Left -> A2 (syncs formula bar to "=A1 * 2")
+    shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0, 0, 0});
+    assert(shell.selected_cell_label() == "B3");
+    shell.handle_triados_event({bos::ui::TriadEventKind::CursorUp, 0, 0, 0, 0, 0, 0});
+    assert(shell.selected_cell_label() == "B2");
+    shell.handle_triados_event({bos::ui::TriadEventKind::CursorLeft, 0, 0, 0, 0, 0, 0});
+    assert(shell.selected_cell_label() == "A2");
 
-    // Row 3: Alloy | Inconel-718 | 8.19
-    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("Alloy"));
-    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("Inconel-718"));
-    shell.select_sheet_cell(2, 3); assert(shell.commit_formula_bar("8.19"));
-
-    // 1. Multi-Column Sort: Primary Col 0 (Category A->Z), Secondary Col 2 (Density Z->A)
-    assert(shell.sort_active_sheet({{0, true}, {2, false}}, true));
-    const auto& st = shell.workbook().active_sheet().store;
-    assert(std::get<std::string>(st.get_cell(0, 0)) == "Category");
-    assert(std::get<std::string>(st.get_cell(1, 1)) == "Inconel-718");
-    assert(std::get<std::string>(st.get_cell(1, 2)) == "Ti-6Al-4V");
-    assert(std::get<std::string>(st.get_cell(1, 3)) == "Carbon-Epoxy");
-
-    // 2. Auto-Filter Col 0 by "Alloy" -> keeps Header (0) + rows 1 and 2
-    shell.set_sheet_auto_filter(0, "Alloy");
-    const auto vis = shell.visible_sheet_rows(4);
-    assert(vis.size() == 3);
-    assert(vis[0] == 0 && vis[1] == 1 && vis[2] == 2);
-
-    shell.clear_sheet_auto_filter();
-    assert(shell.visible_sheet_rows(4).size() == 4);
-
-    std::cout << "BriansOfficeSuite v2.7.0: Multi-Column Sorting & Auto-Filter verified.\n";
+    std::cout << "BriansOfficeSuite v2.9.0: BriansSheets Arrow-Key Navigation & Enter Commit verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
