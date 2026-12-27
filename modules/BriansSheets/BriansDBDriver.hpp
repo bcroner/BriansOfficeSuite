@@ -207,7 +207,6 @@ public:
         const SQLResultTable* left_tbl = resolve_table(pq.table_name, db_path);
         if (!left_tbl) return SQLResultTable{};
 
-        // Build working dataset (either single table or INNER JOIN combined table)
         SQLResultTable working;
         if (!pq.join_table.empty()) {
             const SQLResultTable* right_tbl = resolve_table(pq.join_table, db_path);
@@ -239,7 +238,6 @@ public:
             working = *left_tbl;
         }
 
-        // Apply WHERE filter
         std::vector<std::vector<SQLFieldValue>> filtered_rows;
         std::optional<size_t> where_idx;
         if (!pq.where_col.empty()) {
@@ -252,7 +250,6 @@ public:
             filtered_rows.push_back(row);
         }
 
-        // Check if query uses Aggregate functions (SUM, COUNT, AVG, MIN, MAX) or GROUP BY
         bool has_agg = !pq.group_by_col.empty();
         for (const auto& item : pq.select_items) {
             if (item.agg != AggKind::None) has_agg = true;
@@ -342,86 +339,6 @@ public:
         }
         return std::make_pair(std::move(sql), std::move(db_path));
     }
-        if (limit_pos != std::string::npos) table_end = std::min(table_end, limit_pos);
-        pq.table_name = trim(sql.substr(after_from, table_end - after_from));
-
-        if (join_pos != std::string::npos) {
-            const size_t j_start = join_pos + 6;
-            const size_t on_pos = low.find(" on ", j_start);
-            if (on_pos != std::string::npos) {
-                pq.join_table = trim(sql.substr(j_start, on_pos - j_start));
-                size_t on_end = sql.size();
-                if (where_pos != std::string::npos) on_end = std::min(on_end, where_pos);
-                if (group_pos != std::string::npos) on_end = std::min(on_end, group_pos);
-                if (limit_pos != std::string::npos) on_end = std::min(on_end, limit_pos);
-                std::string_view on_expr = sql.substr(on_pos + 4, on_end - (on_pos + 4));
-                const size_t eq_pos = on_expr.find('=');
-                if (eq_pos != std::string_view::npos) {
-                    pq.join_left_col  = trim(on_expr.substr(0, eq_pos));
-                    pq.join_right_col = trim(on_expr.substr(eq_pos + 1));
-                }
-            }
-        }
-
-        if (where_pos != std::string::npos) {
-            const size_t w_start = where_pos + 7;
-            size_t w_end = sql.size();
-            if (group_pos != std::string::npos && group_pos > w_start) w_end = std::min(w_end, group_pos);
-            if (limit_pos != std::string::npos && limit_pos > w_start) w_end = std::min(w_end, limit_pos);
-            std::string_view w_expr = sql.substr(w_start, w_end - w_start);
-            const std::array<const char*, 6> ops = {">=", "<=", "!=", "=", ">", "<"};
-            for (const char* op : ops) {
-                size_t op_pos = w_expr.find(op);
-                if (op_pos != std::string::npos) {
-                    pq.where_col = trim(w_expr.substr(0, op_pos));
-                    pq.where_op = op;
-                    pq.where_val = trim(w_expr.substr(op_pos + std::strlen(op)));
-                    if (pq.where_val.size() >= 2 && pq.where_val.front() == '\'' && pq.where_val.back() == '\'') {
-                        pq.where_val = pq.where_val.substr(1, pq.where_val.size() - 2);
-                    }
-                    break;
-                }
-            }
-        }
-
-        if (group_pos != std::string::npos) {
-            const size_t g_start = group_pos + 10;
-            const size_t g_end = (limit_pos != std::string::npos && limit_pos > g_start) ? limit_pos : sql.size();
-            pq.group_by_col = trim(sql.substr(g_start, g_end - g_start));
-        }
-
-        if (limit_pos != std::string::npos) {
-            std::string lim_str = trim(sql.substr(limit_pos + 7));
-            pq.limit = static_cast<size_t>(std::strtoull(lim_str.c_str(), nullptr, 10));
-        }
-        return pq;
-    }
-
-    [[nodiscard]] static bool matches_where(const SQLFieldValue& lhs, std::string_view op, std::string_view rhs) {
-        if (std::holds_alternative<double>(lhs)) {
-            char* end_p = nullptr;
-            const double r_num = std::strtod(std::string(rhs).c_str(), &end_p);
-            if (end_p == rhs.data()) return false;
-            const double l_num = std::get<double>(lhs);
-            if (op == ">")  return l_num > r_num;
-            if (op == "<")  return l_num < r_num;
-            if (op == ">=") return l_num >= r_num;
-            if (op == "<=") return l_num <= r_num;
-            if (op == "=")  return std::abs(l_num - r_num) < 1e-9;
-            if (op == "!=") return std::abs(l_num - r_num) >= 1e-9;
-        } else if (std::holds_alternative<std::string>(lhs)) {
-            const std::string& l_str = std::get<std::string>(lhs);
-            if (op == "=")  return l_str == rhs;
-            if (op == "!=") return l_str != rhs;
-        }
-        return false;
-    }
-
-    mutable std::unordered_map<std::string, SQLResultTable> tables_;
-    std::filesystem::path search_dir_;
-};
-
-} // namespace bos::sheets
 private:
     enum class AggKind : uint8_t { None = 0, Count, Sum, Avg, Min, Max };
 
@@ -483,16 +400,12 @@ private:
         if (grp_idx) {
             for (size_t r = 0; r < rows.size(); ++r) {
                 std::string k = field_to_key(rows[r][*grp_idx]);
-                if (!grouped_row_indices.contains(k)) {
-                    group_keys.push_back(k);
-                }
+                if (!grouped_row_indices.contains(k)) group_keys.push_back(k);
                 grouped_row_indices[k].push_back(r);
             }
         } else {
             group_keys.push_back("__ALL__");
-            for (size_t r = 0; r < rows.size(); ++r) {
-                grouped_row_indices["__ALL__"].push_back(r);
-            }
+            for (size_t r = 0; r < rows.size(); ++r) grouped_row_indices["__ALL__"].push_back(r);
         }
 
         for (const auto& gk : group_keys) {
@@ -503,11 +416,8 @@ private:
             for (const auto& item : pq.select_items) {
                 if (item.agg == AggKind::None) {
                     auto c_idx = find_col_index(col_names, item.column);
-                    if (c_idx && !member_rows.empty()) {
-                        out_row.push_back(rows[member_rows.front()][*c_idx]);
-                    } else {
-                        out_row.emplace_back(std::monostate{});
-                    }
+                    if (c_idx && !member_rows.empty()) out_row.push_back(rows[member_rows.front()][*c_idx]);
+                    else out_row.emplace_back(std::monostate{});
                 } else if (item.agg == AggKind::Count && item.column == "*") {
                     out_row.emplace_back(static_cast<double>(member_rows.size()));
                 } else {
@@ -541,7 +451,6 @@ private:
             }
             out.rows.push_back(std::move(out_row));
         }
-
         return out;
     }
 
@@ -604,7 +513,6 @@ private:
         std::string token = trim(raw);
         SelectItem item;
         item.alias = token;
-
         const std::string low = to_lower(token);
         const size_t open_p = low.find('(');
         const size_t close_p = low.rfind(')');
