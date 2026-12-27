@@ -1,6 +1,10 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <string_view>
 #include "WorkspaceShell.hpp"
 
@@ -22,47 +26,56 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.18.0 Presenter View");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.19.0 Mail Attachments");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
+    mail_store.add_message({101, "ops@triados.org", "brian@triados.org", "Flight Brief", "Attached PDF brief.", 1735300000});
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    // 1. Add two slides and attach distinct speaker notes to each slide
-    shell.add_new_slide("Mission Overview", "Zero-telemetry C++20 office architecture");
-    shell.select_slide(0);
-    shell.set_active_slide_notes("Emphasize 60 FPS GPU rendering and IGDC storage.");
-    assert(shell.active_slide_notes() == "Emphasize 60 FPS GPU rendering and IGDC storage.");
+    // 1. Create temporary source attachment and pack into message 101
+    const auto tmp_dir = std::filesystem::temp_directory_path();
+    const auto src_pdf = tmp_dir / "flight_brief.pdf";
+    const std::string expected_payload = "%PDF-1.4\n% TriadOS Telemetry Attachment Payload\n%%EOF\n";
+    {
+        std::ofstream f(src_pdf, std::ios::binary);
+        f << expected_payload;
+    }
 
-    shell.add_new_slide("Propulsion Architecture", "SIMD formulas & BriansDB live queries");
-    shell.select_slide(1);
-    shell.set_active_slide_notes("Demo live =SQL(...) table refresh on Slide 2.");
-    assert(shell.active_slide_notes() == "Demo live =SQL(...) table refresh on Slide 2.");
+    assert(shell.attach_file_to_mail(101, src_pdf));
+    const auto& atts = shell.mail_attachments_for(101);
+    assert(atts.size() == 1);
+    assert(atts[0].filename == "flight_brief.pdf");
+    assert(atts[0].mime_type == "application/pdf");
+    assert(atts[0].bytes.size() == expected_payload.size());
 
-    // Switch back to Slide 0 and confirm its speaker notes are preserved
-    shell.select_slide(0);
-    assert(shell.active_slide_notes() == "Emphasize 60 FPS GPU rendering and IGDC storage.");
+    // 2. Pack attachments into IGDC-compressed .bos vault and restore into a fresh WorkspaceShell
+    const auto vault_bos = tmp_dir / "mail_vault.bos";
+    std::filesystem::remove(vault_bos);
+    assert(shell.save_mail_attachments_bos(vault_bos));
+    assert(std::filesystem::exists(vault_bos));
 
-    // 2. Enable Presenter View & verify Presenter Timer (02:05 after 125 seconds)
-    shell.set_presenter_view(true);
-    assert(shell.is_presenter_view_open());
-    shell.start_presenter_timer();
-    shell.advance_presenter_timer_seconds(125);
-    shell.pause_presenter_timer();
-    assert(shell.formatted_presenter_clock() == "02:05");
+    bos::ui::WorkspaceShell restored_shell;
+    restored_shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    assert(restored_shell.open_mail_attachments_bos(vault_bos));
 
-    // 3. Render TriadOS framebuffer and verify purple Presenter Notes panel (0xFF311042)
-    auto& fb = shell.render_triados_frame();
-    const int32_t py = static_cast<int32_t>(fb.height()) - 150;
-    assert(fb.data()[py * fb.width() + 40] == 0xFF311042U);
+    // 3. Extract attachment back to disk and verify byte-for-byte match
+    const auto extracted_pdf = tmp_dir / "extracted_flight_brief.pdf";
+    std::filesystem::remove(extracted_pdf);
+    assert(restored_shell.extract_mail_attachment(101, 0, extracted_pdf));
 
-    shell.reset_presenter_timer();
-    assert(shell.formatted_presenter_clock() == "00:00");
+    std::ifstream in(extracted_pdf, std::ios::binary);
+    std::string restored_bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    assert(restored_bytes == expected_payload);
 
-    std::cout << "BriansOfficeSuite v2.18.0: BriansSlides Speaker Notes & Presenter Timer View verified.\n";
+    std::filesystem::remove(src_pdf);
+    std::filesystem::remove(vault_bos);
+    std::filesystem::remove(extracted_pdf);
+
+    std::cout << "BriansOfficeSuite v2.19.0: BriansMail Attachment Packing & IGDC .bos Extraction verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

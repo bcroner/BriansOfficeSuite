@@ -1,3 +1,4 @@
+#include "MailAttachmentVault.hpp"
 #include <chrono>
 #include "SpellChecker.hpp"
 #include "CellNumberFormat.hpp"
@@ -190,6 +191,38 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansMail Attachment Packing & Extraction (.bos / IGDC Encrypted Vault) ---
+    bool attach_file_to_mail(uint64_t message_id,
+                             const std::filesystem::path& filepath,
+                             std::string mime_type = "") {
+        return mail_attachments_.attach_file(message_id, filepath, std::move(mime_type));
+    }
+
+    void attach_bytes_to_mail(uint64_t message_id,
+                              std::string filename,
+                              std::vector<uint8_t> bytes,
+                              std::string mime_type = "application/octet-stream") {
+        mail_attachments_.attach_bytes(message_id, std::move(filename), std::move(bytes), std::move(mime_type));
+    }
+
+    [[nodiscard]] const std::vector<bos::mail::MailAttachment>& mail_attachments_for(uint64_t message_id) const noexcept {
+        return mail_attachments_.get_attachments(message_id);
+    }
+
+    bool extract_mail_attachment(uint64_t message_id,
+                                 size_t attachment_idx,
+                                 const std::filesystem::path& output_path) const {
+        return mail_attachments_.extract_to_file(message_id, attachment_idx, output_path);
+    }
+
+    bool save_mail_attachments_bos(const std::filesystem::path& filepath) const {
+        return write_doc_bos(filepath, mail_attachments_);
+    }
+
+    bool open_mail_attachments_bos(const std::filesystem::path& filepath) {
+        return read_doc_bos(filepath, mail_attachments_);
     }
 
     // --- BriansSlides Speaker Notes & Presenter Timer View ---
@@ -1527,6 +1560,21 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            const auto filtered = filtered_mail_messages();
+            if (!filtered.empty()) {
+                const size_t idx = std::min(selected_mail_idx_, filtered.size() - 1);
+                const uint64_t msg_id = filtered[idx]->id;
+                const auto& atts = mail_attachments_for(msg_id);
+                if (!atts.empty()) {
+                    ImGui::TextColored(ImVec4(0.38f, 0.78f, 0.98f, 1.0f),
+                                       "Attachments (%zu): %s (%zu bytes)",
+                                       atts.size(), atts[0].filename.c_str(), atts[0].bytes.size());
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Extract First Attachment")) {
+                        (void)extract_mail_attachment(msg_id, 0, atts[0].filename);
+                    }
+                }
+            }
             ImGui::SetNextItemWidth(340.0f);
             if (ImGui::InputTextWithHint("##MailSearch", "Search subject, sender, or body...",
                                          mail_search_buf_.data(), mail_search_buf_.size())) {
@@ -2223,6 +2271,9 @@ private:
     std::chrono::steady_clock::time_point presenter_timer_start_{};
     std::unordered_map<size_t, std::string> slide_speaker_notes_;
     std::array<char, 1024> slide_notes_buf_{};
+
+private:
+    bos::mail::MailAttachmentVault mail_attachments_;
 };
 
 } // namespace bos::ui
