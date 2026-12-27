@@ -19,3 +19,7 @@ cmake --build build -j\$(sysctl -n hw.ncpu)
 
 ## License
 Distributed under the **GNU General Public License v3.0 (GPLv3)**.
+
+## Documentation
+
+- [Full Suite User Manual & Keyboard Shortcuts Reference](docs/USER_GUIDE.md)
