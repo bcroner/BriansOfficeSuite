@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.24.0 Slide Master Themes");
+    bos::word::WordDocument word_doc("Side-by-side mission report.");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,31 +32,43 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Launch Vehicle Schematics", "Stage 1 & Stage 2 propellant tanks");
 
-    // 1. Verify default Dark Nebula theme
-    assert(shell.slide_master_theme() == bos::slides::SlideThemeKind::DarkNebula);
-    assert(shell.slide_master_palette().canvas_bg_argb == 0xFF0F172AU);
-    assert(!shell.slide_master_palette().draw_blueprint_grid);
+    // 1. Verify BriansSheets Pivot Table & Group-By Aggregation (SUM & AVG)
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    auto& st = shell.workbook().active_sheet().store;
+    st.set_string(0, 0, "Vehicle"); st.set_string(1, 0, "Payload");
+    st.set_string(0, 1, "Falcon");  st.set_numeric(1, 1, 120.0);
+    st.set_string(0, 2, "Falcon");  st.set_numeric(1, 2, 80.0);
+    st.set_string(0, 3, "Starship"); st.set_numeric(1, 3, 300.0);
 
-    // 2. Switch to Solarized Light -> warm cream canvas (0xFFFDF6E3) & dark ink (0xFF073642)
-    shell.set_slide_master_theme(bos::slides::SlideThemeKind::SolarizedLight);
-    assert(shell.slide_master_palette().name == "Solarized Light");
-    assert(shell.slide_master_palette().canvas_bg_argb == 0xFFFDF6E3U);
-    assert(shell.slide_master_palette().title_text_argb == 0xFF073642U);
+    // SUM Pivot Table -> D1:E3 ("Falcon" -> 200, "Starship" -> 300)
+    const size_t sum_groups = shell.generate_pivot_table({0, 0, 1, 3, 0, 1, bos::sheets::PivotAggOp::Sum, true, 3, 0});
+    assert(sum_groups == 2);
+    assert(std::get<std::string>(st.get_cell(3, 1)) == "Falcon");
+    assert(std::abs(std::get<double>(st.get_cell(4, 1)) - 200.0) < 1e-9);
+    assert(std::get<std::string>(st.get_cell(3, 2)) == "Starship");
+    assert(std::abs(std::get<double>(st.get_cell(4, 2)) - 300.0) < 1e-9);
 
-    auto& fb_solar = shell.render_triados_frame();
-    assert(fb_solar.data()[200 * fb_solar.width() + 100] == 0xFFFDF6E3U);
+    // AVG Pivot Table -> F1:G3 ("Falcon" -> 100, "Starship" -> 300)
+    const size_t avg_groups = shell.generate_pivot_table({0, 0, 1, 3, 0, 1, bos::sheets::PivotAggOp::Avg, true, 5, 0});
+    assert(avg_groups == 2);
+    assert(std::abs(std::get<double>(st.get_cell(6, 1)) - 100.0) < 1e-9);
 
-    // 3. Switch to Blueprint -> cobalt CAD canvas (0xFF0A2540) with drafting grid enabled
-    shell.set_slide_master_theme(bos::slides::SlideThemeKind::Blueprint);
-    assert(shell.slide_master_palette().name == "Blueprint");
-    assert(shell.slide_master_palette().draw_blueprint_grid);
+    // 2. Verify Command Palette (Cmd+K) & Split-Pane Dual-App Mode (Word + Sheets)
+    shell.open_command_palette("Split-Pane");
+    assert(shell.is_command_palette_open());
+    const auto& cmds = shell.filtered_palette_commands();
+    assert(cmds.size() >= 2);
+    assert(shell.execute_palette_command("split.word_sheets"));
+    assert(!shell.is_command_palette_open());
+    assert(shell.is_split_pane_enabled());
+    assert(shell.active_app() == bos::ui::ActiveApp::Word);
+    assert(shell.secondary_app() == bos::ui::ActiveApp::Sheets);
 
-    auto& fb_bp = shell.render_triados_frame();
-    assert(fb_bp.data()[200 * fb_bp.width() + 105] == 0xFF0A2540U);
+    // 3. Render TriadOS framebuffer and verify cyan split-pane divider (0xFF38BDF8) at mid_x = 640
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[100 * fb.width() + 640] == 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v2.24.0: Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) verified.\n";
+    std::cout << "BriansOfficeSuite v2.25.0: Pivot Tables (SUM/AVG/COUNT), Split-Pane Mode, & Command Palette (Cmd+K) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

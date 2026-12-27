@@ -1,3 +1,4 @@
+#include "PivotTable.hpp"
 #include "SlideMasterTheme.hpp"
 #include "CrashRecoveryDaemon.hpp"
 #include "SlideTransitions.hpp"
@@ -436,6 +437,110 @@ public:
 
     bool open_mail_attachments_bos(const std::filesystem::path& filepath) {
         return read_doc_bos(filepath, mail_attachments_);
+    }
+
+    // --- BriansSheets Pivot Table & Group-By Aggregation (SUM, AVG, COUNT) ---
+    size_t generate_pivot_table(const bos::sheets::PivotSpec& spec) {
+        if (!models_.sheet_store) return 0;
+        const size_t rows_written = bos::sheets::PivotTableEngine::materialize(*models_.sheet_store, spec);
+        recalculate_cross_sheet_cascade();
+        sync_formula_bar_from_selection();
+        return rows_written;
+    }
+
+    // --- Split-Pane Dual-App Workspace Mode (Side-by-Side) ---
+    void enable_split_pane(ActiveApp left_app, ActiveApp right_app) noexcept {
+        active_app_ = left_app;
+        split_pane_enabled_ = true;
+        secondary_app_ = right_app;
+    }
+
+    void disable_split_pane() noexcept {
+        split_pane_enabled_ = false;
+    }
+
+    [[nodiscard]] bool is_split_pane_enabled() const noexcept { return split_pane_enabled_; }
+    [[nodiscard]] ActiveApp secondary_app() const noexcept { return secondary_app_; }
+
+    // --- Command Palette (Cmd+K / Ctrl+K) ---
+    struct PaletteCommand {
+        std::string id;
+        std::string title;
+        std::string category;
+    };
+
+    void open_command_palette(std::string_view initial_query = "") {
+        command_palette_open_ = true;
+        copy_to_buf(command_palette_buf_, initial_query);
+        refresh_command_palette();
+    }
+
+    void close_command_palette() noexcept {
+        command_palette_open_ = false;
+    }
+
+    [[nodiscard]] bool is_command_palette_open() const noexcept {
+        return command_palette_open_;
+    }
+
+    [[nodiscard]] std::vector<PaletteCommand> all_palette_commands() const {
+        return {
+            {"app.word", "Switch to BriansWord", "Workspace"},
+            {"app.sheets", "Switch to BriansSheets", "Workspace"},
+            {"app.slides", "Switch to BriansSlides", "Workspace"},
+            {"app.mail", "Switch to BriansMail", "Workspace"},
+            {"split.word_sheets", "Split-Pane: Word + Sheets Side-by-Side", "Layout"},
+            {"split.sheets_slides", "Split-Pane: Sheets + Slides Side-by-Side", "Layout"},
+            {"split.off", "Exit Split-Pane Dual-App Mode", "Layout"},
+            {"word.insert_table", "BriansWord: Insert 3x3 Markdown Table", "BriansWord"},
+            {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
+            {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
+            {"slides.theme_solarized", "BriansSlides: Apply Solarized Light Theme", "BriansSlides"},
+            {"suite.global_search", "Open Unified Global Search (Cmd+Shift+F)", "Navigation"},
+            {"suite.snapshot", "Write Crash-Recovery .bos Snapshot Now", "Storage"}
+        };
+    }
+
+    void refresh_command_palette() {
+        const std::string q_low = to_lower_copy(command_palette_buf_.data());
+        filtered_palette_cmds_.clear();
+        for (const auto& cmd : all_palette_commands()) {
+            if (q_low.empty() ||
+                to_lower_copy(cmd.title).find(q_low) != std::string::npos ||
+                to_lower_copy(cmd.category).find(q_low) != std::string::npos) {
+                filtered_palette_cmds_.push_back(cmd);
+            }
+        }
+    }
+
+    [[nodiscard]] const std::vector<PaletteCommand>& filtered_palette_commands() const noexcept {
+        return filtered_palette_cmds_;
+    }
+
+    bool execute_palette_command(std::string_view cmd_id) {
+        close_command_palette();
+        if (cmd_id == "app.word") { disable_split_pane(); switch_workspace(ActiveApp::Word); return true; }
+        if (cmd_id == "app.sheets") { disable_split_pane(); switch_workspace(ActiveApp::Sheets); return true; }
+        if (cmd_id == "app.slides") { disable_split_pane(); switch_workspace(ActiveApp::Slides); return true; }
+        if (cmd_id == "app.mail") { disable_split_pane(); switch_workspace(ActiveApp::Mail); return true; }
+        if (cmd_id == "split.word_sheets") { enable_split_pane(ActiveApp::Word, ActiveApp::Sheets); return true; }
+        if (cmd_id == "split.sheets_slides") { enable_split_pane(ActiveApp::Sheets, ActiveApp::Slides); return true; }
+        if (cmd_id == "split.off") { disable_split_pane(); return true; }
+        if (cmd_id == "word.insert_table") { switch_workspace(ActiveApp::Word); return insert_word_table(2, 3); }
+        if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
+        if (cmd_id == "slides.theme_blueprint") {
+            switch_workspace(ActiveApp::Slides);
+            set_slide_master_theme(bos::slides::SlideThemeKind::Blueprint);
+            return true;
+        }
+        if (cmd_id == "slides.theme_solarized") {
+            switch_workspace(ActiveApp::Slides);
+            set_slide_master_theme(bos::slides::SlideThemeKind::SolarizedLight);
+            return true;
+        }
+        if (cmd_id == "suite.global_search") { open_global_search(); return true; }
+        if (cmd_id == "suite.snapshot") { return write_autosave_snapshot(); }
+        return false;
     }
 
     // --- BriansSlides Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) ---
@@ -2211,7 +2316,26 @@ public:
         }
 #endif
 
-if (global_search_open_) {
+        if (command_palette_open_) {
+            ImGui::SetNextItemWidth(340.0f);
+            if (ImGui::InputTextWithHint("##CommandPaletteInput", "Type a command (Cmd+K)...",
+                                         command_palette_buf_.data(), command_palette_buf_.size())) {
+                refresh_command_palette();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close##CmdPal", ImVec2(60, 0))) close_command_palette();
+            for (size_t i = 0; i < filtered_palette_cmds_.size(); ++i) {
+                const auto& cmd = filtered_palette_cmds_[i];
+                std::string lbl = "[" + cmd.category + "] " + cmd.title + "##cp" + std::to_string(i);
+                if (ImGui::Selectable(lbl.c_str())) {
+                    (void)execute_palette_command(cmd.id);
+                    break;
+                }
+            }
+            ImGui::Separator();
+        }
+
+        if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
             fb.stroke_rect(220, 120, 840, 320, 0xFF38BDF8U);
             fb.draw_text(240, 134, std::string("GLOBAL SEARCH: ") + global_search_buf_.data(), 0xFF7DD3FCU, 1);
@@ -2220,6 +2344,23 @@ if (global_search_open_) {
                 const int32_t hy = 166 + static_cast<int32_t>(i) * 38;
                 fb.fill_rect(236, hy, 808, 30, 0xFF1E293BU);
                 fb.draw_text(246, hy + 7, "[" + h.app_badge + "] " + h.location + " -> " + h.snippet, 0xFFF8FAFCU, 1);
+            }
+        }
+                if (split_pane_enabled_) {
+            const int32_t mid_x = static_cast<int32_t>(fb.width()) / 2;
+            fb.fill_rect(mid_x, 56, 640 - 24, static_cast<int32_t>(fb.height()) - 96, 0xFF111827U);
+            fb.fill_rect(mid_x - 2, 56, 4, static_cast<int32_t>(fb.height()) - 96, 0xFF38BDF8U);
+            fb.draw_text(mid_x + 14, 68, "SPLIT PANE: " + std::string(app_name(secondary_app_)), 0xFF7DD3FCU, 1);
+        }
+        if (command_palette_open_) {
+            fb.fill_rect(260, 100, 760, 340, 0xFF1E1B4BU);
+            fb.stroke_rect(260, 100, 760, 340, 0xFFA855F7U);
+            fb.draw_text(280, 114, std::string("COMMAND PALETTE (Cmd+K): ") + command_palette_buf_.data(), 0xFFF3E8FFU, 1);
+            for (size_t i = 0; i < std::min<size_t>(7, filtered_palette_cmds_.size()); ++i) {
+                const auto& cmd = filtered_palette_cmds_[i];
+                const int32_t cy = 148 + static_cast<int32_t>(i) * 36;
+                fb.fill_rect(276, cy, 728, 28, 0xFF312E81U);
+                fb.draw_text(286, cy + 6, "[" + cmd.category + "] " + cmd.title, 0xFFFFFFFFU, 1);
             }
         }
         return fb;
@@ -2331,6 +2472,12 @@ if (global_search_open_) {
                             break;
                         case SDLK_PAGEUP:
                             if (active_app_ == ActiveApp::Sheets) scroll_sheet_viewport(0, -10);
+                            break;
+                        case SDLK_k:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) {
+                                if (command_palette_open_) close_command_palette();
+                                else open_command_palette();
+                            }
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
