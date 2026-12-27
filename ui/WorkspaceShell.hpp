@@ -1,3 +1,4 @@
+#include "RtfExporter.hpp"
 #include "SlideHtmlExporter.hpp"
 #include "ConditionalFormatting.hpp"
 #include "DateFormulaFunctions.hpp"
@@ -280,6 +281,17 @@ public:
 
     [[nodiscard]] uint64_t autosave_snapshot_count() const noexcept {
         return recovery_daemon_.snapshot_count();
+    }
+
+    // --- BriansWord Export to Rich Text Format (.rtf) ---
+    [[nodiscard]] std::string render_word_rtf() const {
+        if (!models_.word_doc) return {};
+        return bos::word::RtfExporter::to_rtf(models_.word_doc->buffer().str());
+    }
+
+    bool export_word_rtf(const std::filesystem::path& output_path) const {
+        if (!models_.word_doc) return false;
+        return bos::word::RtfExporter::export_file(output_path, models_.word_doc->buffer().str());
     }
 
     // --- BriansWord Export to Markdown (.md) & Plain Text (.txt) ---
@@ -1010,6 +1022,7 @@ public:
             {"word.export_html", "BriansWord: Export Standalone HTML5", "BriansWord"},
             {"word.export_md", "BriansWord: Export Markdown (.md)", "BriansWord"},
             {"word.export_txt", "BriansWord: Export Plain Text (.txt)", "BriansWord"},
+            {"word.export_rtf", "BriansWord: Export Rich Text Format (.rtf)", "BriansWord"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -1052,6 +1065,7 @@ public:
         if (cmd_id == "word.export_html") { switch_workspace(ActiveApp::Word); return export_word_html("briansword_export.html"); }
         if (cmd_id == "word.export_md") { switch_workspace(ActiveApp::Word); return export_word_markdown("briansword_export.md"); }
         if (cmd_id == "word.export_txt") { switch_workspace(ActiveApp::Word); return export_word_plaintext("briansword_export.txt"); }
+        if (cmd_id == "word.export_rtf") { switch_workspace(ActiveApp::Word); return export_word_rtf("briansword_export.rtf"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }

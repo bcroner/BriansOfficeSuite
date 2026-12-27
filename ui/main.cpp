@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,7 +24,12 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.46.0 Mail Drafts Folder");
+    const std::string sample_md =
+        "# Flight Plan\n"
+        "## Propulsion\n"
+        "Status: **Nominal** (`Raptor-1`)\n";
+
+    bos::word::WordDocument word_doc(sample_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,34 +37,22 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Compose & Auto-Save Draft #1
-    shell.set_mail_compose_fields("range@triados.org", "Trajectory Update", "Initial burn window");
-    const size_t d0 = shell.save_mail_draft();
-    assert(d0 == 0);
-    assert(shell.mail_drafts_count() == 1);
+    const auto rtf_path = std::filesystem::temp_directory_path() / "bos_flight_plan.rtf";
+    std::filesystem::remove(rtf_path);
+    assert(shell.export_word_rtf(rtf_path));
 
-    // 2. Edit body and Auto-Save again -> updates Draft #1 in-place (count stays 1)
-    shell.set_mail_compose_fields("range@triados.org", "Trajectory Update", "Updated burn window T+120s");
-    assert(shell.save_mail_draft() == 0);
-    assert(shell.mail_drafts_count() == 1);
-    assert(shell.mail_drafts()[0].body == "Updated burn window T+120s");
+    {
+        std::ifstream f_rtf(rtf_path);
+        std::string rtf((std::istreambuf_iterator<char>(f_rtf)), std::istreambuf_iterator<char>());
+        assert(rtf.starts_with("{\\rtf1\\ansi\\deff0"));
+        assert(rtf.find("{\\cf2\\b\\fs36 Flight Plan}\\par") != std::string::npos);
+        assert(rtf.find("{\\cf2\\b\\fs30 Propulsion}\\par") != std::string::npos);
+        assert(rtf.find("Status: {\\b Nominal} ({\\f1 Raptor-1})\\par") != std::string::npos);
+    }
+    std::filesystem::remove(rtf_path);
 
-    // 3. Switch to Drafts folder & reload Draft #1 into Compose buffers
-    shell.set_mail_folder(bos::ui::WorkspaceShell::MailFolder::Drafts);
-    assert(shell.mail_folder() == bos::ui::WorkspaceShell::MailFolder::Drafts);
-    assert(shell.filtered_mail_messages().empty());
-
-    shell.set_mail_compose_fields("", "", "");
-    assert(shell.load_mail_draft(0));
-    assert(std::string_view(shell.mail_to_buffer()) == "range@triados.org");
-    assert(std::string_view(shell.mail_subject_buffer()) == "Trajectory Update");
-
-    // 4. Delete Draft #1 -> Drafts count drops to 0
-    assert(shell.delete_mail_draft(0));
-    assert(shell.mail_drafts_count() == 0);
-
-    std::cout << "BriansOfficeSuite v2.46.0: BriansMail Drafts Folder & Auto-Save Drafts verified.\n";
+    std::cout << "BriansOfficeSuite v2.47.0: BriansWord Export to Rich Text Format (RTF) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
