@@ -1185,16 +1185,21 @@ public:
 
         if (kind == SlideLayoutKind::Title) {
             if (!primary_text.empty()) {
-                slide.elements.push_back(bos::slides::SlideElement{"text", std::move(primary_text), 120.0f, 240.0f});
+                slide.elements.push_back(bos::slides::SlideElement{
+                    .kind = bos::slides::ElementKind::Text, .x = 120.0f, .y = 240.0f, .w = 560.0f, .h = 60.0f,
+                    .content = std::move(primary_text)});
             }
         } else if (kind == SlideLayoutKind::TwoColumn) {
             slide.elements.push_back(bos::slides::SlideElement{
-                "text", primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text), 80.0f, 180.0f});
+                .kind = bos::slides::ElementKind::Text, .x = 80.0f, .y = 180.0f, .w = 300.0f, .h = 260.0f,
+                .content = primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text)});
             slide.elements.push_back(bos::slides::SlideElement{
-                "text", secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text), 460.0f, 180.0f});
+                .kind = bos::slides::ElementKind::Text, .x = 460.0f, .y = 180.0f, .w = 300.0f, .h = 260.0f,
+                .content = secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text)});
         } else if (kind == SlideLayoutKind::FullChart) {
             slide.elements.push_back(bos::slides::SlideElement{
-                "chart", primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text), 90.0f, 150.0f});
+                .kind = bos::slides::ElementKind::Chart, .x = 90.0f, .y = 150.0f, .w = 620.0f, .h = 340.0f,
+                .content = primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text)});
         }
         return true;
     }

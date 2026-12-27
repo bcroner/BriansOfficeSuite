@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
         bos::ui::WorkspaceShell::SlideLayoutKind::FullChart,
         "Chamber Pressure Curve"));
     assert(shell.slide_layout_template() == bos::ui::WorkspaceShell::SlideLayoutKind::FullChart);
-    assert(deck.slides()[0].elements[0].kind == "chart");
+    assert(deck.slides()[0].elements[0].kind == bos::slides::ElementKind::Chart);
 
     std::cout << "BriansOfficeSuite v2.52.0: CORREL/SLOPE Regression & Slide Layout Templates verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
