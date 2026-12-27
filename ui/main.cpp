@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,16 +23,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string initial_md =
-        "# Mission Overview\n"
-        "Flight readiness summary.\n"
-        "```cpp\n"
-        "# not a markdown heading\n"
-        "```\n"
-        "## Propulsion System\n"
-        "### Turbopump Telemetry\n";
-
-    bos::word::WordDocument word_doc(initial_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.35.0 TEXTJOIN & CONCAT");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -39,24 +31,32 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Extract headings (# / ## / ###), ignoring fenced code blocks
-    const auto headings = shell.extract_word_toc_headings();
-    assert(headings.size() == 3);
-    assert(headings[0].level == 1 && headings[0].title == "Mission Overview" && headings[0].anchor == "mission-overview");
-    assert(headings[1].level == 2 && headings[1].title == "Propulsion System" && headings[1].anchor == "propulsion-system");
-    assert(headings[2].level == 3 && headings[2].title == "Turbopump Telemetry" && headings[2].anchor == "turbopump-telemetry");
+    // 1. Seed range A2:A5 with an intentional empty cell at A4
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Stage"));
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Booster"));
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("Core"));
+    // A4 (0, 3) left empty intentionally
+    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("Upper"));
 
-    // 2. Insert formatted Table of Contents at top of document via PieceTable history
-    assert(shell.insert_word_table_of_contents());
-    const std::string with_toc = word_doc.buffer().str();
-    assert(with_toc.starts_with("## Table of Contents\n\n- [Mission Overview](#mission-overview)\n  - [Propulsion System](#propulsion-system)\n    - [Turbopump Telemetry](#turbopump-telemetry)\n\n"));
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // 3. Verify Undo cleanly reverts TOC insertion
-    assert(word_doc.history().undo());
-    assert(word_doc.buffer().str() == initial_md);
+    // 2. =TEXTJOIN(", ", TRUE, A2:A5) -> "Booster, Core, Upper" (ignores empty A4)
+    shell.select_sheet_cell(1, 1); // B2
+    assert(shell.commit_formula_bar("=TEXTJOIN(\", \", TRUE, A2:A5)"));
+    assert(std::get<std::string>(st.get_cell(1, 1)) == "Booster, Core, Upper");
 
-    std::cout << "BriansOfficeSuite v2.34.0: BriansWord Table of Contents (TOC) Auto-Generator verified.\n";
+    // 3. =TEXTJOIN("-", FALSE, A2:A5) -> "Booster-Core--Upper" (preserves empty A4)
+    shell.select_sheet_cell(1, 2); // B3
+    assert(shell.commit_formula_bar("=TEXTJOIN(\"-\", FALSE, A2:A5)"));
+    assert(std::get<std::string>(st.get_cell(1, 2)) == "Booster-Core--Upper");
+
+    // 4. =CONCAT("Stack: ", A2, " + ", A5) -> "Stack: Booster + Upper"
+    shell.select_sheet_cell(1, 3); // B4
+    assert(shell.commit_formula_bar("=CONCAT(\"Stack: \", A2, \" + \", A5)"));
+    assert(std::get<std::string>(st.get_cell(1, 3)) == "Stack: Booster + Upper");
+
+    std::cout << "BriansOfficeSuite v2.35.0: BriansSheets TEXTJOIN & CONCAT String Formula Functions verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
