@@ -1185,21 +1185,26 @@ public:
 
         if (kind == SlideLayoutKind::Title) {
             if (!primary_text.empty()) {
-                slide.elements.push_back(bos::slides::SlideElement{
-                    .kind = bos::slides::ElementKind::TextBox, .x = 120.0f, .y = 240.0f, .w = 560.0f, .h = 60.0f,
-                    .content = std::move(primary_text)});
+                bos::slides::SlideElement el{};
+                el.kind = bos::slides::ElementKind::TextBox;
+                el.content = std::move(primary_text);
+                slide.elements.push_back(std::move(el));
             }
         } else if (kind == SlideLayoutKind::TwoColumn) {
-            slide.elements.push_back(bos::slides::SlideElement{
-                .kind = bos::slides::ElementKind::TextBox, .x = 80.0f, .y = 180.0f, .w = 300.0f, .h = 260.0f,
-                .content = primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text)});
-            slide.elements.push_back(bos::slides::SlideElement{
-                .kind = bos::slides::ElementKind::TextBox, .x = 460.0f, .y = 180.0f, .w = 300.0f, .h = 260.0f,
-                .content = secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text)});
+            bos::slides::SlideElement left_el{};
+            left_el.kind = bos::slides::ElementKind::TextBox;
+            left_el.content = primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text);
+            slide.elements.push_back(std::move(left_el));
+
+            bos::slides::SlideElement right_el{};
+            right_el.kind = bos::slides::ElementKind::TextBox;
+            right_el.content = secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text);
+            slide.elements.push_back(std::move(right_el));
         } else if (kind == SlideLayoutKind::FullChart) {
-            slide.elements.push_back(bos::slides::SlideElement{
-                .kind = bos::slides::ElementKind::MermaidDiagram, .x = 90.0f, .y = 150.0f, .w = 620.0f, .h = 340.0f,
-                .content = primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text)});
+            bos::slides::SlideElement chart_el{};
+            chart_el.kind = bos::slides::ElementKind::MermaidDiagram;
+            chart_el.content = primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text);
+            slide.elements.push_back(std::move(chart_el));
         }
         return true;
     }
@@ -3632,7 +3637,7 @@ private:
         const auto& slide = models_.slide_deck->slides()[idx];
 
         for (const auto& el : slide.elements) {
-            if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBoxBox) {
+            if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBox) {
                 SDL_FRect box{el.position.x, el.position.y, el.size.x, el.size.y};
                 SDL_SetRenderDrawColor(renderer, 48, 62, 92, 255);
                 SDL_RenderFillRectF(renderer, &box);
