@@ -187,6 +187,79 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- BriansSheets Cell Range Drag-Selection (A1:C4) & Auto-Sum (Alt+=) ---
+    void select_sheet_range(uint32_t c0, size_t r0, uint32_t c1, size_t r1) {
+        selection_anchor_col_ = c0;
+        selection_anchor_row_ = r0;
+        selected_col_ = c1;
+        selected_row_ = r1;
+        sync_formula_bar_from_selection();
+    }
+
+    [[nodiscard]] bool is_cell_in_selection(uint32_t col, size_t row) const noexcept {
+        const uint32_t min_c = std::min(selection_anchor_col_, selected_col_);
+        const uint32_t max_c = std::max(selection_anchor_col_, selected_col_);
+        const size_t min_r = std::min(selection_anchor_row_, selected_row_);
+        const size_t max_r = std::max(selection_anchor_row_, selected_row_);
+        return col >= min_c && col <= max_c && row >= min_r && row <= max_r;
+    }
+
+    [[nodiscard]] std::string selected_range_label() const {
+        const uint32_t min_c = std::min(selection_anchor_col_, selected_col_);
+        const uint32_t max_c = std::max(selection_anchor_col_, selected_col_);
+        const size_t min_r = std::min(selection_anchor_row_, selected_row_);
+        const size_t max_r = std::max(selection_anchor_row_, selected_row_);
+        const std::string start_lbl = format_cell_coord(min_c, min_r);
+        if (min_c == max_c && min_r == max_r) return start_lbl;
+        return start_lbl + ":" + format_cell_coord(max_c, max_r);
+    }
+
+    // Auto-Sum (Alt+=): sums active multi-cell range into bottom-adjacent cell,
+    // or scans upward/leftward contiguous numeric cells from the active cell.
+    bool trigger_auto_sum() {
+        if (!models_.sheet_store) return false;
+
+        const uint32_t min_c = std::min(selection_anchor_col_, selected_col_);
+        const uint32_t max_c = std::max(selection_anchor_col_, selected_col_);
+        const size_t min_r = std::min(selection_anchor_row_, selected_row_);
+        const size_t max_r = std::max(selection_anchor_row_, selected_row_);
+
+        // Case A: Multi-cell range selected -> write =SUM(min:max) into cell immediately below range
+        if (min_c != max_c || min_r != max_r) {
+            const std::string range_str = format_cell_coord(min_c, min_r) + ":" + format_cell_coord(max_c, max_r);
+            const size_t target_r = max_r + 1;
+            select_sheet_cell(min_c, target_r);
+            return commit_formula_bar("=SUM(" + range_str + ")");
+        }
+
+        // Case B: Single cell selected -> scan upward for contiguous numeric cells
+        if (selected_row_ > 0 &&
+            std::holds_alternative<double>(models_.sheet_store->get_cell(selected_col_, selected_row_ - 1))) {
+            size_t top_r = selected_row_ - 1;
+            while (top_r > 0 &&
+                   std::holds_alternative<double>(models_.sheet_store->get_cell(selected_col_, top_r - 1))) {
+                --top_r;
+            }
+            const std::string range_str = format_cell_coord(selected_col_, top_r) + ":" +
+                                          format_cell_coord(selected_col_, selected_row_ - 1);
+            return commit_formula_bar("=SUM(" + range_str + ")");
+        }
+
+        // Case C: Scan leftward for contiguous numeric cells
+        if (selected_col_ > 0 &&
+            std::holds_alternative<double>(models_.sheet_store->get_cell(selected_col_ - 1, selected_row_))) {
+            uint32_t left_c = selected_col_ - 1;
+            while (left_c > 0 &&
+                   std::holds_alternative<double>(models_.sheet_store->get_cell(left_c - 1, selected_row_))) {
+                --left_c;
+            }
+            const std::string range_str = format_cell_coord(left_c, selected_row_) + ":" +
+                                          format_cell_coord(selected_col_ - 1, selected_row_);
+            return commit_formula_bar("=SUM(" + range_str + ")");
+        }
+        return false;
+    }
+
     // --- BriansSheets Keyboard Cell Navigation & Formula Bar Commit ---
     void move_sheet_selection(int d_col, int d_row) {
         const int64_t next_c = std::max<int64_t>(0, static_cast<int64_t>(selected_col_) + d_col);
@@ -683,6 +756,8 @@ public:
     [[nodiscard]] size_t active_slide_index() const noexcept { return active_slide_idx_; }
 
     void select_sheet_cell(uint32_t col, size_t row) {
+        selection_anchor_col_ = col;
+        selection_anchor_row_ = row;
         selected_col_ = col;
         selected_row_ = row;
         sync_formula_bar_from_selection();
@@ -889,6 +964,12 @@ public:
             if (ImGui::Button("Clear Filter", ImVec2(95, 0))) {
                 clear_sheet_auto_filter();
             }
+            ImGui::SameLine();
+            if (ImGui::Button("Auto-Sum", ImVec2(85, 0))) {
+                (void)trigger_auto_sum();
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("Sel: %s", selected_range_label().c_str());
             ImGui::Separator();
 
             if (ImGui::CollapsingHeader("BriansDB (.bdb) Browser & Visual Query Builder")) {
@@ -1137,10 +1218,18 @@ public:
             return;
         }
         if (ev.kind == TriadEventKind::PointerMove) {
-            (void)drag_selected_element_to(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
+            if (active_app_ == ActiveApp::Sheets && dragging_sheet_range_) {
+                if (auto cell = TriadHitTester::hit_sheet_cell(ev.pointer_x, ev.pointer_y)) {
+                    selected_col_ = cell->first;
+                    selected_row_ = cell->second;
+                }
+            } else {
+                (void)drag_selected_element_to(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
+            }
             return;
         }
         if (ev.kind == TriadEventKind::PointerUp) {
+            dragging_sheet_range_ = false;
             end_element_drag();
             return;
         }
@@ -1436,6 +1525,11 @@ public:
                         case SDLK_RETURN:
                         case SDLK_KP_ENTER:
                             if (active_app_ == ActiveApp::Sheets) (void)commit_formula_bar_and_advance();
+                            break;
+                        case SDLK_EQUALS:
+                            if (active_app_ == ActiveApp::Sheets && (event.key.keysym.mod & KMOD_ALT) != 0) {
+                                (void)trigger_auto_sum();
+                            }
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
