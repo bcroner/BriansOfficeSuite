@@ -43,7 +43,7 @@
 * **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** to insert formatted Markdown tables rendered as structured grids on the canvas.
 * **Live Document Statistics Bar:** Continuously displays **Word Count**, **Character Count** (with and without spaces), **Line Count**, and **Estimated Reading Time** (`~200 WPM`).
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
-* **Standalone HTML5 & Zero-Dependency PDF/A Export:** Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
+* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
@@ -84,7 +84,7 @@
 
 ## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
 
-* **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, and **`Sent`**, toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
+* **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, **`Sent`**, and **`Drafts`**, auto-save and resume drafts (`save_mail_draft()`, `load_mail_draft()`), toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
 * **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.
 * **Contact Address Book Auto-Complete:** Automatically indexes contacts from message history and explicit address book entries (`add_mail_contact()`), offering clickable recipient suggestions as you type in the Compose `To:` field.
 * **Encrypted `.bos` Storage & Binary Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT`) and extract them cleanly back to disk.
