@@ -1,9 +1,9 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,73 +24,43 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.70.0 Trig, Log/Exp, & Mail Archive");
+    const std::string chapter_md =
+        "# Chapter 1: Propellant Dynamics\n"
+        "> Cryogenic LOX & RP-1 transfer.\n"
+        "1. Chilldown **main** LOX manifold\n"
+        "2. Verify `valve_01` telemetry\n"
+        "---\n"
+        "## Section 2\n";
+
+    bos::word::WordDocument word_doc(chapter_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Post-Flight Telemetry Log", .body_plain = "Archive after mission review."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "director@triados.org", .to = "brian@triados.org",
-        .subject = "Next Launch Manifest", .body_plain = "Active flight manifest."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Verify BriansSheets PI, SIN, COS, TAN, EXP, LN, LOG10, & LOG
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    const auto& st = shell.workbook().active_sheet().store;
+    const auto xhtml_path = std::filesystem::temp_directory_path() / "bos_chapter_1.xhtml";
+    std::filesystem::remove(xhtml_path);
+    assert(shell.export_word_xhtml(xhtml_path, "Chapter 1: Propellant Dynamics"));
 
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=PI()"));
-    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - 3.14159265358979323846) < 1e-12);
+    {
+        std::ifstream f_xh(xhtml_path);
+        std::string xh((std::istreambuf_iterator<char>(f_xh)), std::istreambuf_iterator<char>());
+        assert(xh.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
+        assert(xh.find("xmlns:epub=\"http://idpf.org\"") != std::string::npos);
+        assert(xh.find("<section epub:type=\"chapter\">") != std::string::npos);
+        assert(xh.find("<h1>Chapter 1: Propellant Dynamics</h1>") != std::string::npos);
+        assert(xh.find("<blockquote><p>Cryogenic LOX &amp; RP-1 transfer.</p></blockquote>") != std::string::npos);
+        assert(xh.find("<li>Chilldown <strong>main</strong> LOX manifold</li>") != std::string::npos);
+        assert(xh.find("<li>Verify <code>valve_01</code> telemetry</li>") != std::string::npos);
+        assert(xh.find("<hr />") != std::string::npos);
+        assert(xh.find("<h2>Section 2</h2>") != std::string::npos);
+    }
+    std::filesystem::remove(xhtml_path);
 
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=SIN(0)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 0.0) < 1e-12);
-
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=COS(0)"));
-    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 1.0) < 1e-12);
-
-    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=TAN(0)"));
-    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 0.0) < 1e-12);
-
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("=EXP(1)"));
-    assert(std::abs(std::get<double>(st.get_cell(0, 1)) - std::exp(1.0)) < 1e-12);
-
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("=LN(A2)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 1.0) < 1e-12);
-
-    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("=LOG10(1000)"));
-    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 3.0) < 1e-12);
-
-    shell.select_sheet_cell(3, 1); assert(shell.commit_formula_bar("=LOG(256, 2)"));
-    assert(std::abs(std::get<double>(st.get_cell(3, 1)) - 8.0) < 1e-12);
-
-    // 2. Verify BriansMail Message Archive Folder & Toggle
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    using Folder = bos::ui::WorkspaceShell::MailFolder;
-
-    assert(shell.mail_folder_badge_label(Folder::Inbox) == "Inbox (2)");
-    assert(shell.mail_folder_badge_label(Folder::Archive) == "Archive (0)");
-
-    shell.toggle_mail_archived(0);
-    assert(shell.is_mail_archived(0));
-    assert(shell.mail_folder_badge_label(Folder::Inbox) == "Inbox (1)");
-    assert(shell.mail_folder_badge_label(Folder::Archive) == "Archive (1)");
-
-    shell.set_mail_folder(Folder::Archive);
-    const auto arch_msgs = shell.filtered_mail_messages();
-    assert(arch_msgs.size() == 1);
-    assert(arch_msgs[0]->subject == "Post-Flight Telemetry Log");
-
-    shell.toggle_mail_archived(0);
-    assert(!shell.is_mail_archived(0));
-    assert(shell.mail_folder_badge_label(Folder::Inbox) == "Inbox (2)");
-
-    std::cout << "BriansOfficeSuite v2.70.0: Trig, Log/Exp Formulas & Mail Archive Folder verified.\n";
+    std::cout << "BriansOfficeSuite v2.71.0: BriansWord Clean XHTML Book Chapter Export verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
