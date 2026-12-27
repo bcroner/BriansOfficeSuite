@@ -313,6 +313,35 @@ public:
             models_.word_doc->buffer().str(), word_layout_.wrap_columns());
     }
 
+    // --- BriansWord Find & Replace All with Undo/Redo Support ---
+    size_t replace_all_word_occurrences(std::string_view find_str, std::string_view replace_str) {
+        if (!models_.word_doc || find_str.empty()) return 0;
+        std::string text = models_.word_doc->buffer().str();
+        std::vector<size_t> positions;
+        size_t pos = 0;
+        while ((pos = text.find(find_str, pos)) != std::string::npos) {
+            positions.push_back(pos);
+            pos += find_str.size();
+        }
+        if (positions.empty()) return 0;
+
+        // Apply replacements from back to front so earlier indices stay valid on Undo/Redo stack
+        for (auto it = positions.rbegin(); it != positions.rend(); ++it) {
+            const size_t idx = *it;
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, idx, find_str.size())
+            );
+            if (!replace_str.empty()) {
+                models_.word_doc->history().push_and_execute(
+                    std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, idx, std::string(replace_str))
+                );
+            }
+        }
+        word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().size());
+        sync_word_buffer_from_model();
+        return positions.size();
+    }
+
     // --- BriansWord Document Print Preview & Page Break (---) Pagination ---
     void set_word_print_preview(bool enabled) noexcept {
         word_print_preview_ = enabled;
@@ -455,6 +484,24 @@ public:
         Sent    = 2,
         Drafts  = 3
     };
+
+    // --- BriansMail Signature Auto-Append in Compose Mode ---
+    void set_mail_signature(std::string sig) {
+        mail_signature_ = std::move(sig);
+    }
+
+    [[nodiscard]] const std::string& mail_signature() const noexcept {
+        return mail_signature_;
+    }
+
+    void apply_mail_signature_to_compose() {
+        if (mail_signature_.empty()) return;
+        std::string body(mail_body_buf_.data());
+        if (body.find(mail_signature_) == std::string::npos) {
+            body += "\n\n--\n" + mail_signature_;
+            copy_to_buf(mail_body_buf_, body);
+        }
+    }
 
     // --- BriansMail Folder Message Count Badges (Inbox (N), Starred (N), Sent (N), Drafts (N)) ---
     [[nodiscard]] size_t mail_folder_count(MailFolder folder) const {
@@ -602,6 +649,7 @@ public:
         copy_to_buf(mail_subj_buf_, subj);
         const std::string quoted = "\n\n> On thread, " + m->from + " wrote:\n> " + m->body_plain;
         copy_to_buf(mail_body_buf_, quoted);
+        apply_mail_signature_to_compose();
         return true;
     }
 
@@ -621,6 +669,7 @@ public:
         const std::string fwd_body = "\n\n---------- Forwarded message ----------\nFrom: " + m->from +
                                      "\nSubject: " + m->subject + "\n\n" + m->body_plain;
         copy_to_buf(mail_body_buf_, fwd_body);
+        apply_mail_signature_to_compose();
         return true;
     }
 
@@ -2422,7 +2471,7 @@ public:
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
                 const std::string low_in = to_lower_copy(input);
-                if (low_in.starts_with("=len(")) {
+                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(")) {
                     models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
                 } else {
                     models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
@@ -3049,6 +3098,8 @@ public:
             if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Drafts) + "##fld_dr").c_str())) set_mail_folder(MailFolder::Drafts);
             ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Insert Signature")) apply_mail_signature_to_compose();
             ImGui::SameLine();
             if (ImGui::SmallButton("Toggle Star")) toggle_mail_starred(selected_mail_idx_);
             ImGui::SameLine();
@@ -4042,6 +4093,9 @@ private:
 
 private:
     SlideMasterTypography slide_master_typo_{};
+
+private:
+    std::string mail_signature_;
 };
 
 } // namespace bos::ui

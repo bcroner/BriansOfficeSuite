@@ -48,10 +48,60 @@ public:
         if (fn_name == "TRIM")       return eval_trim(args, default_store, resolver);
         if (fn_name == "SUBSTITUTE") return eval_substitute(args, default_store, resolver);
         if (fn_name == "REPLACE")    return eval_replace(args, default_store, resolver);
+        if (fn_name == "UPPER")   return eval_upper(args, default_store, resolver);
+        if (fn_name == "LOWER")   return eval_lower(args, default_store, resolver);
+        if (fn_name == "FIND")     return eval_find_or_search(args, default_store, resolver, true);
+        if (fn_name == "SEARCH") return eval_find_or_search(args, default_store, resolver, false);
         return std::nullopt;
     }
 
 private:
+    [[nodiscard]] static std::optional<std::string> eval_upper(const std::vector<std::string_view>& args,
+                                                               const ColumnStore& default_store,
+                                                               const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        std::string out = resolve_single_text(args[0], default_store, resolver);
+        std::transform(out.begin(), out.end(), out.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_lower(const std::vector<std::string_view>& args,
+                                                               const ColumnStore& default_store,
+                                                               const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        std::string out = resolve_single_text(args[0], default_store, resolver);
+        std::transform(out.begin(), out.end(), out.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_find_or_search(const std::vector<std::string_view>& args,
+                                                                        const ColumnStore& default_store,
+                                                                        const SheetResolver& resolver,
+                                                                        bool case_sensitive) {
+        if (args.size() != 2 && args.size() != 3) return std::nullopt;
+        std::string needle = resolve_single_text(args[0], default_store, resolver);
+        std::string haystack = resolve_single_text(args[1], default_store, resolver);
+        int start_1 = 1;
+        if (args.size() == 3) {
+            start_1 = std::atoi(resolve_single_text(args[2], default_store, resolver).c_str());
+            if (start_1 < 1) return std::nullopt;
+        }
+        const size_t start_0 = static_cast<size_t>(start_1 - 1);
+        if (start_0 > haystack.size()) return std::nullopt;
+
+        if (!case_sensitive) {
+            std::transform(needle.begin(), needle.end(), needle.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            std::transform(haystack.begin(), haystack.end(), haystack.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        }
+        const size_t pos = haystack.find(needle, start_0);
+        if (pos == std::string::npos) return std::nullopt;
+        return std::to_string(pos + 1);
+    }
+
     [[nodiscard]] static std::optional<std::string> eval_trim(const std::vector<std::string_view>& args,
                                                               const ColumnStore& default_store,
                                                               const SheetResolver& resolver) {

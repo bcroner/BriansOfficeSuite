@@ -38,6 +38,7 @@
 
 ## 2. BriansWord (Rich Text, Markdown Tables, TOC, HTML5 & PDF/A Export)
 
+* **PieceTable Undo/Redo & Find/Replace All:** Sub-millisecond insertions, deletions, and batch `replace_all_word_occurrences()` with full undo/redo history.
 * **PieceTable Undo/Redo Engine:** Sub-millisecond insertions, deletions, and multi-line edits with full command history.
 * **Table of Contents (TOC) Auto-Generator:** Click **Insert TOC** (or run **`BriansWord: Generate Table of Contents`** in `Cmd+K`) to extract `#`, `##`, and `###` headings and insert a GitHub-anchored `## Table of Contents` block via undoable history.
 * **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** to insert formatted Markdown tables rendered as structured grids on the canvas.
@@ -93,6 +94,7 @@
 * **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
 * **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, **`Sent`**, and **`Drafts`**, auto-save and resume drafts (`save_mail_draft()`, `load_mail_draft()`), toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
 * **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`).
+* **Reply, Forward, & Signature Auto-Append:** Configure a persistent email signature (`set_mail_signature()`) that automatically appends when replying, forwarding, or composing.
 * **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.
 * **Contact Address Book Auto-Complete:** Automatically indexes contacts from message history and explicit address book entries (`add_mail_contact()`), offering clickable recipient suggestions as you type in the Compose `To:` field.
 * **Encrypted `.bos` Storage & Binary Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT`) and extract them cleanly back to disk.
