@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -18,6 +19,7 @@
 #include "ColumnStore.hpp"
 #include "DependencyGraph.hpp"
 #include "BriansDBDriver.hpp"
+#include "BDBCatalog.hpp"
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
 #include "MailEngine.hpp"
@@ -362,6 +364,39 @@ public:
                 commit_word_editor_text(word_editor_buf_.data());
             }
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            if (ImGui::CollapsingHeader("BriansDB (.bdb) Browser & Visual Query Builder")) {
+                if (ImGui::Button("Scan .bdb Files", ImVec2(140, 0))) {
+                    refresh_bdb_browser(bdb_scan_dir_);
+                }
+                ImGui::SameLine();
+                ImGui::Text("Found %zu .bdb file(s)", bdb_files_.size());
+
+                if (!bdb_files_.empty()) {
+                    ImGui::Columns(2, "BDBSplit", true);
+                    for (size_t f = 0; f < bdb_files_.size(); ++f) {
+                        if (ImGui::Selectable(bdb_files_[f].filename.c_str(), selected_bdb_idx_ == f)) {
+                            select_bdb_file(f);
+                        }
+                    }
+                    ImGui::NextColumn();
+                    const auto& active_db = bdb_files_[selected_bdb_idx_];
+                    ImGui::Text("Database: %s (%llu bytes)", active_db.filename.c_str(),
+                                static_cast<unsigned long long>(active_db.byte_size));
+                    for (size_t t = 0; t < active_db.tables.size(); ++t) {
+                        if (ImGui::Selectable(active_db.tables[t].table_name.c_str(), selected_bdb_table_idx_ == t)) {
+                            selected_bdb_table_idx_ = t;
+                            query_spec_.table_name = active_db.tables[t].table_name;
+                            query_spec_.selected_columns = active_db.tables[t].columns;
+                        }
+                    }
+                    if (ImGui::Button("Insert & Run =SQL() at Selected Cell", ImVec2(260, 0))) {
+                        execute_query_builder_into_selection();
+                    }
+                    ImGui::Columns(1);
+                }
+                ImGui::Separator();
+            }
+
             const std::string cell_ref = selected_cell_label();
             ImGui::Text("[%s] fx:", cell_ref.c_str());
             ImGui::SameLine();
@@ -742,6 +777,11 @@ private:
     size_t selected_row_{0};
     size_t selected_mail_idx_{0};
     size_t active_slide_idx_{0};
+    std::filesystem::path bdb_scan_dir_{"."};
+    std::vector<bos::sheets::BDBFileEntry> bdb_files_;
+    size_t selected_bdb_idx_{0};
+    size_t selected_bdb_table_idx_{0};
+    bos::sheets::QueryBuilderSpec query_spec_{};
 };
 
 } // namespace bos::ui
