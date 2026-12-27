@@ -521,6 +521,77 @@ public:
     }
 
 
+    // Processes a single TriadOS pointer click or keyboard event via TriadHitTester
+    void handle_triados_event(const TriadWindowEvent& ev) {
+        if (ev.kind == TriadEventKind::SwitchApp && ev.app_index < 4) {
+            switch_workspace(static_cast<ActiveApp>(ev.app_index));
+            return;
+        }
+        if (ev.kind == TriadEventKind::NextSlide && models_.slide_deck) {
+            if (active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
+                select_slide(active_slide_idx_ + 1);
+            }
+            return;
+        }
+        if (ev.kind == TriadEventKind::PrevSlide && active_slide_idx_ > 0) {
+            select_slide(active_slide_idx_ - 1);
+            return;
+        }
+        if (ev.kind == TriadEventKind::PointerClick) {
+            if (auto tab = TriadHitTester::hit_ribbon_tab(ev.pointer_x, ev.pointer_y)) {
+                switch_workspace(static_cast<ActiveApp>(*tab));
+                return;
+            }
+            if (active_app_ == ActiveApp::Sheets) {
+                if (auto cell = TriadHitTester::hit_sheet_cell(ev.pointer_x, ev.pointer_y)) {
+                    select_sheet_cell(cell->first, cell->second);
+                    return;
+                }
+            } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+                const int nav = TriadHitTester::hit_slide_nav_button(ev.pointer_x, ev.pointer_y);
+                if (nav < 0 && active_slide_idx_ > 0) {
+                    select_slide(active_slide_idx_ - 1);
+                } else if (nav > 0 && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
+                    select_slide(active_slide_idx_ + 1);
+                }
+            } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+                const size_t msg_cnt = models_.mail_store->search("").size();
+                if (auto row = TriadHitTester::hit_mail_row(ev.pointer_x, ev.pointer_y, msg_cnt)) {
+                    selected_mail_idx_ = *row;
+                }
+            }
+            return;
+        }
+
+        // Keyboard editing inside TriadOS framebuffer mode
+        if (active_app_ == ActiveApp::Sheets) {
+            std::string cur(formula_bar_buf_.data());
+            if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
+                cur.push_back(ev.ascii_char);
+                copy_to_buf(formula_bar_buf_, cur);
+            } else if (ev.kind == TriadEventKind::Backspace && !cur.empty()) {
+                cur.pop_back();
+                copy_to_buf(formula_bar_buf_, cur);
+            } else if (ev.kind == TriadEventKind::Enter) {
+                commit_formula_bar(cur);
+            }
+        } else if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            std::string cur = models_.word_doc->buffer().str();
+            if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
+                cur.push_back(ev.ascii_char);
+                commit_word_editor_text(cur);
+            } else if (ev.kind == TriadEventKind::Backspace && !cur.empty()) {
+                cur.pop_back();
+                commit_word_editor_text(cur);
+            } else if (ev.kind == TriadEventKind::Enter) {
+                cur.push_back('\n');
+                commit_word_editor_text(cur);
+            }
+        }
+    }
+
+    TriadOSWindowBackend& triados_backend() noexcept { return triados_backend_; }
+
     // Renders the active workspace directly into the TriadOS ARGB8888 linear framebuffer
     TriadFramebufferSurface& render_triados_frame() {
         auto& fb = triados_backend_.surface();
@@ -551,7 +622,9 @@ public:
                 for (int c = 0; c < 6; ++c) {
                     const int32_t cx = 28 + c * 150;
                     const int32_t cy = 96 + r * 28;
-                    fb.stroke_rect(cx, cy, 148, 26, 0xFF2B4C3FU);
+                    const bool is_sel = (static_cast<uint32_t>(c) == selected_col_ && static_cast<size_t>(r) == selected_row_);
+                    if (is_sel) fb.fill_rect(cx + 1, cy + 1, 146, 24, 0xFF1D4ED8U);
+                    fb.stroke_rect(cx, cy, 148, 26, is_sel ? 0xFF60A5FAU : 0xFF2B4C3FU);
                     auto val = models_.sheet_store->get_cell(static_cast<uint32_t>(c), static_cast<size_t>(r));
                     if (std::holds_alternative<double>(val)) {
                         std::array<char, 64> num_buf{};
@@ -566,6 +639,10 @@ public:
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
             const auto& slide = models_.slide_deck->slides()[idx];
             fb.draw_text(28, 64, slide.title, 0xFFFFFFFFU, 2);
+            fb.fill_rect(980, 60, 80, 28, 0xFF334155U);
+            fb.draw_text(1002, 66, "Prev", 0xFFFFFFFFU, 1);
+            fb.fill_rect(1070, 60, 80, 28, 0xFF334155U);
+            fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             auto msgs = models_.mail_store->search("");
@@ -586,15 +663,7 @@ public:
         while (running) {
             while (triados_backend_.poll_event(ev)) {
                 if (ev.kind == TriadEventKind::Quit) running = false;
-                else if (ev.kind == TriadEventKind::SwitchApp && ev.app_index < 4) {
-                    switch_workspace(static_cast<ActiveApp>(ev.app_index));
-                } else if (ev.kind == TriadEventKind::NextSlide && models_.slide_deck) {
-                    if (active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
-                        select_slide(active_slide_idx_ + 1);
-                    }
-                } else if (ev.kind == TriadEventKind::PrevSlide && active_slide_idx_ > 0) {
-                    select_slide(active_slide_idx_ - 1);
-                }
+                else handle_triados_event(ev);
             }
             render_triados_frame();
             triados_backend_.present_frame();

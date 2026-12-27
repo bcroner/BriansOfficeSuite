@@ -1,7 +1,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -25,28 +24,12 @@ int main(int argc, char** argv) {
         }
     }
 
-    const auto tmp_dir = std::filesystem::temp_directory_path() / "bos_direct_bdb_test";
-    std::filesystem::remove_all(tmp_dir);
-    std::filesystem::create_directories(tmp_dir);
-
-    // 1. Write a binary .bdb table file (BDB_CAT1 + BDB_TBL1 columnar records) directly to disk
-    const auto bdb_path = tmp_dir / "aerospace_alloys.bdb";
-    assert(bos::sheets::BriansDBDriver::write_binary_bdb_file(
-        bdb_path,
-        "alloys",
-        bos::sheets::SQLResultTable{
-            {"name", "density"},
-            {
-                {std::string("Al-7075"), 2.81},
-                {std::string("Ti-6Al-4V"), 4.43},
-                {std::string("Inconel-718"), 8.19}
-            }
-        }
-    ));
-
-    // 2. Zero register_table() calls: BriansDBDriver parses the .bdb binary file directly off disk
-    bos::word::WordDocument word_doc("BriansOfficeSuite v1.6.0 Direct .bdb Binary Reader");
+    bos::word::WordDocument word_doc("TriadOS Interactive Hit-Testing");
     bos::sheets::ColumnStore sheet;
+    sheet.set_number(0, 0, 10.0); // A1
+    sheet.set_number(0, 1, 20.0); // A2
+    sheet.set_number(0, 2, 30.0); // A3
+
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -54,30 +37,37 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    shell.refresh_bdb_browser(tmp_dir);
+    shell.add_new_slide("Slide One", "graph TD; A --> B;");
+    shell.add_new_slide("Slide Two", "graph TD; B --> C;");
+    shell.select_slide(0);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    shell.configure_query_builder({
-        "aerospace_alloys.bdb",
-        "alloys",
-        {"name", "density"},
-        "density",
-        ">",
-        "4.0",
-        0
-    });
-    shell.select_sheet_cell(0, 0);
-    assert(shell.execute_query_builder_into_selection());
+    // 1. Simulate clicking the "BriansSheets" ribbon tab (tab index 1 -> x = 180, y = 24)
+    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 180, 24, 0});
+    assert(shell.active_workspace() == bos::ui::ActiveApp::Sheets);
 
-    assert(std::get<std::string>(sheet.get_cell(0, 0)) == "name");
-    assert(std::get<std::string>(sheet.get_cell(1, 0)) == "density");
-    assert(std::get<std::string>(sheet.get_cell(0, 1)) == "Ti-6Al-4V");
-    assert(std::abs(std::get<double>(sheet.get_cell(1, 1)) - 4.43) < 1e-9);
-    assert(std::get<std::string>(sheet.get_cell(0, 2)) == "Inconel-718");
-    assert(std::abs(std::get<double>(sheet.get_cell(1, 2)) - 8.19) < 1e-9);
+    // 2. Simulate clicking cell A4 (col 0: x = 60, row 3: y = 96 + 3 * 28 + 10 = 190)
+    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 60, 190, 0});
+    assert(shell.selected_cell_label() == "A4");
 
-    std::filesystem::remove_all(tmp_dir);
+    // 3. Type "=SUM(A1:A3)" + Enter via TriadOS keyboard events
+    const std::string_view formula = "=SUM(A1:A3)";
+    for (char ch : formula) {
+        shell.handle_triados_event({bos::ui::TriadEventKind::CharInput, 0, 0, 0, ch});
+    }
+    shell.handle_triados_event({bos::ui::TriadEventKind::Enter, 0, 0, 0, 0});
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 3)) - 60.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v1.6.0: Direct .bdb binary table reader verified without pre-registration.\n";
+    // 4. Simulate clicking the "BriansSlides" ribbon tab (x = 320, y = 24) and clicking "Next" (x = 1100, y = 74)
+    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 320, 24, 0});
+    assert(shell.active_workspace() == bos::ui::ActiveApp::Slides);
+    assert(shell.active_slide_index() == 0);
+    shell.handle_triados_event({bos::ui::TriadEventKind::PointerClick, 0, 1100, 74, 0});
+    assert(shell.active_slide_index() == 1);
+
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 1280 && fb.height() == 800);
+
+    std::cout << "BriansOfficeSuite v1.7.0: TriadOS interactive pointer & keyboard hit-testing verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

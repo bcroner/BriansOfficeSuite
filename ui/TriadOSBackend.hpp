@@ -3,7 +3,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
+#include <queue>
 #include <string_view>
+#include <utility>
 #include <vector>
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
@@ -24,7 +27,10 @@ enum class TriadEventKind : uint8_t {
     SwitchApp     = 2,
     NextSlide     = 3,
     PrevSlide     = 4,
-    PointerClick  = 5
+    PointerClick  = 5,
+    CharInput     = 6,
+    Backspace     = 7,
+    Enter         = 8
 };
 
 struct TriadWindowEvent {
@@ -32,9 +38,50 @@ struct TriadWindowEvent {
     uint8_t app_index{0};
     int32_t pointer_x{0};
     int32_t pointer_y{0};
+    char ascii_char{0};
 };
 
-// Direct ARGB8888 linear framebuffer surface for TriadOS bare-metal/compositor presentation
+class TriadHitTester {
+public:
+    [[nodiscard]] static std::optional<uint8_t> hit_ribbon_tab(int32_t px, int32_t py) noexcept {
+        if (py < 6 || py > 42) return std::nullopt;
+        for (uint8_t t = 0; t < 4; ++t) {
+            const int32_t tab_x0 = static_cast<int32_t>(t) * 140 + 8;
+            const int32_t tab_x1 = tab_x0 + 132;
+            if (px >= tab_x0 && px <= tab_x1) {
+                return t;
+            }
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] static std::optional<std::pair<uint32_t, size_t>> hit_sheet_cell(int32_t px, int32_t py) noexcept {
+        if (px < 28 || py < 96) return std::nullopt;
+        const int32_t rel_x = px - 28;
+        const int32_t rel_y = py - 96;
+        const uint32_t col = static_cast<uint32_t>(rel_x / 150);
+        const size_t row = static_cast<size_t>(rel_y / 28);
+        if (col >= 6 || row >= 10) return std::nullopt;
+        if ((rel_x % 150) > 148 || (rel_y % 28) > 26) return std::nullopt;
+        return std::make_pair(col, row);
+    }
+
+    [[nodiscard]] static int hit_slide_nav_button(int32_t px, int32_t py) noexcept {
+        if (py >= 60 && py <= 88) {
+            if (px >= 980 && px <= 1060) return -1;
+            if (px >= 1070 && px <= 1150) return 1;
+        }
+        return 0;
+    }
+
+    [[nodiscard]] static std::optional<size_t> hit_mail_row(int32_t px, int32_t py, size_t max_rows) noexcept {
+        if (px < 28 || px > 620 || py < 72) return std::nullopt;
+        const size_t idx = static_cast<size_t>((py - 72) / 28);
+        if (idx >= max_rows) return std::nullopt;
+        return idx;
+    }
+};
+
 class TriadFramebufferSurface {
 public:
     TriadFramebufferSurface(uint32_t width = 1280, uint32_t height = 800)
@@ -168,22 +215,40 @@ public:
         window_handle_ = triados_compositor_create_surface(title.data(), width, height);
         return window_handle_ != 0;
 #else
-        window_handle_ = 1; // Virtual surface ready for IPC shared-memory blit
+        window_handle_ = 1;
         return true;
 #endif
     }
 
+    void push_synthetic_event(TriadWindowEvent ev) {
+        injected_events_.push(ev);
+    }
+
     bool poll_event(TriadWindowEvent& out_event) {
         out_event = TriadWindowEvent{};
+        if (!injected_events_.empty()) {
+            out_event = injected_events_.front();
+            injected_events_.pop();
+            return true;
+        }
 #if defined(BOS_TRIADOS_SYS_HEADERS)
         triados_event_t ev{};
         if (!triados_compositor_poll_event(window_handle_, &ev)) return false;
         if (ev.type == TRIADOS_EVENT_QUIT) out_event.kind = TriadEventKind::Quit;
-        else if (ev.type == TRIADOS_EVENT_KEY_1) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 0; }
-        else if (ev.type == TRIADOS_EVENT_KEY_2) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 1; }
-        else if (ev.type == TRIADOS_EVENT_KEY_3) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 2; }
-        else if (ev.type == TRIADOS_EVENT_KEY_4) { out_event.kind = TriadEventKind::SwitchApp; out_event.app_index = 3; }
-        else if (ev.type == TRIADOS_EVENT_KEY_ESC) out_event.kind = TriadEventKind::Quit;
+        else if (ev.type == TRIADOS_EVENT_POINTER_DOWN) {
+            out_event.kind = TriadEventKind::PointerClick;
+            out_event.pointer_x = ev.x;
+            out_event.pointer_y = ev.y;
+        } else if (ev.type == TRIADOS_EVENT_CHAR) {
+            if (ev.ascii == '\b' || ev.ascii == 127) out_event.kind = TriadEventKind::Backspace;
+            else if (ev.ascii == '\r' || ev.ascii == '\n') out_event.kind = TriadEventKind::Enter;
+            else if (ev.ascii >= 0x20 && ev.ascii <= 0x7E) {
+                out_event.kind = TriadEventKind::CharInput;
+                out_event.ascii_char = static_cast<char>(ev.ascii);
+            }
+        } else if (ev.type == TRIADOS_EVENT_KEY_ESC) {
+            out_event.kind = TriadEventKind::Quit;
+        }
         return true;
 #else
         return false;
@@ -213,6 +278,7 @@ public:
 private:
     uint64_t window_handle_{0};
     TriadFramebufferSurface surface_;
+    std::queue<TriadWindowEvent> injected_events_;
 };
 
 } // namespace bos::ui
