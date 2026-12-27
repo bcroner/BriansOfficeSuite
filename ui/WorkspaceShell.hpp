@@ -1,3 +1,4 @@
+#include "SpellChecker.hpp"
 #include "CellNumberFormat.hpp"
 #include "MarkdownTable.hpp"
 #include "ConditionalFormat.hpp"
