@@ -45,10 +45,90 @@ public:
 
         if (fn_name == "TEXTJOIN") return eval_textjoin(args, default_store, resolver);
         if (fn_name == "CONCAT")   return eval_concat(args, default_store, resolver);
+        if (fn_name == "TRIM")       return eval_trim(args, default_store, resolver);
+        if (fn_name == "SUBSTITUTE") return eval_substitute(args, default_store, resolver);
+        if (fn_name == "REPLACE")    return eval_replace(args, default_store, resolver);
         return std::nullopt;
     }
 
 private:
+    [[nodiscard]] static std::optional<std::string> eval_trim(const std::vector<std::string_view>& args,
+                                                              const ColumnStore& default_store,
+                                                              const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        const std::string raw = resolve_single_text(args[0], default_store, resolver);
+        std::string out;
+        out.reserve(raw.size());
+        bool prev_space = true;
+        for (unsigned char ch : raw) {
+            if (std::isspace(ch)) {
+                if (!prev_space) {
+                    out.push_back(' ');
+                    prev_space = true;
+                }
+            } else {
+                out.push_back(static_cast<char>(ch));
+                prev_space = false;
+            }
+        }
+        if (!out.empty() && out.back() == ' ') out.pop_back();
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_substitute(const std::vector<std::string_view>& args,
+                                                                    const ColumnStore& default_store,
+                                                                    const SheetResolver& resolver) {
+        if (args.size() != 3 && args.size() != 4) return std::nullopt;
+        const std::string text = resolve_single_text(args[0], default_store, resolver);
+        const std::string old_t = resolve_single_text(args[1], default_store, resolver);
+        const std::string new_t = resolve_single_text(args[2], default_store, resolver);
+        if (old_t.empty()) return text;
+
+        int target_inst = 0;
+        if (args.size() == 4) {
+            target_inst = std::atoi(resolve_single_text(args[3], default_store, resolver).c_str());
+            if (target_inst < 1) return std::nullopt;
+        }
+
+        std::string out;
+        out.reserve(text.size());
+        size_t pos = 0;
+        int inst = 0;
+        while (pos <= text.size()) {
+            const size_t found = text.find(old_t, pos);
+            if (found == std::string::npos) {
+                out.append(text.substr(pos));
+                break;
+            }
+            ++inst;
+            out.append(text.substr(pos, found - pos));
+            if (target_inst == 0 || inst == target_inst) {
+                out.append(new_t);
+            } else {
+                out.append(old_t);
+            }
+            pos = found + old_t.size();
+        }
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_replace(const std::vector<std::string_view>& args,
+                                                                 const ColumnStore& default_store,
+                                                                 const SheetResolver& resolver) {
+        if (args.size() != 4) return std::nullopt;
+        const std::string old_t = resolve_single_text(args[0], default_store, resolver);
+        const int start_1 = std::atoi(resolve_single_text(args[1], default_store, resolver).c_str());
+        const int num_chars = std::atoi(resolve_single_text(args[2], default_store, resolver).c_str());
+        const std::string new_t = resolve_single_text(args[3], default_store, resolver);
+        if (start_1 < 1 || num_chars < 0) return std::nullopt;
+
+        const size_t idx0 = std::min<size_t>(old_t.size(), static_cast<size_t>(start_1 - 1));
+        const size_t del_len = std::min<size_t>(old_t.size() - idx0, static_cast<size_t>(num_chars));
+        std::string out = old_t;
+        out.replace(idx0, del_len, new_t);
+        return out;
+    }
+
     // =TEXTJOIN(delimiter, ignore_empty, text1, [text2], ...)
     [[nodiscard]] static std::optional<std::string> eval_textjoin(const std::vector<std::string_view>& args,
                                                                   const ColumnStore& default_store,
