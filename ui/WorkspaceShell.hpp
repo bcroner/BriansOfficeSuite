@@ -208,31 +208,6 @@ public:
         const std::string_view needle(find_term_buf_.data());
         if (needle.empty()) return false;
 
-        if (find_replace_open_) {
-            ImGui::SetNextItemWidth(180.0f);
-            ImGui::InputTextWithHint("##FindInput", "Find...", find_term_buf_.data(), find_term_buf_.size());
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(180.0f);
-            ImGui::InputTextWithHint("##ReplaceInput", "Replace with...", replace_term_buf_.data(), replace_term_buf_.size());
-            ImGui::SameLine();
-            if (ImGui::Button("Find Next", ImVec2(90, 0))) {
-                (void)find_next_match();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Replace All", ImVec2(95, 0))) {
-                (void)replace_all_matches();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("X", ImVec2(26, 0))) {
-                close_find_replace();
-            }
-            if (find_status_buf_[0] != '\0') {
-                ImGui::SameLine();
-                ImGui::TextDisabled("%s", find_status_buf_.data());
-            }
-            ImGui::Separator();
-        }
-
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
             const std::string text = models_.word_doc->buffer().str();
             const size_t search_from = (word_caret_pos_ < text.size()) ? word_caret_pos_ : 0;
@@ -744,6 +719,31 @@ public:
                 find_replace_open_ = !find_replace_open_;
             }
             ImGui::EndMenuBar();
+        }
+
+        if (find_replace_open_) {
+            ImGui::SetNextItemWidth(180.0f);
+            ImGui::InputTextWithHint("##FindInput", "Find...", find_term_buf_.data(), find_term_buf_.size());
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(180.0f);
+            ImGui::InputTextWithHint("##ReplaceInput", "Replace with...", replace_term_buf_.data(), replace_term_buf_.size());
+            ImGui::SameLine();
+            if (ImGui::Button("Find Next", ImVec2(90, 0))) {
+                (void)find_next_match();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Replace All", ImVec2(95, 0))) {
+                (void)replace_all_matches();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("X", ImVec2(26, 0))) {
+                close_find_replace();
+            }
+            if (find_status_buf_[0] != '\0') {
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", find_status_buf_.data());
+            }
+            ImGui::Separator();
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
@@ -1499,6 +1499,11 @@ private:
     std::array<char, 8192> mail_body_buf_{};
     std::array<char, 128> imap_host_buf_{};
     std::array<char, 128> smtp_host_buf_{};
+    bool find_replace_open_{false};
+    bool find_replace_focus_replace_{false};
+    std::array<char, 256> find_term_buf_{};
+    std::array<char, 256> replace_term_buf_{};
+    std::array<char, 128> find_status_buf_{};
     std::array<char, 256> mail_search_buf_{};
     std::unordered_map<std::string, std::string> workbook_formulas_;
     std::array<char, 128> mail_status_buf_{};
