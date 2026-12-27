@@ -30,7 +30,11 @@ enum class TriadEventKind : uint8_t {
     PointerClick  = 5,
     CharInput     = 6,
     Backspace     = 7,
-    Enter         = 8
+    Enter         = 8,
+    CursorLeft    = 9,
+    CursorRight   = 10,
+    CursorUp      = 11,
+    CursorDown    = 12
 };
 
 struct TriadWindowEvent {
@@ -147,6 +151,35 @@ public:
         TriadFont8x16::draw_text(x, y, text, argb, [this](int32_t px, int32_t py, uint32_t color) {
             put_pixel(px, py, color);
         }, scale);
+    }
+
+    // Draws multi-line text and renders a 2px vertical insertion caret at caret_index
+    void draw_text_with_caret(int32_t x,
+                              int32_t y,
+                              std::string_view text,
+                              size_t caret_index,
+                              bool caret_visible,
+                              uint32_t text_argb,
+                              uint32_t caret_argb = 0xFF00E5FFU,
+                              int32_t scale = 1) noexcept {
+        draw_text(x, y, text, text_argb, scale);
+        if (!caret_visible) return;
+
+        const size_t clamped = std::min(caret_index, text.size());
+        int32_t cx = x;
+        int32_t cy = y;
+        const int32_t adv_x = static_cast<int32_t>(TriadFont8x16::kGlyphWidth) * scale;
+        const int32_t adv_y = static_cast<int32_t>(TriadFont8x16::kGlyphHeight) * scale + 2;
+
+        for (size_t i = 0; i < clamped; ++i) {
+            if (text[i] == '\n') {
+                cx = x;
+                cy += adv_y;
+            } else {
+                cx += adv_x;
+            }
+        }
+        fill_rect(cx, cy, 2 * scale, static_cast<int32_t>(TriadFont8x16::kGlyphHeight) * scale, caret_argb);
     }
 
     void render_slide_vectors(const bos::slides::Slide& slide) noexcept {

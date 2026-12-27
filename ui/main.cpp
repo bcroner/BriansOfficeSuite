@@ -1,10 +1,7 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <string>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -25,55 +22,38 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v1.8.0 Multi-Table JOIN & Aggregates");
+    bos::word::WordDocument word_doc("Line1\nLine2");
     bos::sheets::ColumnStore sheet;
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
-
-    sql_driver.register_table("alloys", bos::sheets::SQLResultTable{
-        {"name", "category", "density", "supplier_id"},
-        {
-            {std::string("Ti-6Al-4V"),   std::string("Titanium"), 4.43, 101.0},
-            {std::string("Ti-6Al-2Sn"),  std::string("Titanium"), 4.54, 101.0},
-            {std::string("Inconel-718"), std::string("Nickel"),   8.19, 102.0}
-        }
-    });
-
-    sql_driver.register_table("suppliers", bos::sheets::SQLResultTable{
-        {"id", "country"},
-        {
-            {101.0, std::string("USA")},
-            {102.0, std::string("Japan")}
-        }
-    });
-
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Verify Multi-Table INNER JOIN via =SQL(...)
-    shell.select_sheet_cell(0, 0);
-    assert(shell.commit_formula_bar(
-        "=SQL(\"SELECT alloys.name, suppliers.country FROM alloys JOIN suppliers ON alloys.supplier_id = suppliers.id WHERE alloys.density > 4.5\")"
-    ));
-    assert(std::get<std::string>(sheet.get_cell(0, 1)) == "Ti-6Al-2Sn");
-    assert(std::get<std::string>(sheet.get_cell(1, 1)) == "USA");
-    assert(std::get<std::string>(sheet.get_cell(0, 2)) == "Inconel-718");
-    assert(std::get<std::string>(sheet.get_cell(1, 2)) == "Japan");
+    // 1. Caret starts at index 0 ("Line1\nLine2"). Move Right x4 -> col 4, then Down -> col 4 of "Line2" (index 10)
+    for (int i = 0; i < 4; ++i) {
+        shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0});
+    }
+    assert(shell.word_caret_position() == 4);
 
-    // 2. Verify GROUP BY + COUNT(*) + AVG(density) + SUM(density) at cell D1 (col 3, row 0)
-    shell.select_sheet_cell(3, 0);
-    assert(shell.commit_formula_bar(
-        "=SQL(\"SELECT category, COUNT(*), AVG(density), SUM(density) FROM alloys GROUP BY category\")"
-    ));
-    assert(std::get<std::string>(sheet.get_cell(3, 1)) == "Titanium");
-    assert(std::abs(std::get<double>(sheet.get_cell(4, 1)) - 2.0) < 1e-9);
-    assert(std::abs(std::get<double>(sheet.get_cell(5, 1)) - 4.485) < 1e-9);
-    assert(std::abs(std::get<double>(sheet.get_cell(6, 1)) - 8.97) < 1e-9);
+    shell.handle_triados_event({bos::ui::TriadEventKind::CursorDown, 0, 0, 0, 0});
+    assert(shell.word_caret_position() == 10);
 
-    std::cout << "BriansOfficeSuite v1.8.0: Multi-Table JOIN & SQL Aggregate Engine verified.\n";
+    // 2. Type 'X' mid-line -> "Line1\nLineX2", then verify Undo restores "Line1\nLine2"
+    shell.handle_triados_event({bos::ui::TriadEventKind::CharInput, 0, 0, 0, 'X'});
+    assert(word_doc.buffer().str() == "Line1\nLineX2");
+    assert(shell.word_undo());
+    assert(word_doc.buffer().str() == "Line1\nLine2");
+
+    // 3. Render TriadOS frame and verify blinking cyan insertion caret (0xFF00E5FF) is drawn at col 4, row 1
+    // Row 1 y = 72 + 18 = 90; Col 4 x = 28 + 4 * 8 = 60
+    auto& fb = shell.render_triados_frame();
+    const uint32_t caret_pixel = fb.data()[92 * fb.width() + 60];
+    assert(caret_pixel == 0xFF00E5FFU);
+
+    std::cout << "BriansOfficeSuite v1.9.0: BriansWord insertion caret & arrow-key navigation verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

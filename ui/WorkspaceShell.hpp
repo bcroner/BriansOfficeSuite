@@ -577,15 +577,34 @@ public:
             }
         } else if (active_app_ == ActiveApp::Word && models_.word_doc) {
             std::string cur = models_.word_doc->buffer().str();
-            if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
-                cur.push_back(ev.ascii_char);
-                commit_word_editor_text(cur);
-            } else if (ev.kind == TriadEventKind::Backspace && !cur.empty()) {
-                cur.pop_back();
-                commit_word_editor_text(cur);
+            word_caret_pos_ = std::min(word_caret_pos_, cur.size());
+
+            if (ev.kind == TriadEventKind::CursorLeft) {
+                if (word_caret_pos_ > 0) --word_caret_pos_;
+            } else if (ev.kind == TriadEventKind::CursorRight) {
+                if (word_caret_pos_ < cur.size()) ++word_caret_pos_;
+            } else if (ev.kind == TriadEventKind::CursorUp) {
+                word_caret_pos_ = move_caret_vertical(cur, word_caret_pos_, -1);
+            } else if (ev.kind == TriadEventKind::CursorDown) {
+                word_caret_pos_ = move_caret_vertical(cur, word_caret_pos_, 1);
+            } else if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
+                models_.word_doc->history().push_and_execute(
+                    std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, std::string(1, ev.ascii_char))
+                );
+                ++word_caret_pos_;
+                sync_word_buffer_from_model();
+            } else if (ev.kind == TriadEventKind::Backspace && word_caret_pos_ > 0) {
+                models_.word_doc->history().push_and_execute(
+                    std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, word_caret_pos_ - 1, 1)
+                );
+                --word_caret_pos_;
+                sync_word_buffer_from_model();
             } else if (ev.kind == TriadEventKind::Enter) {
-                cur.push_back('\n');
-                commit_word_editor_text(cur);
+                models_.word_doc->history().push_and_execute(
+                    std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, "\n")
+                );
+                ++word_caret_pos_;
+                sync_word_buffer_from_model();
             }
         }
     }
@@ -615,7 +634,11 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            fb.draw_text(28, 72, models_.word_doc->buffer().str(), 0xFFE8EEF8U, 1);
+            ++triados_frame_counter_;
+            const bool caret_on = ((triados_frame_counter_ / 15) % 2) == 0;
+            const std::string doc_str = models_.word_doc->buffer().str();
+            word_caret_pos_ = std::min(word_caret_pos_, doc_str.size());
+            fb.draw_text_with_caret(28, 72, doc_str, word_caret_pos_, caret_on, 0xFFE8EEF8U, 0xFF00E5FFU, 1);
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
             fb.draw_text(28, 64, "Formula: " + std::string(formula_bar_buf_.data()), 0xFF6EE7B7U, 1);
             for (int r = 0; r < 10; ++r) {
@@ -755,7 +778,30 @@ public:
 #endif
     }
 
+    [[nodiscard]] size_t word_caret_position() const noexcept { return word_caret_pos_; }
+
 private:
+    [[nodiscard]] static size_t move_caret_vertical(std::string_view text, size_t pos, int dir) noexcept {
+        pos = std::min(pos, text.size());
+        size_t line_start = text.rfind('\n', pos == 0 ? 0 : pos - 1);
+        line_start = (line_start == std::string_view::npos || pos == 0) ? 0 : (line_start + 1);
+        const size_t col = pos - line_start;
+
+        if (dir < 0) {
+            if (line_start == 0) return 0;
+            const size_t prev_end = line_start - 1;
+            size_t prev_start = text.rfind('\n', prev_end == 0 ? 0 : prev_end - 1);
+            prev_start = (prev_start == std::string_view::npos || prev_end == 0) ? 0 : (prev_start + 1);
+            return std::min(prev_start + col, prev_end);
+        } else {
+            const size_t next_nl = text.find('\n', pos);
+            if (next_nl == std::string_view::npos) return text.size();
+            const size_t next_start = next_nl + 1;
+            const size_t next_end = text.find('\n', next_start);
+            const size_t line_len = (next_end == std::string_view::npos ? text.size() : next_end) - next_start;
+            return next_start + std::min(col, line_len);
+        }
+    }
     template <size_t N>
     static void copy_to_buf(std::array<char, N>& dst, std::string_view src) noexcept {
         dst.fill('\0');
@@ -878,6 +924,8 @@ private:
     size_t selected_row_{0};
     size_t selected_mail_idx_{0};
     size_t active_slide_idx_{0};
+    size_t word_caret_pos_{0};
+    uint64_t triados_frame_counter_{0};
     std::filesystem::path bdb_scan_dir_{"."};
     std::vector<bos::sheets::BDBFileEntry> bdb_files_;
     size_t selected_bdb_idx_{0};
