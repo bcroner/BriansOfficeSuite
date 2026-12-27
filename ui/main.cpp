@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
-    mail_store.add_message(bos::mail::MailMessage{.id = "201", .from = "flight@triados.org", .to = "brian@triados.org", .subject = "Hyperion Telemetry", .body_plain = "Nominal chamber pressure."});
+    mail_store.add_message(bos::mail::MailMessage{.from = "flight@triados.org", .to = "brian@triados.org", .subject = "Hyperion Telemetry", .body_plain = "Nominal chamber pressure."});
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
