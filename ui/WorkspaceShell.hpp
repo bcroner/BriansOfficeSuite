@@ -179,15 +179,13 @@ public:
 
     // --- Native .bos Container Save / Open Dialogs (Cmd+S / Cmd+O) ---
     template <typename DocT>
-    static bool write_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
-        const std::filesystem::path* target = &target_path;
-        return bos::core::IGDCCodecBridge::save_document(*target, doc.doc_type(), doc.serialize());
+    static bool write_doc_bos(const std::filesystem::path& target_path, const DocT& doc) {
+        return bos::core::IGDCCodecBridge::save_document(doc, target_path);
     }
 
     template <typename DocT>
     static bool read_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
-        const std::filesystem::path* target = &target_path;
-        return ([&]() { auto p = bos::core::IGDCCodecBridge::load_document(*target); return p && doc.deserialize(*p); })();
+        return bos::core::IGDCCodecBridge::load_document(doc, target_path);
     }
 
     bool save_workspace_bos(std::string_view path_override = "") {
