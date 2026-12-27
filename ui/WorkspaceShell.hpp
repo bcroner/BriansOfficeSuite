@@ -1,3 +1,4 @@
+#include "ConditionalAggFunctions.hpp"
 #include "LiveChartSync.hpp"
 #include "LookupFunctions.hpp"
 #include "PivotTable.hpp"
@@ -1608,6 +1609,13 @@ public:
     bool commit_formula_bar(std::string_view input) {
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto agg_res = bos::sheets::ConditionalAggEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                agg_res.has_value()) {
+                models_.sheet_store->set_number(selected_col_, selected_row_, *agg_res);
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto cell_res = bos::sheets::LookupFormulaEngine::try_evaluate_cell(input, *models_.sheet_store, resolver);
                 cell_res.has_value()) {
                 if (std::holds_alternative<std::string>(*cell_res)) {
