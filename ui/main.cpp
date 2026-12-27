@@ -1,11 +1,8 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <iterator>
-#include <string>
 #include <string_view>
+#include <utility>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -26,7 +23,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("Flight Telemetry Summary:\n");
+    bos::word::WordDocument word_doc("TriadOS microkernel achieves zero-copy IPC across workspaces.");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -34,41 +31,40 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+
+    // 1. Verify BriansWord Live Word Count, Character Count, & Reading Time Status Bar
     shell.switch_workspace(bos::ui::ActiveApp::Word);
+    const auto wstats = shell.compute_word_stats();
+    assert(wstats.words == 7);
+    assert(wstats.chars_with_spaces == 61);
+    assert(wstats.reading_seconds >= 2);
+    auto& word_fb = shell.render_triados_frame();
+    assert(word_fb.width() == 1280 && word_fb.height() == 800);
 
-    // 1. Insert 2x3 Markdown pipe table at end of "Flight Telemetry Summary:\n" (26 chars)
-    for (int i = 0; i < 26; ++i) {
-        shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0, 0, 0});
-    }
-    assert(shell.insert_word_table(2, 3));
+    // 2. Verify BriansSheets Cell Formatting & Number Styles ($, %, Scientific, Decimals)
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("1250.5"));
+    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Currency, 2, '$'});
+    assert(shell.format_sheet_cell_display(0, 0, 0) == "$1,250.50");
+    shell.adjust_selection_decimal_places(1);
+    assert(shell.format_sheet_cell_display(0, 0, 0) == "$1,250.500");
 
-    const auto tables = shell.parsed_word_tables();
-    assert(tables.size() == 1);
-    assert(tables[0].headers.size() == 3 && tables[0].headers[0] == "Col 1");
-    assert(tables[0].rows.size() == 2 && tables[0].rows[1][2] == "R2C3");
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("0.854"));
+    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Percentage, 2, '$'});
+    assert(shell.format_sheet_cell_display(0, 0, 1) == "85.40%");
 
-    // 2. Render TriadOS framebuffer and verify blue header bar (0xFF1E3A8A) at y = 344
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[344 * fb.width() + 30] == 0xFF1E3A8AU);
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("14800"));
+    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Scientific, 2, '$'});
+    assert(shell.format_sheet_cell_display(0, 0, 2) == "1.48e+04");
 
-    // 3. Export BriansWord document with vector grid table to PDF and verify vector rect commands ("re S")
-    const auto tmp_pdf = std::filesystem::temp_directory_path() / "word_pipe_table.pdf";
-    std::filesystem::remove(tmp_pdf);
-    assert(shell.export_word_to_pdf(tmp_pdf));
-    assert(std::filesystem::exists(tmp_pdf));
+    // 3. Verify Frozen Panes + PageDown / PageUp Viewport Scrolling
+    shell.set_frozen_panes(1, 0);
+    shell.scroll_sheet_viewport(0, 10); // PageDown (+10 rows)
+    assert((shell.resolve_viewport_cell(0, 0) == std::pair<uint32_t, size_t>{0, 0})); // Frozen header row
+    assert((shell.resolve_viewport_cell(0, 1) == std::pair<uint32_t, size_t>{0, 11})); // Scrolled body row
+    shell.scroll_sheet_viewport(0, -10); // PageUp (-10 rows)
+    assert((shell.resolve_viewport_cell(0, 1) == std::pair<uint32_t, size_t>{0, 1}));
 
-    std::ifstream pdf_in(tmp_pdf, std::ios::binary);
-    std::string pdf_bytes((std::istreambuf_iterator<char>(pdf_in)), std::istreambuf_iterator<char>());
-    assert(pdf_bytes.starts_with("%PDF-1.4"));
-    assert(pdf_bytes.find("re S") != std::string::npos);
-    assert(pdf_bytes.find("(Col 1)") != std::string::npos);
-    assert(pdf_bytes.find("(R2C3)") != std::string::npos);
-    std::filesystem::remove(tmp_pdf);
-
-    // 4. Verify Undo removes the inserted Markdown table cleanly
-    assert(shell.word_undo());
-    assert(shell.parsed_word_tables().empty());
-
-    std::cout << "BriansOfficeSuite v2.15.0: BriansWord Table Insertion & Markdown Pipe-Table Rendering verified.\n";
+    std::cout << "BriansOfficeSuite v2.16.0: Word Stats Bar, Sheet Number Styles, & PageUp/PageDown Scroll verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

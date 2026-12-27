@@ -1,3 +1,4 @@
+#include "CellNumberFormat.hpp"
 #include "MarkdownTable.hpp"
 #include "ConditionalFormat.hpp"
 #include "SheetSortFilter.hpp"
@@ -187,6 +188,83 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansWord Live Word Count, Character Count, & Reading Time ---
+    struct WordDocStats {
+        size_t words{0};
+        size_t chars_with_spaces{0};
+        size_t chars_no_spaces{0};
+        size_t lines{1};
+        size_t reading_seconds{0};
+    };
+
+    [[nodiscard]] WordDocStats compute_word_stats() const {
+        WordDocStats stats;
+        if (!models_.word_doc) return stats;
+        const std::string text = models_.word_doc->buffer().str();
+        stats.chars_with_spaces = text.size();
+
+        bool in_word = false;
+        for (unsigned char ch : text) {
+            if (ch == '\n') ++stats.lines;
+            if (std::isspace(ch)) {
+                in_word = false;
+            } else {
+                ++stats.chars_no_spaces;
+                if (!in_word) {
+                    ++stats.words;
+                    in_word = true;
+                }
+            }
+        }
+        stats.reading_seconds = (stats.words == 0) ? 0 : std::max<size_t>(1, (stats.words * 60 + 100) / 200);
+        return stats;
+    }
+
+    // --- BriansSheets Cell Formatting & Number Styles (Currency, %, Scientific, Decimals) ---
+    void set_selection_number_format(bos::sheets::CellNumberFormat fmt) {
+        const uint32_t c0 = std::min(selection_anchor_col_, selected_col_);
+        const uint32_t c1 = std::max(selection_anchor_col_, selected_col_);
+        const size_t r0 = std::min(selection_anchor_row_, selected_row_);
+        const size_t r1 = std::max(selection_anchor_row_, selected_row_);
+        const size_t s_idx = workbook_.active_index();
+
+        for (size_t r = r0; r <= r1; ++r) {
+            for (uint32_t c = c0; c <= c1; ++c) {
+                cell_number_formats_[make_sheet_cell_key(s_idx, c, r)] = fmt;
+            }
+        }
+    }
+
+    void adjust_selection_decimal_places(int delta) {
+        const auto cur = get_cell_number_format(workbook_.active_index(), selected_col_, selected_row_);
+        const int next_dec = std::clamp(static_cast<int>(cur.decimal_places) + delta, 0, 6);
+        bos::sheets::CellNumberFormat updated = cur;
+        if (updated.kind == bos::sheets::NumberStyleKind::General) {
+            updated.kind = bos::sheets::NumberStyleKind::Fixed;
+        }
+        updated.decimal_places = static_cast<uint8_t>(next_dec);
+        set_selection_number_format(updated);
+    }
+
+    [[nodiscard]] bos::sheets::CellNumberFormat get_cell_number_format(size_t sheet_idx, uint32_t col, size_t row) const {
+        auto it = cell_number_formats_.find(make_sheet_cell_key(sheet_idx, col, row));
+        if (it != cell_number_formats_.end()) return it->second;
+        return {};
+    }
+
+    [[nodiscard]] std::string format_sheet_cell_display(size_t sheet_idx, uint32_t col, size_t row) const {
+        if (sheet_idx >= workbook_.sheet_count()) return {};
+        const auto cell = workbook_.sheets()[sheet_idx].store.get_cell(col, row);
+        if (std::holds_alternative<double>(cell)) {
+            return bos::sheets::CellNumberFormatter::format(
+                std::get<double>(cell), get_cell_number_format(sheet_idx, col, row));
+        }
+        if (std::holds_alternative<std::string>(cell)) {
+            return std::get<std::string>(cell);
+        }
+        return {};
     }
 
     // --- BriansWord Table Insertion & Markdown Pipe-Table Rendering ---
@@ -996,6 +1074,11 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            {
+                const auto st = compute_word_stats();
+                ImGui::TextDisabled("Words: %zu  |  Chars: %zu (%zu no-space)  |  Lines: %zu  |  Read Time: ~%zus",
+                                    st.words, st.chars_with_spaces, st.chars_no_spaces, st.lines, st.reading_seconds);
+            }
             if (ImGui::Button("Insert Table (3x3)", ImVec2(145, 0))) {
                 (void)insert_word_table(2, 3);
             }
@@ -1111,6 +1194,26 @@ public:
             ImGui::SameLine();
             if (ImGui::Button("Unfreeze", ImVec2(75, 0))) {
                 unfreeze_panes();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("$ Currency", ImVec2(90, 0))) {
+                set_selection_number_format({bos::sheets::NumberStyleKind::Currency, 2, '$'});
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("% Percent", ImVec2(85, 0))) {
+                set_selection_number_format({bos::sheets::NumberStyleKind::Percentage, 2, '$'});
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("1e+0 Sci", ImVec2(80, 0))) {
+                set_selection_number_format({bos::sheets::NumberStyleKind::Scientific, 2, '$'});
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(".0+", ImVec2(42, 0))) {
+                adjust_selection_decimal_places(1);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(".0-", ImVec2(42, 0))) {
+                adjust_selection_decimal_places(-1);
             }
             ImGui::SameLine();
             ImGui::TextDisabled("Sel: %s", selected_range_label().c_str());
@@ -1683,6 +1786,12 @@ public:
                                 (void)trigger_auto_sum();
                             }
                             break;
+                        case SDLK_PAGEDOWN:
+                            if (active_app_ == ActiveApp::Sheets) scroll_sheet_viewport(0, 10);
+                            break;
+                        case SDLK_PAGEUP:
+                            if (active_app_ == ActiveApp::Sheets) scroll_sheet_viewport(0, -10);
+                            break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
                     }
@@ -1963,6 +2072,9 @@ private:
     uint32_t frozen_cols_{0};
     size_t sheet_scroll_row_{0};
     uint32_t sheet_scroll_col_{0};
+
+private:
+    std::unordered_map<std::string, bos::sheets::CellNumberFormat> cell_number_formats_;
 };
 
 } // namespace bos::ui
