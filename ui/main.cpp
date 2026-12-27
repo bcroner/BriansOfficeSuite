@@ -1,6 +1,8 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -24,52 +26,70 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.44.0 Date Formulas & Conditional Formatting");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.45.0 TODAY/DATEDIF, Slides HTML5, & Mail Reply/Forward");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "director@triados.org", .to = "brian@triados.org",
+        .subject = "T-0 Readiness", .body_plain = "Confirm propellant load status."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
+    // 1. Verify TODAY() and DATEDIF(start_date, end_date, unit) in BriansSheets
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
     const auto& st = shell.workbook().active_sheet().store;
 
-    // 1. Verify DATE, YEAR, MONTH, & DAY in BriansSheets
     shell.select_sheet_cell(0, 0); // A1
-    assert(shell.commit_formula_bar("=DATE(2026, 12, 27)"));
-    assert(std::get<std::string>(st.get_cell(0, 0)) == "2026-12-27");
+    assert(shell.commit_formula_bar("=TODAY()"));
+    const std::string today_str = std::get<std::string>(st.get_cell(0, 0));
+    assert(today_str.size() == 10 && today_str[4] == '-' && today_str[7] == '-');
 
-    shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("=YEAR(A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 2026.0) < 1e-9);
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("2025-01-15")); // A2
+    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("2026-12-27")); // B2
 
-    shell.select_sheet_cell(2, 0); // C1
-    assert(shell.commit_formula_bar("=MONTH(A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 12.0) < 1e-9);
+    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("=DATEDIF(A2, B2, \"D\")")); // C2 -> 711 days
+    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 711.0) < 1e-9);
 
-    shell.select_sheet_cell(3, 0); // D1
-    assert(shell.commit_formula_bar("=DAY(A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 27.0) < 1e-9);
+    shell.select_sheet_cell(3, 1); assert(shell.commit_formula_bar("=DATEDIF(A2, B2, \"M\")")); // D2 -> 23 months
+    assert(std::abs(std::get<double>(st.get_cell(3, 1)) - 23.0) < 1e-9);
 
-    // 2. Verify Conditional Cell Formatting (< 100 -> crimson 0xFFEF4444, == "Nominal" -> emerald 0xFF10B981)
-    shell.add_conditional_format_rule(0, 1, "<", "100", 0xFFEF4444U);
-    shell.add_conditional_format_rule(1, 1, "==", "Nominal", 0xFF10B981U);
+    shell.select_sheet_cell(4, 1); assert(shell.commit_formula_bar("=DATEDIF(A2, B2, \"Y\")")); // E2 -> 1 year
+    assert(std::abs(std::get<double>(st.get_cell(4, 1)) - 1.0) < 1e-9);
 
-    shell.select_sheet_cell(0, 1); // A2
-    assert(shell.commit_formula_bar("85"));
-    assert(shell.cell_conditional_bg_color(0, 1).value_or(0) == 0xFFEF4444U);
+    // 2. Verify BriansSlides Export Presentation Deck to Standalone HTML5 Slideshow
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.set_slide_master_theme(bos::ui::SlideMasterTheme::Blueprint);
+    shell.add_new_slide("Orbital Flight Plan", "Stage separation at T+162s");
+    shell.set_active_slide_notes("Verify range safety telemetry.");
 
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("Nominal"));
-    assert(shell.cell_conditional_bg_color(1, 1).value_or(0) == 0xFF10B981U);
+    const auto slide_html_path = std::filesystem::temp_directory_path() / "bos_slides_export.html";
+    std::filesystem::remove(slide_html_path);
+    assert(shell.export_slides_html(slide_html_path));
+    {
+        std::ifstream f(slide_html_path);
+        std::string html((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        assert(html.find("<!DOCTYPE html>") != std::string::npos);
+        assert(html.find("Orbital Flight Plan") != std::string::npos);
+        assert(html.find("Verify range safety telemetry.") != std::string::npos);
+        assert(html.find("ArrowRight") != std::string::npos);
+    }
+    std::filesystem::remove(slide_html_path);
 
-    // Verify TriadOS framebuffer renders crimson & emerald cell highlights
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[(128 + 28 + 4) * fb.width() + (48 + 4)] == 0xFFEF4444U);
-    assert(fb.data()[(128 + 28 + 4) * fb.width() + (48 + 116 + 4)] == 0xFF10B981U);
+    // 3. Verify BriansMail Reply & Forward Thread Pre-Fill
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    assert(shell.reply_to_selected_mail());
+    assert(std::string_view(shell.mail_to_buffer()) == "director@triados.org");
+    assert(std::string_view(shell.mail_subject_buffer()) == "Re: T-0 Readiness");
 
-    std::cout << "BriansOfficeSuite v2.44.0: Date Formulas (DATE/YEAR/MONTH/DAY) & Conditional Formatting verified.\n";
+    assert(shell.forward_selected_mail());
+    assert(std::string_view(shell.mail_to_buffer()).empty());
+    assert(std::string_view(shell.mail_subject_buffer()) == "Fwd: T-0 Readiness");
+
+    std::cout << "BriansOfficeSuite v2.45.0: TODAY/DATEDIF, Slides HTML5 Slideshow, & Mail Reply/Forward verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

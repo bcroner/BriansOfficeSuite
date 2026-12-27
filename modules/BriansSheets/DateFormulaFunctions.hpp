@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <cstdlib>
 #include <functional>
 #include <optional>
@@ -61,6 +62,46 @@ public:
                           static_cast<unsigned>(ymd.month()),
                           static_cast<unsigned>(ymd.day()));
             return std::string(buf);
+        }
+
+        if (fn == "TODAY" && (args.empty() || (args.size() == 1 && trim(args[0]).empty()))) {
+            const std::time_t now_t = std::time(nullptr);
+            std::tm local_tm{};
+#if defined(_WIN32)
+            localtime_s(&local_tm, &now_t);
+#else
+            localtime_r(&now_t, &local_tm);
+#endif
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d",
+                          local_tm.tm_year + 1900, local_tm.tm_mon + 1, local_tm.tm_mday);
+            return std::string(buf);
+        }
+
+        if (fn == "DATEDIF" && args.size() == 3) {
+            const auto d1 = parse_date_string(resolve_text(args[0], default_store, resolver));
+            const auto d2 = parse_date_string(resolve_text(args[1], default_store, resolver));
+            const std::string unit = to_upper(trim(resolve_text(args[2], default_store, resolver)));
+            if (!d1.has_value() || !d2.has_value()) return std::nullopt;
+
+            using namespace std::chrono;
+            const sys_days sd1 = sys_days{year{d1->year} / month{d1->month} / day{d1->day}};
+            const sys_days sd2 = sys_days{year{d2->year} / month{d2->month} / day{d2->day}};
+            const int total_days = static_cast<int>((sd2 - sd1).count());
+            if (total_days < 0) return std::nullopt;
+
+            if (unit == "D") return static_cast<double>(total_days);
+            if (unit == "Y") {
+                int years = d2->year - d1->year;
+                if (d2->month < d1->month || (d2->month == d1->month && d2->day < d1->day)) --years;
+                return static_cast<double>(std::max(0, years));
+            }
+            if (unit == "M") {
+                int months_diff = (d2->year - d1->year) * 12 + (static_cast<int>(d2->month) - static_cast<int>(d1->month));
+                if (d2->day < d1->day) --months_diff;
+                return static_cast<double>(std::max(0, months_diff));
+            }
+            return std::nullopt;
         }
 
         if ((fn == "YEAR" || fn == "MONTH" || fn == "DAY") && args.size() == 1) {

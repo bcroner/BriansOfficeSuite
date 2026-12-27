@@ -1,3 +1,4 @@
+#include "SlideHtmlExporter.hpp"
 #include "ConditionalFormatting.hpp"
 #include "DateFormulaFunctions.hpp"
 #include "CellValidation.hpp"
@@ -364,6 +365,44 @@ public:
         Starred = 1,
         Sent    = 2
     };
+
+    // --- BriansMail Reply / Forward Thread Pre-Fill ---
+    bool reply_to_selected_mail() {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return false;
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return false;
+
+        compose_mode_ = true;
+        copy_to_buf(mail_to_buf_, m->from);
+        const std::string subj = to_lower_copy(m->subject).starts_with("re:")
+            ? m->subject
+            : ("Re: " + m->subject);
+        copy_to_buf(mail_subject_buf_, subj);
+        const std::string quoted = "\n\n> On thread, " + m->from + " wrote:\n> " + m->body_plain;
+        copy_to_buf(mail_body_buf_, quoted);
+        return true;
+    }
+
+    bool forward_selected_mail() {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return false;
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return false;
+
+        compose_mode_ = true;
+        copy_to_buf(mail_to_buf_, "");
+        const std::string subj = to_lower_copy(m->subject).starts_with("fwd:")
+            ? m->subject
+            : ("Fwd: " + m->subject);
+        copy_to_buf(mail_subject_buf_, subj);
+        const std::string fwd_body = "\n\n---------- Forwarded message ----------\nFrom: " + m->from +
+                                     "\nSubject: " + m->subject + "\n\n" + m->body_plain;
+        copy_to_buf(mail_body_buf_, fwd_body);
+        return true;
+    }
 
     // --- BriansMail Contact Address Book Auto-Complete ---
     struct MailContact {
@@ -962,6 +1001,19 @@ public:
         if (cmd_id == "suite.global_search") { open_global_search(); return true; }
         if (cmd_id == "suite.snapshot") { return write_autosave_snapshot(); }
         return false;
+    }
+
+    // --- BriansSlides Export Presentation Deck to Standalone HTML5 Slideshow ---
+    [[nodiscard]] std::string render_slides_html5() const {
+        if (!models_.slide_deck) return {};
+        return bos::slides::SlideHtmlExporter::to_html5_slideshow(
+            *models_.slide_deck, slide_speaker_notes_, slide_master_theme_name());
+    }
+
+    bool export_slides_html(const std::filesystem::path& output_path) const {
+        if (!models_.slide_deck) return false;
+        return bos::slides::SlideHtmlExporter::export_file(
+            output_path, *models_.slide_deck, slide_speaker_notes_, slide_master_theme_name());
     }
 
     // --- BriansSlides Duplicate Slide & Reorder Slide Up/Down Controls ---
@@ -2576,6 +2628,10 @@ public:
             if (ImGui::SmallButton("Toggle Read/Unread")) toggle_mail_unread(selected_mail_idx_);
             ImGui::SameLine();
             if (ImGui::SmallButton("Mark All Read")) mark_all_mail_read();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reply")) (void)reply_to_selected_mail();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Forward")) (void)forward_selected_mail();
             ImGui::Text("Unread Badges -> Inbox: %zu | Starred: %zu | Sent: %zu",
                         unread_mail_count(MailFolder::Inbox),
                         unread_mail_count(MailFolder::Starred),
