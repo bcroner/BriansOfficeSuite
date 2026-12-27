@@ -465,7 +465,9 @@ public:
             payload += live_chart_.points[i].label + ":" + num_buf;
         }
 
-        models_.slide_deck->add_text_element(target_idx, payload, 0.10f, 0.25f, 0.80f, 0.55f);
+        bos::slides::SlideElement el{};
+        el.content = std::move(payload);
+        models_.slide_deck->slides()[target_idx].elements.push_back(std::move(el));
         exported_slide_charts_[target_idx] = live_chart_;
 
         switch_workspace(ActiveApp::Slides);
