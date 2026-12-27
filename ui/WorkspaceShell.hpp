@@ -4039,6 +4039,9 @@ private:
 
 private:
     std::unordered_map<size_t, SlideBackgroundStyle> slide_backgrounds_;
+
+private:
+    SlideMasterTypography slide_master_typo_{};
 };
 
 } // namespace bos::ui
