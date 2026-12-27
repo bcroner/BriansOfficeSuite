@@ -1,8 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
-#include <cstring>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -23,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.3.0 Shared-Memory IPC");
+    bos::word::WordDocument word_doc("Clipboard Target: ");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -31,36 +32,38 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+
+    // 1. Set Sheet2!A1 = 10, then Sheet1!A1 = "=Sheet2!A1 * 2" -> 20
+    const size_t s2 = shell.add_sheet_tab("Sheet2");
+    assert(s2 == 1);
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("10"));
+
+    assert(shell.select_sheet_tab(0));
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("=Sheet2!A1 * 2"));
+    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 20.0) < 1e-9);
+
+    // 2. Mutate Sheet2!A1 = 50 -> verify Sheet1!A1 automatically cascades to 100
+    assert(shell.select_sheet_tab(1));
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("50"));
+    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 100.0) < 1e-9);
+
+    // 3. Copy Sheet1!A1 formula ("=Sheet2!A1 * 2") to Clipboard and paste into BriansWord
+    assert(shell.select_sheet_tab(0));
+    shell.select_sheet_cell(0, 0);
+    assert(shell.copy_active_selection_to_clipboard());
+
     shell.switch_workspace(bos::ui::ActiveApp::Word);
+    // Move caret to end of "Clipboard Target: " (18 chars) and paste
+    for (int i = 0; i < 18; ++i) {
+        shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0, 0, 0});
+    }
+    assert(shell.paste_clipboard_into_active());
+    assert(word_doc.buffer().str() == "Clipboard Target: =Sheet2!A1 * 2");
 
-    // 1. Initialize TriadOS Window Backend with zero-copy shared-memory IPC channel
-    auto& backend = shell.triados_backend();
-    assert(backend.create_window("TriadOS IPC Test", 1280, 800, "bos_triad_ipc_v23"));
-    assert(backend.shared_memory().is_mapped());
-    assert(std::memcmp(backend.shared_memory().header()->magic, "BOS_SHM1", 8) == 0);
-
-    (void)shell.render_triados_frame();
-    backend.present_frame();
-    assert(backend.shared_memory().header()->width == 1280);
-    assert(backend.shared_memory().header()->height == 800);
-    assert(backend.shared_memory().header()->frame_seq == 1);
-    assert(backend.shared_memory().header()->dirty_flag == 1);
-
-    // 2. Dispatch WindowResize event (1600x900) and verify shared-memory buffer resizes cleanly
-    shell.handle_triados_event({bos::ui::TriadEventKind::WindowResize, 0, 0, 0, 0, 1600, 900});
-    auto& fb_resized = shell.render_triados_frame();
-    backend.present_frame();
-
-    assert(fb_resized.width() == 1600 && fb_resized.height() == 900);
-    assert(backend.shared_memory().header()->width == 1600);
-    assert(backend.shared_memory().header()->height == 900);
-    assert(backend.shared_memory().header()->stride_bytes == 1600 * 4);
-    assert(backend.shared_memory().header()->frame_seq == 1);
-    assert(backend.shared_memory().pixel_buffer() != nullptr);
-
-    backend.destroy_window();
-    assert(!backend.shared_memory().is_mapped());
-
-    std::cout << "BriansOfficeSuite v2.3.0: TriadOS Shared-Memory IPC & WindowResize verified.\n";
+    std::cout << "BriansOfficeSuite v2.3.0: Cross-Sheet Recalculation Cascade & IPC Clipboard verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

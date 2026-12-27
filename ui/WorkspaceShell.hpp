@@ -463,6 +463,7 @@ public:
                 models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
             }
         }
+        recalculate_cross_sheet_cascade();
         return true;
     }
 
@@ -508,6 +509,12 @@ public:
             }
             if (ImGui::Button("Open .bos", ImVec2(95, 0))) {
                 open_workspace_bos();
+            }
+            if (ImGui::Button("Copy", ImVec2(64, 0))) {
+                copy_active_selection_to_clipboard();
+            }
+            if (ImGui::Button("Paste", ImVec2(64, 0))) {
+                paste_clipboard_into_active();
             }
             ImGui::EndMenuBar();
         }
@@ -1033,6 +1040,12 @@ public:
                             break;
                         case SDLK_LEFT:
                             if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
+                            break;
+                        case SDLK_c:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) copy_active_selection_to_clipboard();
+                            break;
+                        case SDLK_v:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) paste_clipboard_into_active();
                             break;
                         case SDLK_s:
                             if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) save_workspace_bos();
