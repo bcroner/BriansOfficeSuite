@@ -2215,6 +2215,14 @@ private:
 private:
     bool spellcheck_enabled_{true};
     bos::core::SpellChecker spell_checker_;
+
+private:
+    bool presenter_view_open_{false};
+    bool presenter_timer_running_{false};
+    uint64_t presenter_elapsed_ms_{0};
+    std::chrono::steady_clock::time_point presenter_timer_start_{};
+    std::unordered_map<size_t, std::string> slide_speaker_notes_;
+    std::array<char, 1024> slide_notes_buf_{};
 };
 
 } // namespace bos::ui
