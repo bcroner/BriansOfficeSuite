@@ -2316,6 +2316,7 @@ public:
         }
 #endif
 
+#if defined(BOS_HAS_IMGUI)
         if (command_palette_open_) {
             ImGui::SetNextItemWidth(340.0f);
             if (ImGui::InputTextWithHint("##CommandPaletteInput", "Type a command (Cmd+K)...",
@@ -2334,6 +2335,7 @@ public:
             }
             ImGui::Separator();
         }
+#endif
 
         if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
@@ -2350,7 +2352,10 @@ public:
             const int32_t mid_x = static_cast<int32_t>(fb.width()) / 2;
             fb.fill_rect(mid_x, 56, 640 - 24, static_cast<int32_t>(fb.height()) - 96, 0xFF111827U);
             fb.fill_rect(mid_x - 2, 56, 4, static_cast<int32_t>(fb.height()) - 96, 0xFF38BDF8U);
-            fb.draw_text(mid_x + 14, 68, "SPLIT PANE: " + std::string(app_name(secondary_app_)), 0xFF7DD3FCU, 1);
+            const char* sec_lbl = (secondary_app_ == ActiveApp::Word) ? "BriansWord"
+                                : (secondary_app_ == ActiveApp::Sheets) ? "BriansSheets"
+                                : (secondary_app_ == ActiveApp::Slides) ? "BriansSlides" : "BriansMail";
+            fb.draw_text(mid_x + 14, 68, std::string("SPLIT PANE: ") + sec_lbl, 0xFF7DD3FCU, 1);
         }
         if (command_palette_open_) {
             fb.fill_rect(260, 100, 760, 340, 0xFF1E1B4BU);
