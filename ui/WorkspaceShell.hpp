@@ -1,3 +1,4 @@
+#include "SheetSortFilter.hpp"
 #include "CsvCodec.hpp"
 #include "FindReplaceEngine.hpp"
 #include "WorkbookDocument.hpp"
@@ -184,6 +185,38 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansSheets Multi-Column Sorting (A->Z / Z->A) & Auto-Filter ---
+    bool sort_active_sheet(const std::vector<bos::sheets::SortKey>& keys, bool has_header = true) {
+        if (!models_.sheet_store || keys.empty()) return false;
+        bos::sheets::SheetSortFilterEngine::sort_range(*models_.sheet_store, keys, has_header ? 1 : 0);
+        recalculate_cross_sheet_cascade();
+        return true;
+    }
+
+    bool sort_active_column(bool ascending, bool has_header = true) {
+        return sort_active_sheet({{selected_col_, ascending}}, has_header);
+    }
+
+    void set_sheet_auto_filter(uint32_t col, std::string_view query) {
+        sheet_filter_col_ = col;
+        copy_to_buf(sheet_filter_buf_, query);
+        active_sheet_filters_.clear();
+        if (!query.empty()) {
+            active_sheet_filters_.push_back({col, std::string(query)});
+        }
+    }
+
+    void clear_sheet_auto_filter() noexcept {
+        sheet_filter_buf_[0] = '\0';
+        active_sheet_filters_.clear();
+    }
+
+    [[nodiscard]] std::vector<size_t> visible_sheet_rows(size_t total_rows = 32) const {
+        if (!models_.sheet_store) return {};
+        return bos::sheets::SheetSortFilterEngine::filter_visible_rows(
+            *models_.sheet_store, active_sheet_filters_, total_rows, true);
     }
 
     // --- BriansSheets CSV / TSV Export & Import ---
@@ -826,6 +859,23 @@ public:
             if (ImGui::Button("Import CSV", ImVec2(95, 0))) {
                 (void)import_active_sheet_csv();
             }
+            ImGui::SameLine();
+            if (ImGui::Button("Sort A->Z", ImVec2(85, 0))) {
+                (void)sort_active_column(true, true);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Sort Z->A", ImVec2(85, 0))) {
+                (void)sort_active_column(false, true);
+            }
+            ImGui::SetNextItemWidth(220.0f);
+            if (ImGui::InputTextWithHint("##SheetAutoFilter", "Auto-Filter active column...",
+                                         sheet_filter_buf_.data(), sheet_filter_buf_.size())) {
+                set_sheet_auto_filter(selected_col_, sheet_filter_buf_.data());
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Clear Filter", ImVec2(95, 0))) {
+                clear_sheet_auto_filter();
+            }
             ImGui::Separator();
 
             if (ImGui::CollapsingHeader("BriansDB (.bdb) Browser & Visual Query Builder")) {
@@ -880,7 +930,9 @@ public:
                 for (int c = 0; c < 8; ++c) ImGui::TableSetupColumn(col_headers[c]);
                 ImGui::TableHeadersRow();
 
-                for (int r = 0; r < 16; ++r) {
+                const auto vis_rows = visible_sheet_rows(16);
+                for (size_t r_sz : vis_rows) {
+                    const int r = static_cast<int>(r_sz);
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0);
                     ImGui::Text("%d", r + 1);
@@ -1561,6 +1613,9 @@ private:
     std::array<char, 8192> mail_body_buf_{};
     std::array<char, 128> imap_host_buf_{};
     std::array<char, 128> smtp_host_buf_{};
+    uint32_t sheet_filter_col_{0};
+    std::array<char, 128> sheet_filter_buf_{};
+    std::vector<bos::sheets::AutoFilterRule> active_sheet_filters_;
     bool find_replace_open_{false};
     bool find_replace_focus_replace_{false};
     std::array<char, 256> find_term_buf_{};

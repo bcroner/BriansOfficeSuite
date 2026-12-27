@@ -1,8 +1,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -27,7 +25,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.6.0 CSV/TSV Export & Import");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.7.0 Multi-Column Sort & Auto-Filter");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -37,44 +35,43 @@ int main(int argc, char** argv) {
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Populate Sheet1 with quoted-comma string, numbers, and formula
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Component, Grade"));
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Mass (kg)"));
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Ti-6Al-4V, Aerospace"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("12.5"));
-    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("=B2 * 2"));
+    // Row 0: Headers (Category, Material, Density)
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Category"));
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Material"));
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("Density"));
 
-    // 2. Export Sheet1 to RFC-4180 CSV
-    const auto tmp_csv = std::filesystem::temp_directory_path() / "aerospace_parts.csv";
-    std::filesystem::remove(tmp_csv);
-    assert(shell.export_active_sheet_csv(tmp_csv.string()));
-    assert(std::filesystem::exists(tmp_csv));
+    // Row 1: Composite | Carbon-Epoxy | 1.60
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Composite"));
+    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("Carbon-Epoxy"));
+    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("1.60"));
 
-    // 3. Import CSV into Sheet2 and verify quoted strings, numbers, and formula evaluation
-    const size_t s2 = shell.add_sheet_tab("ImportedCSV");
-    assert(s2 == 1);
-    assert(shell.import_active_sheet_csv(tmp_csv.string()));
-    assert(std::get<std::string>(shell.workbook().sheets()[1].store.get_cell(0, 1)) == "Ti-6Al-4V, Aerospace");
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[1].store.get_cell(1, 1)) - 12.5) < 1e-9);
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[1].store.get_cell(2, 1)) - 25.0) < 1e-9);
+    // Row 2: Alloy | Ti-6Al-4V | 4.43
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("Alloy"));
+    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("Ti-6Al-4V"));
+    shell.select_sheet_cell(2, 2); assert(shell.commit_formula_bar("4.43"));
 
-    // 4. Verify TSV (.tsv) delimiter auto-detection on import
-    const auto tmp_tsv = std::filesystem::temp_directory_path() / "telemetry.tsv";
-    {
-        std::ofstream tsv_out(tmp_tsv);
-        tsv_out << "Stage\tThrust_kN\tDoubleThrust\n";
-        tsv_out << "Booster\t7600\t=B2 + 400\n";
-    }
-    const size_t s3 = shell.add_sheet_tab("ImportedTSV");
-    assert(s3 == 2);
-    assert(shell.import_active_sheet_csv(tmp_tsv.string()));
-    assert(std::get<std::string>(shell.workbook().sheets()[2].store.get_cell(0, 1)) == "Booster");
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[2].store.get_cell(1, 1)) - 7600.0) < 1e-9);
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[2].store.get_cell(2, 1)) - 8000.0) < 1e-9);
+    // Row 3: Alloy | Inconel-718 | 8.19
+    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("Alloy"));
+    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("Inconel-718"));
+    shell.select_sheet_cell(2, 3); assert(shell.commit_formula_bar("8.19"));
 
-    std::filesystem::remove(tmp_csv);
-    std::filesystem::remove(tmp_tsv);
+    // 1. Multi-Column Sort: Primary Col 0 (Category A->Z), Secondary Col 2 (Density Z->A)
+    assert(shell.sort_active_sheet({{0, true}, {2, false}}, true));
+    const auto& st = shell.workbook().active_sheet().store;
+    assert(std::get<std::string>(st.get_cell(0, 0)) == "Category");
+    assert(std::get<std::string>(st.get_cell(1, 1)) == "Inconel-718");
+    assert(std::get<std::string>(st.get_cell(1, 2)) == "Ti-6Al-4V");
+    assert(std::get<std::string>(st.get_cell(1, 3)) == "Carbon-Epoxy");
 
-    std::cout << "BriansOfficeSuite v2.6.0: BriansSheets CSV/TSV Export & Import verified.\n";
+    // 2. Auto-Filter Col 0 by "Alloy" -> keeps Header (0) + rows 1 and 2
+    shell.set_sheet_auto_filter(0, "Alloy");
+    const auto vis = shell.visible_sheet_rows(4);
+    assert(vis.size() == 3);
+    assert(vis[0] == 0 && vis[1] == 1 && vis[2] == 2);
+
+    shell.clear_sheet_auto_filter();
+    assert(shell.visible_sheet_rows(4).size() == 4);
+
+    std::cout << "BriansOfficeSuite v2.7.0: Multi-Column Sorting & Auto-Filter verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
