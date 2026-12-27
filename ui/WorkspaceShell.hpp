@@ -1172,14 +1172,16 @@ private:
 
                 const size_t prev_active = workbook_.active_index();
                 workbook_.select_sheet(s_idx);
-                const double new_val = (formula_expr.find('!') != std::string::npos)
-                    ? bos::sheets::CrossSheetEvaluator::evaluate_in_workbook(workbook_, s_idx, formula_expr)
-                    : bos::sheets::FormulaEvaluator::evaluate_into_cell(workbook_.active_sheet().store, formula_expr);
-
                 auto old_cell = workbook_.active_sheet().store.get_cell(col, row);
                 const double old_val = std::holds_alternative<double>(old_cell) ? std::get<double>(old_cell) : 0.0;
+                if (formula_expr.find('!') != std::string::npos) {
+                    (void)bos::sheets::CrossSheetEvaluator::evaluate_in_workbook(workbook_, s_idx, col, row, formula_expr);
+                } else {
+                    (void)bos::sheets::FormulaEvaluator::evaluate_into_cell(workbook_.active_sheet().store, col, row, formula_expr);
+                }
+                auto new_cell = workbook_.active_sheet().store.get_cell(col, row);
+                const double new_val = std::holds_alternative<double>(new_cell) ? std::get<double>(new_cell) : 0.0;
                 if (!std::holds_alternative<double>(old_cell) || std::abs(new_val - old_val) > 1e-9) {
-                    workbook_.active_sheet().store.set_number(col, row, new_val);
                     any_changed = true;
                 }
                 workbook_.select_sheet(prev_active);

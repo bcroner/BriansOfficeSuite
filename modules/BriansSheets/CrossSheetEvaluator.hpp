@@ -103,13 +103,16 @@ public:
         return refs;
     }
 
-    [[nodiscard]] static double evaluate_in_workbook(WorkbookStore& wb,
-                                                     size_t active_sheet_idx,
-                                                     std::string_view formula) {
+    static bool evaluate_in_workbook(WorkbookStore& wb,
+                                     size_t active_sheet_idx,
+                                     uint32_t target_col,
+                                     size_t target_row,
+                                     std::string_view formula) {
         if (!formula.empty() && formula.front() == '=') formula.remove_prefix(1);
         std::string expanded = expand_cross_ranges(wb, formula);
         expanded = substitute_cross_refs(wb, active_sheet_idx, expanded);
-        return FormulaEvaluator::evaluate_into_cell(wb.active_sheet().store, "=" + expanded);
+        return FormulaEvaluator::evaluate_into_cell(
+            wb.sheets()[active_sheet_idx].store, target_col, target_row, "=" + expanded);
     }
 
 private:
