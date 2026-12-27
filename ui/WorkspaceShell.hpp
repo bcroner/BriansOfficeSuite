@@ -275,7 +275,7 @@ public:
 
                 std::string elem_txt;
                 for (const auto& el : slides[i].elements) {
-                    if (!el.text.empty()) elem_txt += el.text + " ";
+                    if (!el.content.empty()) elem_txt += el.content + " ";
                 }
                 const std::string combined = slides[i].title + " " + elem_txt + " " + notes_txt;
                 if (to_lower_copy(combined).find(q_low) != std::string::npos) {
