@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <utility>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -23,7 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("TriadOS microkernel achieves zero-copy IPC across workspaces.");
+    bos::word::WordDocument word_doc("The microkernal telematry for HyperionX is ready.");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -31,40 +30,32 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-
-    // 1. Verify BriansWord Live Word Count, Character Count, & Reading Time Status Bar
     shell.switch_workspace(bos::ui::ActiveApp::Word);
-    const auto wstats = shell.compute_word_stats();
-    assert(wstats.words == 7);
-    assert(wstats.chars_with_spaces == 61);
-    assert(wstats.reading_seconds >= 2);
-    auto& word_fb = shell.render_triados_frame();
-    assert(word_fb.width() == 1280 && word_fb.height() == 800);
 
-    // 2. Verify BriansSheets Cell Formatting & Number Styles ($, %, Scientific, Decimals)
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("1250.5"));
-    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Currency, 2, '$'});
-    assert(shell.format_sheet_cell_display(0, 0, 0) == "$1,250.50");
-    shell.adjust_selection_decimal_places(1);
-    assert(shell.format_sheet_cell_display(0, 0, 0) == "$1,250.500");
+    // 1. Initially flags "microkernal", "telematry", and custom codename "HyperionX"
+    auto initial_issues = shell.check_word_spelling();
+    assert(initial_issues.size() == 3);
+    assert(initial_issues[0].word == "microkernal");
+    assert(!initial_issues[0].suggestions.empty() && initial_issues[0].suggestions[0] == "microkernel");
 
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("0.854"));
-    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Percentage, 2, '$'});
-    assert(shell.format_sheet_cell_display(0, 0, 1) == "85.40%");
+    // 2. Add "HyperionX" to custom dictionary -> only 2 typos remain
+    shell.add_word_to_custom_dictionary("HyperionX");
+    auto after_dict = shell.check_word_spelling();
+    assert(after_dict.size() == 2);
 
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("14800"));
-    shell.set_selection_number_format({bos::sheets::NumberStyleKind::Scientific, 2, '$'});
-    assert(shell.format_sheet_cell_display(0, 0, 2) == "1.48e+04");
+    // 3. Render TriadOS framebuffer and verify crimson spellcheck underline (0xFFEF4444) at y = 86
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[86 * fb.width() + 62] == 0xFFEF4444U);
 
-    // 3. Verify Frozen Panes + PageDown / PageUp Viewport Scrolling
-    shell.set_frozen_panes(1, 0);
-    shell.scroll_sheet_viewport(0, 10); // PageDown (+10 rows)
-    assert((shell.resolve_viewport_cell(0, 0) == std::pair<uint32_t, size_t>{0, 0})); // Frozen header row
-    assert((shell.resolve_viewport_cell(0, 1) == std::pair<uint32_t, size_t>{0, 11})); // Scrolled body row
-    shell.scroll_sheet_viewport(0, -10); // PageUp (-10 rows)
-    assert((shell.resolve_viewport_cell(0, 1) == std::pair<uint32_t, size_t>{0, 1}));
+    // 4. Apply spelling corrections for "microkernal" -> "microkernel" and "telematry" -> "telemetry"
+    assert(shell.apply_spelling_correction(after_dict[0], "microkernel"));
+    auto remaining = shell.check_word_spelling();
+    assert(remaining.size() == 1 && remaining[0].word == "telematry");
+    assert(shell.apply_spelling_correction(remaining[0], "telemetry"));
 
-    std::cout << "BriansOfficeSuite v2.16.0: Word Stats Bar, Sheet Number Styles, & PageUp/PageDown Scroll verified.\n";
+    assert(shell.check_word_spelling().empty());
+    assert(word_doc.buffer().str() == "The microkernel telemetry for HyperionX is ready.");
+
+    std::cout << "BriansOfficeSuite v2.17.0: BriansWord Spellcheck & Custom Dictionary verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

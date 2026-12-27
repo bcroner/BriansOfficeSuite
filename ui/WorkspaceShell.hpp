@@ -1619,6 +1619,15 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            {
+                const auto misspellings = check_word_spelling();
+                for (const auto& m : misspellings) {
+                    const int32_t ux = 28 + static_cast<int32_t>(m.offset % 96) * 8;
+                    const int32_t uy = 86 + static_cast<int32_t>(m.offset / 96) * 16;
+                    const int32_t uw = std::max<int32_t>(8, static_cast<int32_t>(m.length) * 8);
+                    fb.fill_rect(ux, uy, uw, 2, 0xFFEF4444U);
+                }
+            }
             ++triados_frame_counter_;
             const bool caret_on = ((triados_frame_counter_ / 15) % 2) == 0;
             const std::string doc_str = models_.word_doc->buffer().str();
@@ -2075,6 +2084,10 @@ private:
 
 private:
     std::unordered_map<std::string, bos::sheets::CellNumberFormat> cell_number_formats_;
+
+private:
+    bool spellcheck_enabled_{true};
+    bos::core::SpellChecker spell_checker_;
 };
 
 } // namespace bos::ui
