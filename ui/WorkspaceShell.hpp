@@ -99,11 +99,7 @@ public:
 
     [[nodiscard]] const std::filesystem::path& custom_dictionary_path() const noexcept {
         return custom_dict_path_;
-    }
-
-    WorkspaceShell() {
-        panels_ = {
-            {"Ribbon Toolbar & Suite Switcher",        ActiveApp::Word,   0.0f,   0.0f, 1280.0f,  48.0f, true},
+    },
             {"BriansWord - PieceTable & LaTeX Editor", ActiveApp::Word,   0.0f,  48.0f, 1280.0f, 752.0f, true},
             {"BriansSheets - Formula Bar & Grid",      ActiveApp::Sheets, 0.0f,  48.0f, 1280.0f, 752.0f, false},
             {"BriansSlides - Vector & Mermaid Deck",   ActiveApp::Slides, 0.0f,  48.0f, 1280.0f, 752.0f, false},
