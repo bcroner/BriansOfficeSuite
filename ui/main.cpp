@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,17 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string multi_page_doc =
-        "# Page 1: Executive Summary\n"
-        "Mission parameters verified.\n"
-        "---\n"
-        "# Page 2: Propulsion Telemetry\n"
-        "Chamber pressure nominal.\n"
-        "---\n"
-        "# Page 3: Flight Sign-Off\n"
-        "All stations GO.\n";
-
-    bos::word::WordDocument word_doc(multi_page_doc);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.51.0 RANK LARGE SMALL");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -40,29 +32,38 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Verify --- Page Break pagination splits into 3 pages
-    const auto pages = shell.paginate_word_pages();
-    assert(pages.size() == 3);
-    assert(pages[0][0] == "# Page 1: Executive Summary");
-    assert(pages[1][0] == "# Page 2: Propulsion Telemetry");
-    assert(pages[2][0] == "# Page 3: Flight Sign-Off");
+    // 1. Seed thrust readings {420, 510, 390, 640, 480} in A2:A6
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Thrust_kN"));
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("420"));
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("510"));
+    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("390"));
+    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("640"));
+    shell.select_sheet_cell(0, 5); assert(shell.commit_formula_bar("480"));
 
-    // 2. Enable Print Preview & navigate to Page 2
-    shell.set_word_print_preview(true);
-    assert(shell.word_print_preview());
-    shell.set_current_word_page(1);
-    assert(shell.current_word_page() == 1);
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // Verify TriadOS framebuffer renders the white paper sheet (0xFFF8FAFC) at (150, 110)
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[110 * fb.width() + 150] == 0xFFF8FAFCU);
+    // 2. =LARGE(A2:A6, 2) -> 510
+    shell.select_sheet_cell(1, 1); // B2
+    assert(shell.commit_formula_bar("=LARGE(A2:A6, 2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 510.0) < 1e-9);
 
-    // 3. Insert an additional --- page break via undoable history -> 4 pages total
-    assert(shell.insert_word_page_break());
-    assert(shell.word_page_count() == 4);
+    // 3. =SMALL(A2:A6, 2) -> 420
+    shell.select_sheet_cell(1, 2); // B3
+    assert(shell.commit_formula_bar("=SMALL(A2:A6, 2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - 420.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.50.0: BriansWord Document Print Preview & Page Break (---) Pagination verified.\n";
+    // 4. =RANK(510, A2:A6) -> 2 (descending: 640 is #1, 510 is #2)
+    shell.select_sheet_cell(1, 3); // B4
+    assert(shell.commit_formula_bar("=RANK(510, A2:A6)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 2.0) < 1e-9);
+
+    // 5. =RANK(510, A2:A6, 1) -> 4 (ascending: 390, 420, 480, 510)
+    shell.select_sheet_cell(1, 4); // B5
+    assert(shell.commit_formula_bar("=RANK(510, A2:A6, 1)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 4.0) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.51.0: BriansSheets RANK, LARGE, & SMALL verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

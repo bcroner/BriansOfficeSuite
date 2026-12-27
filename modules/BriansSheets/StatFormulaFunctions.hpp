@@ -84,6 +84,45 @@ public:
             return std::sqrt(sq_diff_sum / denom);
         }
 
+        if ((fn == "LARGE" || fn == "SMALL") && args.size() == 2) {
+            auto vals = collect_numbers(args, 0, 1, default_store, resolver);
+            const auto k_opt = resolve_scalar_number(args[1], default_store, resolver);
+            if (vals.empty() || !k_opt.has_value()) return std::nullopt;
+            const size_t k = static_cast<size_t>(std::trunc(*k_opt));
+            if (k < 1 || k > vals.size()) return std::nullopt;
+
+            if (fn == "LARGE") {
+                std::sort(vals.begin(), vals.end(), std::greater<double>{});
+            } else {
+                std::sort(vals.begin(), vals.end(), std::less<double>{});
+            }
+            return vals[k - 1];
+        }
+
+        if ((fn == "RANK" || fn == "RANK.EQ") && (args.size() == 2 || args.size() == 3)) {
+            const auto target_opt = resolve_scalar_number(args[0], default_store, resolver);
+            auto vals = collect_numbers(args, 1, 2, default_store, resolver);
+            if (!target_opt.has_value() || vals.empty()) return std::nullopt;
+
+            const double order_val = (args.size() == 3)
+                ? resolve_scalar_number(args[2], default_store, resolver).value_or(0.0)
+                : 0.0;
+            const bool ascending = (std::abs(order_val) >= 1e-9);
+
+            if (ascending) {
+                std::sort(vals.begin(), vals.end(), std::less<double>{});
+            } else {
+                std::sort(vals.begin(), vals.end(), std::greater<double>{});
+            }
+
+            for (size_t i = 0; i < vals.size(); ++i) {
+                if (std::abs(vals[i] - *target_opt) < 1e-9) {
+                    return static_cast<double>(i + 1);
+                }
+            }
+            return std::nullopt;
+        }
+
         return std::nullopt;
     }
 
