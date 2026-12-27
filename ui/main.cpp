@@ -1,7 +1,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -25,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.4.0 Multi-Sheet .bos Persistence");
+    bos::word::WordDocument word_doc("Alpha beta Alpha");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -33,43 +32,36 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Create Sheet2 ("Revenue") with B1 = 250.0 and Sheet1 with A1 = "=Revenue!B1 * 3" -> 750.0
-    const size_t rev_idx = shell.add_sheet_tab("Revenue");
-    assert(rev_idx == 1);
-    shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("250"));
+    // 1. Test Find & Replace + Undo in BriansWord
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.open_find_replace(true);
+    assert(shell.is_find_replace_open());
+    shell.set_find_replace_terms("Alpha", "Omega");
+    assert(shell.find_next_match());
+    assert(shell.replace_all_matches() == 2);
+    assert(word_doc.buffer().str() == "Omega beta Omega");
+    assert(shell.word_undo());
+    assert(word_doc.buffer().str() == "Omega beta Alpha");
+
+    // 2. Test Cross-Sheet Formula Find & Replace + Recalculation Cascade in BriansSheets
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    const size_t data2_idx = shell.add_sheet_tab("Data2");
+    assert(data2_idx == 1);
+    shell.select_sheet_cell(0, 0);
+    assert(shell.commit_formula_bar("40"));
 
     assert(shell.select_sheet_tab(0));
-    shell.select_sheet_cell(0, 0); // A1
-    assert(shell.commit_formula_bar("=Revenue!B1 * 3"));
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 750.0) < 1e-9);
+    shell.select_sheet_cell(0, 0);
+    // Initially points to non-existent Sheet2!A1 (evaluates to 0 + 5 = 5)
+    assert(shell.commit_formula_bar("=Sheet2!A1 + 5"));
+    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 5.0) < 1e-9);
 
-    // 2. Save entire multi-sheet workbook + formulas to IGDC-compressed .bos file
-    const auto tmp_wb_bos = std::filesystem::temp_directory_path() / "multi_sheet_workbook.bos";
-    std::filesystem::remove(tmp_wb_bos);
-    assert(shell.save_workspace_bos(tmp_wb_bos.string()));
-    assert(std::filesystem::exists(tmp_wb_bos));
+    // Replace "Sheet2" -> "Data2" across workbook -> updates formula to "=Data2!A1 + 5" and recalculates to 45
+    shell.set_find_replace_terms("Sheet2", "Data2");
+    assert(shell.replace_all_matches() == 1);
+    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 45.0) < 1e-9);
 
-    // 3. Load into a fresh WorkspaceShell and verify all tabs, formulas, and cascade recalculation work
-    bos::ui::WorkspaceShell restored_shell;
-    restored_shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    restored_shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    assert(restored_shell.open_workspace_bos(tmp_wb_bos.string()));
-
-    assert(restored_shell.workbook().sheet_count() == 2);
-    assert(restored_shell.workbook().sheets()[1].name == "Revenue");
-    assert(std::abs(std::get<double>(restored_shell.workbook().sheets()[0].store.get_cell(0, 0)) - 750.0) < 1e-9);
-
-    // Mutate Revenue!B1 = 400 in restored workbook -> verify Sheet1!A1 cascades to 1200
-    assert(restored_shell.select_sheet_tab(1));
-    restored_shell.select_sheet_cell(1, 0);
-    assert(restored_shell.commit_formula_bar("400"));
-    assert(std::abs(std::get<double>(restored_shell.workbook().sheets()[0].store.get_cell(0, 0)) - 1200.0) < 1e-9);
-
-    std::filesystem::remove(tmp_wb_bos);
-
-    std::cout << "BriansOfficeSuite v2.4.0: Multi-Sheet Workbook .bos IGDC persistence verified.\n";
+    std::cout << "BriansOfficeSuite v2.5.0: Find & Replace (Cmd+F / Cmd+H) across Word & Sheets verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

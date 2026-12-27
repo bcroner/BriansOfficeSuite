@@ -1,3 +1,4 @@
+#include "FindReplaceEngine.hpp"
 #include "WorkbookDocument.hpp"
 #include "CrossSheetEvaluator.hpp"
 #include "SystemClipboard.hpp"
@@ -182,6 +183,151 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- Find & Replace Engine (Cmd+F / Cmd+H) across BriansWord & BriansSheets ---
+    void open_find_replace(bool focus_replace = false) noexcept {
+        find_replace_open_ = true;
+        find_replace_focus_replace_ = focus_replace;
+    }
+
+    void close_find_replace() noexcept {
+        find_replace_open_ = false;
+    }
+
+    [[nodiscard]] bool is_find_replace_open() const noexcept {
+        return find_replace_open_;
+    }
+
+    void set_find_replace_terms(std::string_view find_term, std::string_view replace_term = "") {
+        copy_to_buf(find_term_buf_, find_term);
+        copy_to_buf(replace_term_buf_, replace_term);
+    }
+
+    bool find_next_match() {
+        const std::string_view needle(find_term_buf_.data());
+        if (needle.empty()) return false;
+
+        if (find_replace_open_) {
+            ImGui::SetNextItemWidth(180.0f);
+            ImGui::InputTextWithHint("##FindInput", "Find...", find_term_buf_.data(), find_term_buf_.size());
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(180.0f);
+            ImGui::InputTextWithHint("##ReplaceInput", "Replace with...", replace_term_buf_.data(), replace_term_buf_.size());
+            ImGui::SameLine();
+            if (ImGui::Button("Find Next", ImVec2(90, 0))) {
+                (void)find_next_match();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Replace All", ImVec2(95, 0))) {
+                (void)replace_all_matches();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("X", ImVec2(26, 0))) {
+                close_find_replace();
+            }
+            if (find_status_buf_[0] != '\0') {
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", find_status_buf_.data());
+            }
+            ImGui::Separator();
+        }
+
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            const std::string text = models_.word_doc->buffer().str();
+            const size_t search_from = (word_caret_pos_ < text.size()) ? word_caret_pos_ : 0;
+            auto match = bos::core::FindReplaceEngine::find_next_text(text, needle, search_from);
+            if (!match) {
+                copy_to_buf(find_status_buf_, "No matches found");
+                return false;
+            }
+            word_caret_pos_ = match->offset + match->length;
+            copy_to_buf(find_status_buf_, "Found at offset " + std::to_string(match->offset));
+            return true;
+        }
+
+        if (active_app_ == ActiveApp::Sheets) {
+            const size_t total_sheets = workbook_.sheet_count();
+            for (size_t s_off = 0; s_off < total_sheets; ++s_off) {
+                const size_t s_idx = (workbook_.active_index() + s_off) % total_sheets;
+                for (size_t r = 0; r < 256; ++r) {
+                    for (uint32_t c = 0; c < 32; ++c) {
+                        if (s_off == 0 && (r < selected_row_ || (r == selected_row_ && c <= selected_col_))) {
+                            continue;
+                        }
+                        const std::string cell_repr = inspect_workbook_cell_text(s_idx, c, r);
+                        if (cell_repr.find(needle) != std::string::npos) {
+                            (void)select_sheet_tab(s_idx);
+                            select_sheet_cell(c, r);
+                            copy_to_buf(find_status_buf_, "Matched " + workbook_.sheets()[s_idx].name + "!" + selected_cell_label());
+                            return true;
+                        }
+                    }
+                }
+            }
+            copy_to_buf(find_status_buf_, "No cell matches");
+            return false;
+        }
+        return false;
+    }
+
+    size_t replace_all_matches() {
+        const std::string_view needle(find_term_buf_.data());
+        const std::string_view repl(replace_term_buf_.data());
+        if (needle.empty()) return 0;
+
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            const std::string original = models_.word_doc->buffer().str();
+            const auto matches = bos::core::FindReplaceEngine::find_all_text(original, needle);
+            if (matches.empty()) {
+                copy_to_buf(find_status_buf_, "0 replacements");
+                return 0;
+            }
+            for (size_t i = matches.size(); i > 0; --i) {
+                const auto& m = matches[i - 1];
+                models_.word_doc->history().push_and_execute(
+                    std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, m.offset, m.length)
+                );
+                if (!repl.empty()) {
+                    models_.word_doc->history().push_and_execute(
+                        std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, m.offset, std::string(repl))
+                    );
+                }
+            }
+            sync_word_buffer_from_model();
+            word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
+            copy_to_buf(find_status_buf_, "Replaced " + std::to_string(matches.size()) + " match(es)");
+            return matches.size();
+        }
+
+        if (active_app_ == ActiveApp::Sheets) {
+            size_t replaced_cells = 0;
+            const size_t prev_tab = workbook_.active_index();
+            const uint32_t prev_col = selected_col_;
+            const size_t prev_row = selected_row_;
+
+            for (size_t s_idx = 0; s_idx < workbook_.sheet_count(); ++s_idx) {
+                for (size_t r = 0; r < 256; ++r) {
+                    for (uint32_t c = 0; c < 32; ++c) {
+                        std::string current = inspect_workbook_cell_text(s_idx, c, r);
+                        if (current.empty() || current.find(needle) == std::string::npos) continue;
+
+                        const size_t n = bos::core::FindReplaceEngine::replace_all_in_string(current, needle, repl);
+                        if (n > 0) {
+                            (void)select_sheet_tab(s_idx);
+                            select_sheet_cell(c, r);
+                            (void)commit_formula_bar(current);
+                            replaced_cells += n;
+                        }
+                    }
+                }
+            }
+            (void)select_sheet_tab(prev_tab);
+            select_sheet_cell(prev_col, prev_row);
+            copy_to_buf(find_status_buf_, "Replaced " + std::to_string(replaced_cells) + " cell match(es)");
+            return replaced_cells;
+        }
+        return 0;
     }
 
     // --- Cross-Platform & TriadOS IPC Clipboard (Cmd+C / Cmd+V) ---
@@ -593,6 +739,9 @@ public:
             }
             if (ImGui::Button("Paste", ImVec2(64, 0))) {
                 paste_clipboard_into_active();
+            }
+            if (ImGui::Button("Find/Replace", ImVec2(105, 0))) {
+                find_replace_open_ = !find_replace_open_;
             }
             ImGui::EndMenuBar();
         }
@@ -1118,6 +1267,12 @@ public:
                             break;
                         case SDLK_LEFT:
                             if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
+                            break;
+                        case SDLK_f:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_find_replace(false);
+                            break;
+                        case SDLK_h:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_find_replace(true);
                             break;
                         case SDLK_c:
                             if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) copy_active_selection_to_clipboard();
