@@ -375,6 +375,13 @@ public:
         std::string body;
     };
 
+    void set_mail_compose_fields(std::string_view to, std::string_view subject, std::string_view body) {
+        compose_mode_ = true;
+        copy_to_buf(mail_to_buf_, to);
+        copy_to_buf(mail_subj_buf_, subject);
+        copy_to_buf(mail_body_buf_, body);
+    }
+
     size_t save_mail_draft() {
         const std::string to_str(mail_to_buf_.data());
         const std::string subj_str(mail_subj_buf_.data());
