@@ -759,6 +759,9 @@ public:
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
+            {"slides.duplicate", "BriansSlides: Duplicate Active Slide", "BriansSlides"},
+            {"slides.move_up", "BriansSlides: Move Slide Up", "BriansSlides"},
+            {"slides.move_down", "BriansSlides: Move Slide Down", "BriansSlides"},
             {"slides.theme_solarized", "BriansSlides: Apply Solarized Light Theme", "BriansSlides"},
             {"suite.global_search", "Open Unified Global Search (Cmd+Shift+F)", "Navigation"},
             {"suite.snapshot", "Write Crash-Recovery .bos Snapshot Now", "Storage"}
@@ -794,6 +797,9 @@ public:
         if (cmd_id == "word.insert_toc") { switch_workspace(ActiveApp::Word); return insert_word_table_of_contents(); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
+        if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }
+        if (cmd_id == "slides.move_up") { switch_workspace(ActiveApp::Slides); return move_active_slide_up(); }
+        if (cmd_id == "slides.move_down") { switch_workspace(ActiveApp::Slides); return move_active_slide_down(); }
         if (cmd_id == "slides.theme_blueprint") {
             switch_workspace(ActiveApp::Slides);
             set_slide_master_theme(bos::slides::SlideThemeKind::Blueprint);
@@ -807,6 +813,72 @@ public:
         if (cmd_id == "suite.global_search") { open_global_search(); return true; }
         if (cmd_id == "suite.snapshot") { return write_autosave_snapshot(); }
         return false;
+    }
+
+    // --- BriansSlides Duplicate Slide & Reorder Slide Up/Down Controls ---
+    bool duplicate_active_slide() {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
+        const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        if (!models_.slide_deck->duplicate_slide(idx)) return false;
+
+        if (auto nit = slide_speaker_notes_.find(idx); nit != slide_speaker_notes_.end()) {
+            slide_speaker_notes_[idx + 1] = nit->second;
+        }
+        if (auto tit = slide_transitions_.find(idx); tit != slide_transitions_.end()) {
+            slide_transitions_[idx + 1] = tit->second;
+        }
+        if (auto cit = exported_slide_charts_.find(idx); cit != exported_slide_charts_.end()) {
+            exported_slide_charts_[idx + 1] = cit->second;
+        }
+        active_slide_idx_ = idx + 1;
+        return true;
+    }
+
+    bool move_active_slide_up() {
+        if (!models_.slide_deck || active_slide_idx_ == 0 || active_slide_idx_ >= models_.slide_deck->slides().size()) {
+            return false;
+        }
+        const size_t a = active_slide_idx_;
+        const size_t b = a - 1;
+        if (!models_.slide_deck->move_slide(a, b)) return false;
+        swap_slide_metadata(a, b);
+        active_slide_idx_ = b;
+        return true;
+    }
+
+    bool move_active_slide_down() {
+        if (!models_.slide_deck || active_slide_idx_ + 1 >= models_.slide_deck->slides().size()) {
+            return false;
+        }
+        const size_t a = active_slide_idx_;
+        const size_t b = a + 1;
+        if (!models_.slide_deck->move_slide(a, b)) return false;
+        swap_slide_metadata(a, b);
+        active_slide_idx_ = b;
+        return true;
+    }
+
+    void swap_slide_metadata(size_t a, size_t b) {
+        auto swap_map_entry = [](auto& m, size_t k1, size_t k2) {
+            const auto it1 = m.find(k1);
+            const auto it2 = m.find(k2);
+            const bool has1 = (it1 != m.end());
+            const bool has2 = (it2 != m.end());
+            if (has1 && has2) {
+                std::swap(it1->second, it2->second);
+            } else if (has1) {
+                auto v = std::move(it1->second);
+                m.erase(it1);
+                m[k2] = std::move(v);
+            } else if (has2) {
+                auto v = std::move(it2->second);
+                m.erase(it2);
+                m[k1] = std::move(v);
+            }
+        };
+        swap_map_entry(slide_speaker_notes_, a, b);
+        swap_map_entry(slide_transitions_, a, b);
+        swap_map_entry(exported_slide_charts_, a, b);
     }
 
     // --- BriansSlides Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) ---
@@ -2221,6 +2293,11 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            if (ImGui::SmallButton("Duplicate Slide")) (void)duplicate_active_slide();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Move Down")) (void)move_active_slide_down();
             if (ImGui::SmallButton("Fade")) {
                 set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::Fade, 400);
                 slide_animator_.trigger(get_slide_transition(active_slide_idx_));

@@ -22,53 +22,44 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.39.0 Mail Unread Badges");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.40.0 Slide Duplicate & Reorder");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "flight@triados.org", .to = "brian@triados.org",
-        .subject = "Range Clearance", .body_plain = "Weather green at T-0."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "avionics@triados.org", .to = "brian@triados.org",
-        .subject = "Avionics Sign-Off", .body_plain = "IMU calibration nominal."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "brian@triados.org", .to = "director@triados.org",
-        .subject = "Go For Launch", .body_plain = "All stations report GO."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    using Folder = bos::ui::WorkspaceShell::MailFolder;
+    // 1. Add 2 slides and attach speaker notes to Slide 0
+    shell.add_new_slide("Mission Overview", "Launch trajectory");
+    shell.add_new_slide("Propulsion", "Stage 1 chamber pressure");
+    assert(deck.slides().size() == 2);
 
-    // 1. Incoming messages start unread (Inbox = 2 unread), Sent defaults to read (0 unread)
-    assert(shell.is_mail_unread(0));
-    assert(shell.is_mail_unread(1));
-    assert(!shell.is_mail_unread(2));
-    assert(shell.unread_mail_count(Folder::Inbox) == 2);
-    assert(shell.unread_mail_count(Folder::Sent) == 0);
-    assert(shell.unread_mail_count(Folder::Starred) == 0);
+    shell.select_slide_with_transition(0);
+    shell.set_slide_speaker_notes(0, "Opening briefing notes");
 
-    // 2. Star message 1 -> Starred unread count becomes 1
-    shell.set_mail_starred(1, true);
-    assert(shell.unread_mail_count(Folder::Starred) == 1);
+    // 2. Duplicate Slide 0 -> inserts copy at index 1 with matching title & speaker notes
+    assert(shell.duplicate_active_slide());
+    assert(deck.slides().size() == 3);
+    assert(shell.active_slide_index() == 1);
+    assert(deck.slides()[1].title == "Mission Overview");
+    assert(shell.slide_speaker_notes(1) == "Opening briefing notes");
 
-    // 3. Mark message 0 as read -> Inbox unread count drops to 1
-    shell.toggle_mail_unread(0);
-    assert(!shell.is_mail_unread(0));
-    assert(shell.unread_mail_count(Folder::Inbox) == 1);
+    // 3. Move active slide (index 1) Down -> swaps with "Propulsion" at index 2
+    assert(shell.move_active_slide_down());
+    assert(shell.active_slide_index() == 2);
+    assert(deck.slides()[1].title == "Propulsion");
+    assert(deck.slides()[2].title == "Mission Overview");
+    assert(shell.slide_speaker_notes(2) == "Opening briefing notes");
 
-    // 4. Mark all read -> all folder unread badges drop to 0
-    shell.mark_all_mail_read();
-    assert(shell.unread_mail_count(Folder::Inbox) == 0);
-    assert(shell.unread_mail_count(Folder::Starred) == 0);
+    // 4. Move active slide (index 2) Up -> restores index 1
+    assert(shell.move_active_slide_up());
+    assert(shell.active_slide_index() == 1);
+    assert(deck.slides()[1].title == "Mission Overview");
+    assert(deck.slides()[2].title == "Propulsion");
 
-    std::cout << "BriansOfficeSuite v2.39.0: BriansMail Unread/Read Status Toggle & Unread Badge Counter verified.\n";
+    std::cout << "BriansOfficeSuite v2.40.0: BriansSlides Duplicate Slide & Reorder Up/Down Controls verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

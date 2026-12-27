@@ -55,6 +55,20 @@ public:
     SlideDeckDocument();
 
     Slide& add_slide(std::string title);
+    bool duplicate_slide(size_t idx) {
+        if (idx >= slides_.size()) return false;
+        Slide copy = slides_[idx];
+        slides_.insert(slides_.begin() + static_cast<std::ptrdiff_t>(idx + 1), std::move(copy));
+        return true;
+    }
+
+    bool move_slide(size_t from_idx, size_t to_idx) {
+        if (from_idx >= slides_.size() || to_idx >= slides_.size() || from_idx == to_idx) return false;
+        Slide moving = std::move(slides_[from_idx]);
+        slides_.erase(slides_.begin() + static_cast<std::ptrdiff_t>(from_idx));
+        slides_.insert(slides_.begin() + static_cast<std::ptrdiff_t>(to_idx), std::move(moving));
+        return true;
+    }
     void add_element(size_t slide_idx, SlideElement el) { if (slide_idx < slides_.size()) slides_[slide_idx].elements.push_back(std::move(el)); }
     [[nodiscard]] const std::vector<Slide>& slides() const noexcept { return slides_; }
 
