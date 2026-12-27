@@ -1,3 +1,4 @@
+#include "MarkdownTocGenerator.hpp"
 #include "ConditionalAggFunctions.hpp"
 #include "LiveChartSync.hpp"
 #include "LookupFunctions.hpp"
@@ -271,6 +272,25 @@ public:
 
     [[nodiscard]] uint64_t autosave_snapshot_count() const noexcept {
         return recovery_daemon_.snapshot_count();
+    }
+
+    // --- BriansWord Table of Contents (TOC) Auto-Generator (# / ## / ###) ---
+    [[nodiscard]] std::vector<bos::word::TocHeading> extract_word_toc_headings() const {
+        if (!models_.word_doc) return {};
+        return bos::word::MarkdownTocGenerator::extract_headings(models_.word_doc->buffer().str());
+    }
+
+    bool insert_word_table_of_contents() {
+        if (!models_.word_doc) return false;
+        const std::string toc = bos::word::MarkdownTocGenerator::build_toc_markdown(models_.word_doc->buffer().str());
+        if (toc.empty()) return false;
+
+        models_.word_doc->history().push_and_execute(
+            std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, 0, toc)
+        );
+        word_caret_pos_ += toc.size();
+        sync_word_buffer_from_model();
+        return true;
     }
 
     // --- Unified Global Search (Cmd+Shift+F) Across Word, Sheets, Slides, & Mail ---
@@ -615,6 +635,7 @@ public:
             {"split.sheets_slides", "Split-Pane: Sheets + Slides Side-by-Side", "Layout"},
             {"split.off", "Exit Split-Pane Dual-App Mode", "Layout"},
             {"word.insert_table", "BriansWord: Insert 3x3 Markdown Table", "BriansWord"},
+            {"word.insert_toc", "BriansWord: Generate Table of Contents", "BriansWord"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -650,6 +671,7 @@ public:
         if (cmd_id == "split.sheets_slides") { enable_split_pane(ActiveApp::Sheets, ActiveApp::Slides); return true; }
         if (cmd_id == "split.off") { disable_split_pane(); return true; }
         if (cmd_id == "word.insert_table") { switch_workspace(ActiveApp::Word); return insert_word_table(2, 3); }
+        if (cmd_id == "word.insert_toc") { switch_workspace(ActiveApp::Word); return insert_word_table_of_contents(); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.theme_blueprint") {
@@ -1765,6 +1787,10 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            if (ImGui::SmallButton("Insert TOC")) {
+                (void)insert_word_table_of_contents();
+            }
+            ImGui::SameLine();
             {
                 const auto st = compute_word_stats();
                 ImGui::TextDisabled("Words: %zu  |  Chars: %zu (%zu no-space)  |  Lines: %zu  |  Read Time: ~%zus",

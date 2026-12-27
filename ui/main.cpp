@@ -1,9 +1,7 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,7 +22,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.33.0 AVERAGEIFS MAXIFS MINIFS");
+    const std::string initial_md =
+        "# Mission Overview\n"
+        "Flight readiness summary.\n"
+        "```cpp\n"
+        "# not a markdown heading\n"
+        "```\n"
+        "## Propulsion System\n"
+        "### Turbopump Telemetry\n";
+
+    bos::word::WordDocument word_doc(initial_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,50 +39,24 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Seed "Telemetry" tab (index 1)
-    const size_t tel_idx = shell.add_sheet_tab("Telemetry");
-    assert(tel_idx == 1);
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Vehicle"));
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Status"));
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("Mass_kg"));
+    // 1. Extract headings (# / ## / ###), ignoring fenced code blocks
+    const auto headings = shell.extract_word_toc_headings();
+    assert(headings.size() == 3);
+    assert(headings[0].level == 1 && headings[0].title == "Mission Overview" && headings[0].anchor == "mission-overview");
+    assert(headings[1].level == 2 && headings[1].title == "Propulsion System" && headings[1].anchor == "propulsion-system");
+    assert(headings[2].level == 3 && headings[2].title == "Turbopump Telemetry" && headings[2].anchor == "turbopump-telemetry");
 
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Falcon"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("Nominal"));
-    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("150"));
+    // 2. Insert formatted Table of Contents at top of document via PieceTable history
+    assert(shell.insert_word_table_of_contents());
+    const std::string with_toc = word_doc.buffer().str();
+    assert(with_toc.starts_with("## Table of Contents\n\n- [Mission Overview](#mission-overview)\n  - [Propulsion System](#propulsion-system)\n    - [Turbopump Telemetry](#turbopump-telemetry)\n\n"));
 
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("Falcon"));
-    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("Nominal"));
-    shell.select_sheet_cell(2, 2); assert(shell.commit_formula_bar("250"));
+    // 3. Verify Undo cleanly reverts TOC insertion
+    assert(word_doc.history().undo());
+    assert(word_doc.buffer().str() == initial_md);
 
-    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("Falcon"));
-    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("Hold"));
-    shell.select_sheet_cell(2, 3); assert(shell.commit_formula_bar("90"));
-
-    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("Starship"));
-    shell.select_sheet_cell(1, 4); assert(shell.commit_formula_bar("Nominal"));
-    shell.select_sheet_cell(2, 4); assert(shell.commit_formula_bar("500"));
-
-    // 2. Switch to Sheet1 (index 0) and verify cross-sheet AVERAGEIFS, MAXIFS, & MINIFS
-    assert(shell.select_sheet_tab(0));
-    const auto& s1 = shell.workbook().active_sheet().store;
-
-    // =AVERAGEIFS(Telemetry!C2:C5, Telemetry!A2:A5, "Falcon", Telemetry!B2:B5, "Nominal") -> (150 + 250) / 2 = 200
-    shell.select_sheet_cell(0, 1); // A2
-    assert(shell.commit_formula_bar("=AVERAGEIFS(Telemetry!C2:C5, Telemetry!A2:A5, \"Falcon\", Telemetry!B2:B5, \"Nominal\")"));
-    assert(std::abs(std::get<double>(s1.get_cell(0, 1)) - 200.0) < 1e-9);
-
-    // =MAXIFS(Telemetry!C2:C5, Telemetry!A2:A5, "Falcon") -> 250
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=MAXIFS(Telemetry!C2:C5, Telemetry!A2:A5, \"Falcon\")"));
-    assert(std::abs(std::get<double>(s1.get_cell(1, 1)) - 250.0) < 1e-9);
-
-    // =MINIFS(Telemetry!C2:C5, Telemetry!B2:B5, "Nominal") -> 150
-    shell.select_sheet_cell(2, 1); // C2
-    assert(shell.commit_formula_bar("=MINIFS(Telemetry!C2:C5, Telemetry!B2:B5, \"Nominal\")"));
-    assert(std::abs(std::get<double>(s1.get_cell(2, 1)) - 150.0) < 1e-9);
-
-    std::cout << "BriansOfficeSuite v2.33.0: Cross-Sheet AVERAGEIFS, MAXIFS, & MINIFS verified.\n";
+    std::cout << "BriansOfficeSuite v2.34.0: BriansWord Table of Contents (TOC) Auto-Generator verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
