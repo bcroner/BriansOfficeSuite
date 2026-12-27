@@ -60,6 +60,37 @@ public:
         return out;
     }
 
+    [[nodiscard]] static std::vector<std::vector<std::string>> paginate(
+        std::string_view text, size_t max_cols, size_t lines_per_page = 42) {
+        if (lines_per_page == 0) lines_per_page = 42;
+        const auto wrapped = wrap_text(text, max_cols);
+        std::vector<std::vector<std::string>> pages;
+        std::vector<std::string> current_page;
+
+        for (const auto& line : wrapped) {
+            std::string_view tr = line;
+            while (!tr.empty() && (tr.front() == ' ' || tr.front() == '\t')) tr.remove_prefix(1);
+            while (!tr.empty() && (tr.back() == ' ' || tr.back() == '\t')) tr.remove_suffix(1);
+
+            if (tr == "---") {
+                pages.push_back(std::move(current_page));
+                current_page.clear();
+                continue;
+            }
+
+            current_page.push_back(line);
+            if (current_page.size() >= lines_per_page) {
+                pages.push_back(std::move(current_page));
+                current_page.clear();
+            }
+        }
+
+        if (!current_page.empty() || pages.empty()) {
+            pages.push_back(std::move(current_page));
+        }
+        return pages;
+    }
+
 private:
     static void wrap_single_paragraph(std::string_view para, size_t max_cols, std::vector<std::string>& out) {
         if (para.size() <= max_cols) {

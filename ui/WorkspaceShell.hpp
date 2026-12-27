@@ -312,6 +312,53 @@ public:
             models_.word_doc->buffer().str(), word_layout_.wrap_columns());
     }
 
+    // --- BriansWord Document Print Preview & Page Break (---) Pagination ---
+    void set_word_print_preview(bool enabled) noexcept {
+        word_print_preview_ = enabled;
+        const size_t total = word_page_count();
+        if (word_current_page_ >= total) {
+            word_current_page_ = (total > 0) ? (total - 1) : 0;
+        }
+    }
+
+    [[nodiscard]] bool word_print_preview() const noexcept {
+        return word_print_preview_;
+    }
+
+    [[nodiscard]] std::vector<std::vector<std::string>> paginate_word_pages(size_t lines_per_page = 42) const {
+        if (!models_.word_doc) return {{}};
+        return bos::word::WordLayoutEngine::paginate(
+            models_.word_doc->buffer().str(), word_layout_.wrap_columns(), lines_per_page);
+    }
+
+    [[nodiscard]] size_t word_page_count(size_t lines_per_page = 42) const {
+        return paginate_word_pages(lines_per_page).size();
+    }
+
+    [[nodiscard]] size_t current_word_page() const noexcept {
+        return word_current_page_;
+    }
+
+    void set_current_word_page(size_t page_idx, size_t lines_per_page = 42) {
+        const size_t total = word_page_count(lines_per_page);
+        if (total == 0) {
+            word_current_page_ = 0;
+        } else {
+            word_current_page_ = std::min(page_idx, total - 1);
+        }
+    }
+
+    bool insert_word_page_break() {
+        if (!models_.word_doc) return false;
+        const std::string brk = "\n---\n";
+        models_.word_doc->history().push_and_execute(
+            std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, brk)
+        );
+        word_caret_pos_ += brk.size();
+        sync_word_buffer_from_model();
+        return true;
+    }
+
     // --- BriansWord Export to Rich Text Format (.rtf) ---
     [[nodiscard]] std::string render_word_rtf() const {
         if (!models_.word_doc) return {};
@@ -1048,6 +1095,8 @@ public:
             {"split.off", "Exit Split-Pane Dual-App Mode", "Layout"},
             {"word.insert_table", "BriansWord: Insert 3x3 Markdown Table", "BriansWord"},
             {"word.insert_toc", "BriansWord: Generate Table of Contents", "BriansWord"},
+            {"word.print_preview", "BriansWord: Toggle Print Preview", "BriansWord"},
+            {"word.page_break", "BriansWord: Insert Page Break (---)", "BriansWord"},
             {"word.export_html", "BriansWord: Export Standalone HTML5", "BriansWord"},
             {"word.export_md", "BriansWord: Export Markdown (.md)", "BriansWord"},
             {"word.export_txt", "BriansWord: Export Plain Text (.txt)", "BriansWord"},
@@ -1091,6 +1140,8 @@ public:
         if (cmd_id == "split.off") { disable_split_pane(); return true; }
         if (cmd_id == "word.insert_table") { switch_workspace(ActiveApp::Word); return insert_word_table(2, 3); }
         if (cmd_id == "word.insert_toc") { switch_workspace(ActiveApp::Word); return insert_word_table_of_contents(); }
+        if (cmd_id == "word.print_preview") { switch_workspace(ActiveApp::Word); set_word_print_preview(!word_print_preview()); return true; }
+        if (cmd_id == "word.page_break") { switch_workspace(ActiveApp::Word); return insert_word_page_break(); }
         if (cmd_id == "word.export_html") { switch_workspace(ActiveApp::Word); return export_word_html("briansword_export.html"); }
         if (cmd_id == "word.export_md") { switch_workspace(ActiveApp::Word); return export_word_markdown("briansword_export.md"); }
         if (cmd_id == "word.export_txt") { switch_workspace(ActiveApp::Word); return export_word_plaintext("briansword_export.txt"); }
@@ -2347,6 +2398,19 @@ public:
             if (ImGui::SmallButton("Margin: Normal")) set_word_page_margin(bos::word::PageMarginPreset::Normal);
             ImGui::SameLine();
             if (ImGui::SmallButton("Margin: Wide")) set_word_page_margin(bos::word::PageMarginPreset::Wide);
+            ImGui::SameLine();
+            bool pp_on = word_print_preview_;
+            if (ImGui::Checkbox("Print Preview", &pp_on)) set_word_print_preview(pp_on);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Page Break (---)")) (void)insert_word_page_break();
+            if (word_print_preview_) {
+                const size_t total_pg = word_page_count();
+                if (ImGui::SmallButton("Prev Page") && word_current_page_ > 0) set_current_word_page(word_current_page_ - 1);
+                ImGui::SameLine();
+                ImGui::Text("Page %zu of %zu", word_current_page_ + 1, total_pg);
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Next Page")) set_current_word_page(word_current_page_ + 1);
+            }
             if (ImGui::SmallButton("Insert TOC")) {
                 (void)insert_word_table_of_contents();
             }
