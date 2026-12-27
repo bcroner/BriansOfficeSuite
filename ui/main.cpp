@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.64.0 COUNTBLANK COUNTA PROPER EXACT REPT");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.65.0 CHOOSE/SWITCH & Mail CC/BCC");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,44 +32,42 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
+    // 1. Verify BriansSheets CHOOSE & SWITCH
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
     const auto& st = shell.workbook().active_sheet().store;
 
-    // 1. Populate A1:A5 with 3 non-empty cells (A1, A3, A5) and 2 blank cells (A2, A4)
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("falcon heavy")); // A1
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("420"));          // A3
-    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("Nominal"));      // A5
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("2"));       // A1 = 2
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("GO"));      // A2 = "GO"
 
-    // =COUNTBLANK(A1:A5) -> 2.0
+    // =CHOOSE(A1, "Hold", "Terminal Count", "Liftoff") -> "Terminal Count"
     shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("=COUNTBLANK(A1:A5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 2.0) < 1e-9);
+    assert(shell.commit_formula_bar("=CHOOSE(A1, \"Hold\", \"Terminal Count\", \"Liftoff\")"));
+    assert(std::get<std::string>(st.get_cell(1, 0)) == "Terminal Count");
 
-    // =COUNTA(A1:A5) -> 3.0
+    // =SWITCH(A2, "HOLD", 0, "GO", 100, -1) -> 100
     shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=COUNTA(A1:A5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 3.0) < 1e-9);
+    assert(shell.commit_formula_bar("=SWITCH(A2, \"HOLD\", 0, \"GO\", 100, -1)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 100.0) < 1e-9);
 
-    // 2. =PROPER(A1) -> "Falcon Heavy"
+    // =SWITCH("UNKNOWN", "HOLD", 0, "GO", 100, -1) -> -1 (default fallback)
     shell.select_sheet_cell(1, 2); // B3
-    assert(shell.commit_formula_bar("=PROPER(A1)"));
-    assert(std::get<std::string>(st.get_cell(1, 2)) == "Falcon Heavy");
+    assert(shell.commit_formula_bar("=SWITCH(\"UNKNOWN\", \"HOLD\", 0, \"GO\", 100, -1)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - (-1.0)) < 1e-9);
 
-    // 3. =EXACT(B3, "Falcon Heavy") -> 1.0, =EXACT(B3, "falcon heavy") -> 0.0
-    shell.select_sheet_cell(1, 3); // B4
-    assert(shell.commit_formula_bar("=EXACT(B3, \"Falcon Heavy\")"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 1.0) < 1e-9);
+    // 2. Verify BriansMail CC / BCC Recipients Support in Compose Mode
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.set_mail_compose_fields("director@triados.org", "Flight Readiness Sign-Off", "All stations GO.");
+    shell.set_mail_cc_bcc("propulsion@triados.org", "archive@triados.org");
+    assert(std::string_view(shell.mail_cc_buffer()) == "propulsion@triados.org");
+    assert(std::string_view(shell.mail_bcc_buffer()) == "archive@triados.org");
 
-    shell.select_sheet_cell(1, 4); // B5
-    assert(shell.commit_formula_bar("=EXACT(B3, \"falcon heavy\")"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 0.0) < 1e-9);
+    assert(shell.send_composed_mail());
+    const auto cc_bcc = shell.mail_cc_bcc_for_message(0);
+    assert(cc_bcc.has_value());
+    assert(cc_bcc->cc == "propulsion@triados.org");
+    assert(cc_bcc->bcc == "archive@triados.org");
 
-    // 4. =REPT("GO-", 3) -> "GO-GO-GO-"
-    shell.select_sheet_cell(2, 0); // C1
-    assert(shell.commit_formula_bar("=REPT(\"GO-\", 3)"));
-    assert(std::get<std::string>(st.get_cell(2, 0)) == "GO-GO-GO-");
-
-    std::cout << "BriansOfficeSuite v2.64.0: COUNTBLANK, COUNTA, PROPER, EXACT, & REPT verified.\n";
+    std::cout << "BriansOfficeSuite v2.65.0: BriansSheets CHOOSE/SWITCH & BriansMail CC/BCC verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

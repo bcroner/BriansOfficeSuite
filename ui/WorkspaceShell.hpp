@@ -1,3 +1,4 @@
+#include "LookupBranchFunctions.hpp"
 #include "LatexExporter.hpp"
 #include "FinancialFormulaFunctions.hpp"
 #include "StatFormulaFunctions.hpp"
@@ -497,6 +498,31 @@ public:
         Sent    = 2,
         Drafts  = 3
     };
+
+    // --- BriansMail CC / BCC Recipients Support in Compose Mode ---
+    struct MailCcBccRecord {
+        std::string cc;
+        std::string bcc;
+    };
+
+    void set_mail_cc_bcc(std::string_view cc, std::string_view bcc) {
+        copy_to_buf(mail_cc_buf_, cc);
+        copy_to_buf(mail_bcc_buf_, bcc);
+    }
+
+    [[nodiscard]] const char* mail_cc_buffer() const noexcept {
+        return mail_cc_buf_.data();
+    }
+
+    [[nodiscard]] const char* mail_bcc_buffer() const noexcept {
+        return mail_bcc_buf_.data();
+    }
+
+    [[nodiscard]] std::optional<MailCcBccRecord> mail_cc_bcc_for_message(size_t store_msg_index) const {
+        const auto it = mail_cc_bcc_map_.find(store_msg_index);
+        if (it == mail_cc_bcc_map_.end()) return std::nullopt;
+        return it->second;
+    }
 
     // --- BriansMail Signature Auto-Append in Compose Mode ---
     [[nodiscard]] const char* mail_body_buffer() const noexcept { return mail_body_buf_.data(); }
@@ -2459,6 +2485,19 @@ public:
         }
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto lb_res = bos::sheets::LookupBranchEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                lb_res.has_value()) {
+                if (std::holds_alternative<double>(*lb_res)) {
+                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*lb_res));
+                } else if (std::holds_alternative<std::string>(*lb_res)) {
+                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*lb_res));
+                } else {
+                    models_.sheet_store->clear_cell(selected_col_, selected_row_);
+                }
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto fin_res = bos::sheets::FinancialFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 fin_res.has_value()) {
                 models_.sheet_store->set_number(selected_col_, selected_row_, *fin_res);
@@ -4137,6 +4176,11 @@ private:
 private:
     std::string slide_footer_text_;
     bool show_slide_numbers_{true};
+
+private:
+    std::array<char, 256> mail_cc_buf_{};
+    std::array<char, 256> mail_bcc_buf_{};
+    std::unordered_map<size_t, MailCcBccRecord> mail_cc_bcc_map_;
 };
 
 } // namespace bos::ui

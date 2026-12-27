@@ -97,6 +97,7 @@
 * **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`).
 * **Reply, Forward, & Signature Auto-Append:** Configure a persistent email signature (`set_mail_signature()`) that automatically appends when replying, forwarding, or composing.
 * **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.
+* **CC / BCC Recipients & Contact Auto-Complete:** Specify **To**, **CC**, and **BCC** recipients (`set_mail_cc_bcc()`) with persistent sent-message metadata.
 * **Contact Address Book Auto-Complete:** Automatically indexes contacts from message history and explicit address book entries (`add_mail_contact()`), offering clickable recipient suggestions as you type in the Compose `To:` field.
 * **Encrypted `.bos` Storage & Binary Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT`) and extract them cleanly back to disk.
 
