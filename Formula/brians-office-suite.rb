@@ -1,10 +1,10 @@
 class BriansOfficeSuite < Formula
   desc "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression"
-  homepage "https://github.com"
-  url "https://github.com"
-  sha256 "3b6f1664b258092d4cac49ca8cea7cf88808754787d0a1513225161d4e6141ea"
+  homepage "https://github.com/bcroner/BriansOfficeSuite"
+  url "https://github.com/bcroner/BriansOfficeSuite/archive/refs/tags/v1.2.0.tar.gz"
+  sha256 "PLACEHOLDER_SHA256"
   license "GPL-3.0-or-later"
-  head "https://github.com", branch: "main"
+  head "https://github.com/bcroner/BriansOfficeSuite.git", branch: "main"
 
   depends_on "cmake" => :build
   depends_on "openssl@3"
@@ -18,7 +18,6 @@ class BriansOfficeSuite < Formula
     system "cmake", "--build", "build", "-j#{ENV.make_jobs}"
     system "cmake", "--install", "build"
 
-    # Also expose a CLI symlink to the GUI executable inside bin/
     bin.write_exec_script "#{prefix}/Applications/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite"
   end
 

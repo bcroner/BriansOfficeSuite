@@ -21,6 +21,7 @@
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
 #include "MailEngine.hpp"
+#include "MailNetClient.hpp"
 
 #if __has_include(<SDL2/SDL.h>)
   #include <SDL2/SDL.h>
@@ -77,6 +78,18 @@ public:
         word_editor_buf_.fill('\0');
         slide_title_buf_.fill('\0');
         mermaid_editor_buf_.fill('\0');
+        mail_from_buf_.fill('\0');
+        mail_to_buf_.fill('\0');
+        mail_subj_buf_.fill('\0');
+        mail_body_buf_.fill('\0');
+        imap_host_buf_.fill('\0');
+        smtp_host_buf_.fill('\0');
+        mail_status_buf_.fill('\0');
+
+        std::snprintf(mail_from_buf_.data(), mail_from_buf_.size(), "brian@brians.dev");
+        std::snprintf(imap_host_buf_.data(), imap_host_buf_.size(), "imap.brians.dev");
+        std::snprintf(smtp_host_buf_.data(), smtp_host_buf_.size(), "smtp.brians.dev");
+        std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Local .bos Mail Store Ready");
     }
 
     void bind_models(WorkspaceModels models) noexcept {
@@ -99,7 +112,65 @@ public:
     [[nodiscard]] ActiveApp active_workspace() const noexcept { return active_app_; }
     [[nodiscard]] const std::vector<DockPanel>& panels() const noexcept { return panels_; }
 
-    // --- Live BriansWord Interactive Editor API ---
+    void set_composer_fields(std::string_view from,
+                             std::string_view to,
+                             std::string_view subject,
+                             std::string_view body) {
+        copy_to_buf(mail_from_buf_, from);
+        copy_to_buf(mail_to_buf_, to);
+        copy_to_buf(mail_subj_buf_, subject);
+        copy_to_buf(mail_body_buf_, body);
+    }
+
+    bool send_composed_mail(bool attempt_network_smtp = false) {
+        if (!models_.mail_store) return false;
+        bos::mail::MailMessage msg;
+        msg.message_id = "<bos-" + std::to_string(models_.mail_store->message_count() + 1) + "@brians.dev>";
+        msg.from = mail_from_buf_.data();
+        msg.to = mail_to_buf_.data();
+        msg.subject = mail_subj_buf_.data();
+        msg.body_plain = mail_body_buf_.data();
+
+        if (msg.to.empty() || msg.subject.empty()) {
+            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Error: Recipient and Subject required");
+            return false;
+        }
+
+        if (attempt_network_smtp) {
+            bos::mail::ServerEndpoint ep{
+                smtp_host_buf_.data(), smtp_port_, msg.from, "", bos::mail::SecurityMode::ImplicitTLS
+            };
+            bos::mail::SMTPClient client;
+            const bool net_ok = client.send_message(ep, msg);
+            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(),
+                          net_ok ? "Sent via TLS SMTP & archived locally" : "Archived locally (SMTP offline)");
+        } else {
+            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Message saved to Sent (.bos)");
+        }
+
+        models_.mail_store->add_message(std::move(msg));
+        mail_subj_buf_.fill('\0');
+        mail_body_buf_.fill('\0');
+        return true;
+    }
+
+    bool sync_remote_inbox(std::string_view username, std::string_view password) {
+        if (!models_.mail_store) return false;
+        bos::mail::ServerEndpoint ep{
+            imap_host_buf_.data(), imap_port_, std::string(username), std::string(password),
+            bos::mail::SecurityMode::ImplicitTLS
+        };
+        bos::mail::IMAPClient client;
+        const bool ok = client.sync_inbox(ep, *models_.mail_store, 25);
+        std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(),
+                      ok ? "IMAP TLS Sync Complete" : "IMAP Sync Unreachable (Offline Mode)");
+        return ok;
+    }
+
+    [[nodiscard]] std::string mail_status_message() const {
+        return std::string(mail_status_buf_.data());
+    }
+
     void commit_word_editor_text(std::string_view updated_text) {
         if (!models_.word_doc) return;
         const size_t current_len = models_.word_doc->buffer().length();
@@ -128,7 +199,6 @@ public:
         return true;
     }
 
-    // --- Live BriansSlides Interactive Editor API ---
     size_t add_new_slide(std::string title, std::string initial_mermaid = "") {
         if (!models_.slide_deck) return 0;
         auto& slide = models_.slide_deck->add_slide(std::move(title));
@@ -168,7 +238,6 @@ public:
 
     [[nodiscard]] size_t active_slide_index() const noexcept { return active_slide_idx_; }
 
-    // --- Live BriansSheets Interactive Formula Bar API ---
     void select_sheet_cell(uint32_t col, size_t row) {
         selected_col_ = col;
         selected_row_ = row;
@@ -188,10 +257,7 @@ public:
 
     bool commit_formula_bar(std::string_view input) {
         if (!models_.sheet_store) return false;
-
-        const size_t copy_len = std::min(input.size(), formula_bar_buf_.size() - 1);
-        std::copy_n(input.data(), copy_len, formula_bar_buf_.data());
-        formula_bar_buf_[copy_len] = '\0';
+        copy_to_buf(formula_bar_buf_, input);
 
         std::string text(input);
         if (text.empty()) {
@@ -230,9 +296,7 @@ public:
                 models_.sheet_store->set_number(selected_col_, selected_row_, num);
             }
         } else {
-            if (models_.dep_graph) {
-                models_.dep_graph->remove_formula(selected_col_, selected_row_);
-            }
+            if (models_.dep_graph) models_.dep_graph->remove_formula(selected_col_, selected_row_);
             models_.sheet_store->set_string(selected_col_, selected_row_, std::move(text));
             if (models_.dep_graph) {
                 models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
@@ -312,7 +376,7 @@ public:
 
             if (ImGui::BeginTable("SheetGrid", 9, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
                 ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 36.0f);
-                const char* col_headers[8] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+                const char* col_headers[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
                 for (int c = 0; c < 8; ++c) ImGui::TableSetupColumn(col_headers[c]);
                 ImGui::TableHeadersRow();
 
@@ -327,17 +391,17 @@ public:
                         const size_t urow = static_cast<size_t>(r);
                         const bool is_selected = (selected_col_ == ucol && selected_row_ == urow);
 
-                        char cell_text[128] = "";
+                        std::array<char, 128> cell_text{};
                         auto val = models_.sheet_store->get_cell(ucol, urow);
                         if (std::holds_alternative<double>(val)) {
-                            std::snprintf(cell_text, sizeof(cell_text), "%.6g", std::get<double>(val));
+                            std::snprintf(cell_text.data(), cell_text.size(), "%.6g", std::get<double>(val));
                         } else if (std::holds_alternative<std::string>(val)) {
-                            std::snprintf(cell_text, sizeof(cell_text), "%s", std::get<std::string>(val).c_str());
+                            std::snprintf(cell_text.data(), cell_text.size(), "%s", std::get<std::string>(val).c_str());
                         }
 
-                        char cell_id[32];
-                        std::snprintf(cell_id, sizeof(cell_id), "%s##cell_%d_%d", cell_text, r, c);
-                        if (ImGui::Selectable(cell_id, is_selected)) {
+                        std::array<char, 32> cell_id{};
+                        std::snprintf(cell_id.data(), cell_id.size(), "%s##cell_%d_%d", cell_text.data(), r, c);
+                        if (ImGui::Selectable(cell_id.data(), is_selected)) {
                             select_sheet_cell(ucol, urow);
                         }
                     }
@@ -371,21 +435,49 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            ImGui::Columns(2, "MailSplit");
-            auto hits = models_.mail_store->search("");
-            for (size_t i = 0; i < hits.size(); ++i) {
-                if (ImGui::Selectable(hits[i]->subject.c_str(), selected_mail_idx_ == i)) {
-                    selected_mail_idx_ = i;
+            if (ImGui::Button(compose_mode_ ? "Back to Inbox" : "+ Compose", ImVec2(120, 0))) {
+                compose_mode_ = !compose_mode_;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Sync IMAP (TLS)", ImVec2(130, 0))) {
+                sync_remote_inbox(mail_from_buf_.data(), "");
+            }
+            ImGui::SameLine();
+            ImGui::Text("Status: %s", mail_status_buf_.data());
+            ImGui::Separator();
+
+            if (compose_mode_) {
+                ImGui::InputText("IMAP Host", imap_host_buf_.data(), imap_host_buf_.size());
+                ImGui::InputText("SMTP Host", smtp_host_buf_.data(), smtp_host_buf_.size());
+                ImGui::InputText("From", mail_from_buf_.data(), mail_from_buf_.size());
+                ImGui::InputText("To", mail_to_buf_.data(), mail_to_buf_.size());
+                ImGui::InputText("Subject", mail_subj_buf_.data(), mail_subj_buf_.size());
+                ImGui::InputTextMultiline("Body", mail_body_buf_.data(), mail_body_buf_.size(), ImVec2(-1.0f, 260.0f));
+                if (ImGui::Button("Send via SMTP (TLS)", ImVec2(160, 0))) {
+                    if (send_composed_mail(true)) compose_mode_ = false;
                 }
+                ImGui::SameLine();
+                if (ImGui::Button("Save Local (.bos)", ImVec2(150, 0))) {
+                    if (send_composed_mail(false)) compose_mode_ = false;
+                }
+            } else {
+                ImGui::Columns(2, "MailSplit");
+                auto hits = models_.mail_store->search("");
+                for (size_t i = 0; i < hits.size(); ++i) {
+                    if (ImGui::Selectable(hits[i]->subject.c_str(), selected_mail_idx_ == i)) {
+                        selected_mail_idx_ = i;
+                    }
+                }
+                ImGui::NextColumn();
+                if (selected_mail_idx_ < hits.size()) {
+                    ImGui::Text("From: %s", hits[selected_mail_idx_]->from.c_str());
+                    ImGui::Text("To: %s", hits[selected_mail_idx_]->to.c_str());
+                    ImGui::Text("Subject: %s", hits[selected_mail_idx_]->subject.c_str());
+                    ImGui::Separator();
+                    ImGui::TextWrapped("%s", hits[selected_mail_idx_]->body_plain.c_str());
+                }
+                ImGui::Columns(1);
             }
-            ImGui::NextColumn();
-            if (selected_mail_idx_ < hits.size()) {
-                ImGui::Text("From: %s", hits[selected_mail_idx_]->from.c_str());
-                ImGui::Text("Subject: %s", hits[selected_mail_idx_]->subject.c_str());
-                ImGui::Separator();
-                ImGui::TextWrapped("%s", hits[selected_mail_idx_]->body_plain.c_str());
-            }
-            ImGui::Columns(1);
         }
 
         ImGui::End();
@@ -403,7 +495,7 @@ public:
 
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");
         SDL_Window* window = SDL_CreateWindow(
-            "BriansOfficeSuite v1.1.0 [Word | Sheets | Slides | Mail]",
+            "BriansOfficeSuite v1.2.0 [Word | Sheets | Slides | Mail]",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
             1280, 800,
             SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
@@ -471,6 +563,13 @@ public:
     }
 
 private:
+    template <size_t N>
+    static void copy_to_buf(std::array<char, N>& dst, std::string_view src) noexcept {
+        dst.fill('\0');
+        const size_t n = std::min(src.size(), N - 1);
+        std::copy_n(src.data(), n, dst.data());
+    }
+
     [[nodiscard]] static uint64_t pack_coord(uint32_t col, size_t row) noexcept {
         return (static_cast<uint64_t>(col) << 32) ^ static_cast<uint64_t>(row);
     }
@@ -478,9 +577,7 @@ private:
     void sync_word_buffer_from_model() {
         word_editor_buf_.fill('\0');
         if (!models_.word_doc) return;
-        const std::string text = models_.word_doc->buffer().str();
-        const size_t n = std::min(text.size(), word_editor_buf_.size() - 1);
-        std::copy_n(text.data(), n, word_editor_buf_.data());
+        copy_to_buf(word_editor_buf_, models_.word_doc->buffer().str());
     }
 
     void sync_slide_buffers_from_model() {
@@ -490,13 +587,10 @@ private:
         active_slide_idx_ = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
         const auto& slide = models_.slide_deck->slides()[active_slide_idx_];
 
-        const size_t t_len = std::min(slide.title.size(), slide_title_buf_.size() - 1);
-        std::copy_n(slide.title.data(), t_len, slide_title_buf_.data());
-
+        copy_to_buf(slide_title_buf_, slide.title);
         for (const auto& el : slide.elements) {
             if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
-                const size_t m_len = std::min(el.content.size(), mermaid_editor_buf_.size() - 1);
-                std::copy_n(el.content.data(), m_len, mermaid_editor_buf_.data());
+                copy_to_buf(mermaid_editor_buf_, el.content);
                 break;
             }
         }
@@ -507,8 +601,7 @@ private:
         const uint64_t key = pack_coord(selected_col_, selected_row_);
         auto fit = raw_formulas_.find(key);
         if (fit != raw_formulas_.end()) {
-            const size_t n = std::min(fit->second.size(), formula_bar_buf_.size() - 1);
-            std::copy_n(fit->second.data(), n, formula_bar_buf_.data());
+            copy_to_buf(formula_bar_buf_, fit->second);
             return;
         }
         if (!models_.sheet_store) return;
@@ -516,9 +609,7 @@ private:
         if (std::holds_alternative<double>(val)) {
             std::snprintf(formula_bar_buf_.data(), formula_bar_buf_.size(), "%.10g", std::get<double>(val));
         } else if (std::holds_alternative<std::string>(val)) {
-            const auto& s = std::get<std::string>(val);
-            const size_t n = std::min(s.size(), formula_bar_buf_.size() - 1);
-            std::copy_n(s.data(), n, formula_bar_buf_.data());
+            copy_to_buf(formula_bar_buf_, std::get<std::string>(val));
         }
     }
 
@@ -578,6 +669,16 @@ private:
     std::array<char, 16384> word_editor_buf_{};
     std::array<char, 256> slide_title_buf_{};
     std::array<char, 1024> mermaid_editor_buf_{};
+    std::array<char, 128> mail_from_buf_{};
+    std::array<char, 128> mail_to_buf_{};
+    std::array<char, 256> mail_subj_buf_{};
+    std::array<char, 8192> mail_body_buf_{};
+    std::array<char, 128> imap_host_buf_{};
+    std::array<char, 128> smtp_host_buf_{};
+    std::array<char, 128> mail_status_buf_{};
+    uint16_t imap_port_{993};
+    uint16_t smtp_port_{465};
+    bool compose_mode_{false};
     std::unordered_map<uint64_t, std::string> raw_formulas_;
     uint32_t selected_col_{0};
     size_t selected_row_{0};
