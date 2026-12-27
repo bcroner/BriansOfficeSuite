@@ -6,8 +6,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "SlideDeck.hpp"
-#include "MermaidLayout.hpp"
+#include "../modules/BriansSlides/SlideDeck.hpp"
+#include "../modules/BriansSlides/MermaidLayout.hpp"
 #include "DocumentBase.hpp"
 #include <filesystem>
 
