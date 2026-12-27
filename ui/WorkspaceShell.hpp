@@ -1,3 +1,4 @@
+#include "LiveChartSync.hpp"
 #include "LookupFunctions.hpp"
 #include "PivotTable.hpp"
 #include "SlideMasterTheme.hpp"
@@ -439,6 +440,40 @@ public:
     bool open_mail_attachments_bos(const std::filesystem::path& filepath) {
         return read_doc_bos(filepath, mail_attachments_);
     }
+
+    // --- BriansSheets Live Chart Data-Range Auto-Sync (Bar, Line, Pie) ---
+    void bind_live_chart(std::string title,
+                         bos::sheets::LiveChartKind kind,
+                         uint32_t label_col,
+                         uint32_t value_col,
+                         size_t start_row,
+                         size_t end_row) {
+        live_chart_.sheet_idx = workbook_.active_index();
+        live_chart_.title = std::move(title);
+        live_chart_.kind = kind;
+        live_chart_.label_col = label_col;
+        live_chart_.value_col = value_col;
+        live_chart_.start_row = std::min(start_row, end_row);
+        live_chart_.end_row = std::max(start_row, end_row);
+        live_chart_enabled_ = true;
+        sync_live_charts();
+    }
+
+    void set_live_chart_kind(bos::sheets::LiveChartKind kind) {
+        live_chart_.kind = kind;
+        if (live_chart_enabled_) sync_live_charts();
+    }
+
+    void sync_live_charts() {
+        if (!live_chart_enabled_) return;
+        if (live_chart_.sheet_idx < workbook_.sheet_count()) {
+            bos::sheets::LiveChartSyncEngine::refresh_series(
+                live_chart_, workbook_.sheets()[live_chart_.sheet_idx].store);
+        }
+    }
+
+    [[nodiscard]] bool is_live_chart_enabled() const noexcept { return live_chart_enabled_; }
+    [[nodiscard]] const bos::sheets::LiveChartSeries& live_chart() const noexcept { return live_chart_; }
 
     // --- BriansSheets Pivot Table & Group-By Aggregation (SUM, AVG, COUNT) ---
     size_t generate_pivot_table(const bos::sheets::PivotSpec& spec) {
@@ -1712,6 +1747,17 @@ public:
                 commit_word_editor_text(word_editor_buf_.data());
             }
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            if (ImGui::SmallButton("Bind Bar Chart")) {
+                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Bar, 0, 1, 1, 4);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Bind Line Chart")) {
+                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Line, 0, 1, 1, 4);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Bind Pie Chart")) {
+                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Pie, 0, 1, 1, 4);
+            }
             for (size_t s = 0; s < workbook_.sheet_count(); ++s) {
                 if (s > 0) ImGui::SameLine();
                 const bool is_cur = (workbook_.active_index() == s);
@@ -2277,6 +2323,27 @@ public:
             word_caret_pos_ = std::min(word_caret_pos_, doc_str.size());
             fb.draw_text_with_caret(28, 72, doc_str, word_caret_pos_, caret_on, 0xFFE8EEF8U, 0xFF00E5FFU, 1);
         } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            if (live_chart_enabled_ && !live_chart_.points.empty()) {
+                const int32_t cx = 780;
+                const int32_t cy = 120;
+                const int32_t cw = 460;
+                const int32_t ch = 260;
+                fb.fill_rect(cx, cy, cw, ch, 0xFF0F172AU);
+                fb.stroke_rect(cx, cy, cw, ch, 0xFF38BDF8U);
+                fb.draw_text(cx + 12, cy + 10, live_chart_.title + " (Gen " + std::to_string(live_chart_.sync_generation) + ")", 0xFF7DD3FCU, 1);
+
+                const size_t n = live_chart_.points.size();
+                const int32_t slot_w = std::max<int32_t>(24, (cw - 40) / static_cast<int32_t>(n));
+                for (size_t i = 0; i < n; ++i) {
+                    const double norm = (live_chart_.max_value > 0.0)
+                        ? std::clamp(live_chart_.points[i].value / live_chart_.max_value, 0.0, 1.0)
+                        : 0.0;
+                    const int32_t bar_h = std::max<int32_t>(4, static_cast<int32_t>(norm * 170.0));
+                    const int32_t bx = cx + 20 + static_cast<int32_t>(i) * slot_w;
+                    const int32_t by = cy + ch - 28 - bar_h;
+                    fb.fill_rect(bx, by, slot_w - 8, bar_h, 0xFF34D399U);
+                }
+            }
             for (size_t s = 0; s < std::min<size_t>(workbook_.sheet_count(), 6); ++s) {
                 const int32_t sx = 540 + static_cast<int32_t>(s) * 96;
                 const bool cur = (workbook_.active_index() == s);
@@ -2613,6 +2680,7 @@ private:
     }
 
     void recalculate_cross_sheet_cascade() {
+        sync_live_charts();
         for (size_t pass = 0; pass < 4; ++pass) {
             bool any_changed = false;
             for (const auto& [cell_key, formula_expr] : workbook_formulas_) {
