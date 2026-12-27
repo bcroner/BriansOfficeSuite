@@ -1,4 +1,4 @@
-# BriansOfficeSuite v2.x User Manual & Keyboard Shortcuts Reference
+# BriansOfficeSuite v2.42.0 User Manual & Keyboard Shortcuts Reference
 
 **BriansOfficeSuite** is a local-first, zero-telemetry C++20 productivity suite with native **IGDC (I'm Going To Disneyland Compression)** `.bos` binary storage, **BriansDB** SQL integration, and hardware-accelerated GPU rendering across macOS, Windows, and Linux.
 
@@ -24,7 +24,7 @@
 
 ### Split-Pane Dual-App Workspace Mode
 * **Side-by-Side Editing:** Open the Command Palette (`Cmd+K` / `Ctrl+K`) and select **`Split-Pane: Word + Sheets Side-by-Side`** or **`Split-Pane: Sheets + Slides Side-by-Side`**.
-* **Focus Switching:** Press **`Tab`** or click either the left or right half of the window. The active pane is highlighted with an emerald border (`#34D399`), routing all keyboard typing directly into that workspace.
+* **Interactive Focus Switching (`Tab` / Click):** Press **`Tab`** or click either the left or right half of the window. The active pane is highlighted with an emerald border (`#34D399`), routing all keyboard typing directly into that workspace.
 
 ### Unified Global Search (`Cmd+Shift+F` / `Ctrl+Shift+F`)
 * Searches **`BriansWord`** prose, **`BriansSheets`** cell values & formulas across all workbook tabs, **`BriansSlides`** titles, elements, & speaker notes, and **`BriansMail`** senders, subjects, & message bodies simultaneously.
@@ -36,65 +36,68 @@
 
 ---
 
-## 2. BriansWord (Rich Text, Markdown Tables, LaTeX, & Spellcheck)
+## 2. BriansWord (Rich Text, Markdown Tables, TOC, HTML5 & PDF/A Export)
 
 * **PieceTable Undo/Redo Engine:** Sub-millisecond insertions, deletions, and multi-line edits with full command history.
-* **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** (or run via Command Palette) to insert formatted Markdown tables rendered as structured grids on the canvas.
+* **Table of Contents (TOC) Auto-Generator:** Click **Insert TOC** (or run **`BriansWord: Generate Table of Contents`** in `Cmd+K`) to extract `#`, `##`, and `###` headings and insert a GitHub-anchored `## Table of Contents` block via undoable history.
+* **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** to insert formatted Markdown tables rendered as structured grids on the canvas.
 * **Live Document Statistics Bar:** Continuously displays **Word Count**, **Character Count** (with and without spaces), **Line Count**, and **Estimated Reading Time** (`~200 WPM`).
-* **Real-Time Spellcheck & Persistent Custom Dictionary:**
-  * Flags unknown words with inline crimson underlines (`#EF4444`) and suggests Levenshtein edit-distance corrections (`<= 2` edits).
-  * Click **Add to Dictionary** to save domain terms to `~/.briansofficesuite/custom_dict.txt`, automatically loaded on every startup.
-* **Zero-Dependency PDF/A Export:** Exports crisp vector PDF documents directly from `BriansWord` without external libraries.
+* **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
+* **Standalone HTML5 & Zero-Dependency PDF/A Export:** Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
-## 3. BriansSheets (SIMD Formulas, Lookups, Pivot Tables, & BriansDB SQL)
+## 3. BriansSheets (SIMD Formulas, Multi-Sheet Lookups, Live Charts, & BriansDB SQL)
 
-### Formula Engine & Cross-Table Lookups
-* **Arithmetic & Ranges:** `=SUM(A1:A10)`, `=AVERAGE(B1:B10)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
-* **Cross-Sheet References:** Reference cells across tabs using `=Sheet2!B4 * 1.15` with automatic dependency cascade recalculation.
-* **`=VLOOKUP(lookup_value, table_range, col_index, [range_lookup])`:** Searches the leftmost column of `table_range` (exact match when `FALSE`/`0`, sorted approximate match when `TRUE`/`1`) and returns the `col_index`-th column.
-* **`=XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found])`:** Searches any vertical or horizontal `lookup_array`, returns the corresponding entry from `return_array`, and supports a custom `[if_not_found]` fallback string or number.
-* **Live BriansDB Queries (`=SQL(...)`):** Query embedded BriansDB tables directly inside spreadsheet cells (`=SQL("SELECT COUNT(*) FROM telemetry")`).
+### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
+* **Arithmetic & Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
+* **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
+* **Cross-Table Lookups:**
+  * `=VLOOKUP(lookup_value, Catalog!A2:C10, col_index, [range_lookup])`
+  * `=XLOOKUP(lookup_value, Catalog!A2:A10, Catalog!B2:B10, [if_not_found])`
+* **Multi-Criteria Conditional Aggregation:**
+  * `=SUMIFS(Telemetry!C2:C10, Telemetry!A2:A10, "Falcon", Telemetry!B2:B10, "Nominal")`
+  * `=COUNTIFS(...)`, `=AVERAGEIFS(...)`, `=MAXIFS(...)`, and `=MINIFS(...)` (supporting `=`, `<>`, `>`, `>=`, `<`, `<=`, and `*` wildcards).
+* **Logical & Boolean Combinators:**
+  * `=IF(AND(A2>100, OR(B2="Nominal", NOT(C2=1))), "Launch", "Hold")`
+  * `=IFERROR(expr, fallback)` catching `#N/A`, `#REF!`, `#DIV/0!`, `#VALUE!`, and `NaN`.
+* **String & Substring Functions:**
+  * `=TEXTJOIN(delimiter, ignore_empty, range1, ...)`, `=CONCAT(...)`, `=LEFT(text, n)`, `=RIGHT(text, n)`, `=MID(text, start, n)`, and `=LEN(text)`.
+* **Live BriansDB Queries (`=SQL(...)`):** Query embedded BriansDB tables directly inside cells (`=SQL("SELECT COUNT(*) FROM telemetry")`).
 
-### Data Analysis, Formatting, & Viewport Controls
-* **Pivot Tables (`PivotTableEngine`):** Group any range by a category column and materialize **`SUM`**, **`AVG`**, or **`COUNT`** summary tables into a destination range.
-* **Cell Number Styles:** Format selected cell ranges as **`$ Currency`** (`$1,250.50`), **`% Percent`** (`85.40%`), or **`1e+0 Sci`** (`1.48e+04`), and adjust precision with **`.0+`** / **`.0-`**.
-* **Frozen Panes & Multi-Tab Workbooks:** Freeze header rows/columns (`Freeze Panes`), scroll smoothly with **`PageUp` / `PageDown`** or mouse wheel, and import/export RFC-4180 CSV/TSV files.
-
----
-
-## 4. BriansSlides (Slide Master Themes, Transitions, & Presenter View)
-
-* **Slide Master Themes:** Switch the entire deck's visual palette in one click:
-  * **Dark Nebula:** Deep space indigo (`#0F172A`) with violet header and sky-blue accents.
-  * **Solarized Light:** Warm cream parchment (`#FDF6E3`) with high-contrast charcoal typography.
-  * **Blueprint:** Engineering CAD cobalt (`#0A2540`) with precision drafting gridlines.
-* **Vector Transition Effects:** Configure per-slide **`Fade`**, **`SlideLeft`**, or **`Zoom`** transitions with smoothstep interpolation.
-* **Speaker Notes & Presenter View:** Open **Presenter View** for per-slide speaker notes alongside a live **`MM:SS` Presenter Timer** (**Start / Pause / Reset**), or run **Rehearse Auto-Advance** to time each slide automatically.
-* **Native Mermaid Diagrams:** Embed Mermaid flowcharts and architecture diagrams directly inside slides.
+### Live Charts, Pivot Tables, & Viewport Controls
+* **Live Chart Data-Range Auto-Sync:** Bind **Bar**, **Line**, or **Pie** charts (`Bind Bar/Line/Pie Chart`) to any label/value range; editing upstream cells automatically refreshes chart geometry in real time.
+* **Export Live Chart to BriansSlides:** Click **Export Chart to Slide** (or run via `Cmd+K`) to serialize the active live chart into a native vector chart element on a `BriansSlides` slide.
+* **Pivot Tables (`PivotTableEngine`):** Materialize **`SUM`**, **`AVG`**, or **`COUNT`** group-by summary tables into any destination range.
+* **Cell Number Styles & Frozen Panes:** Format ranges as **`$ Currency`**, **`% Percent`**, or **`1e+0 Sci`**, freeze header rows/columns, and import/export RFC-4180 CSV/TSV files.
 
 ---
 
-## 5. BriansMail (Encrypted Storage & Binary Attachment Vault)
+## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
-* **IGDC Encrypted Mail & Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT` binary container) and persist them inside `.bos` archives.
-* **One-Click Attachment Extraction:** Inspect attachment filenames, MIME types, and byte sizes, and extract attachments back to disk with byte-for-byte integrity.
-* **Unified Search & Triage:** Filter messages instantaneously by sender, subject, or body text locally with zero network telemetry.
+* **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
+* **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.
+* **Vector Transition Effects & Presenter View:** Configure per-slide **`Fade`**, **`SlideLeft`**, or **`Zoom`** transitions, rehearse auto-advance timings, and present with per-slide speaker notes alongside a live `MM:SS` timer.
+
+---
+
+## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
+
+* **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, and **`Sent`**, toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
+* **Contact Address Book Auto-Complete:** Automatically indexes contacts from message history and explicit address book entries (`add_mail_contact()`), offering clickable recipient suggestions as you type in the Compose `To:` field.
+* **Encrypted `.bos` Storage & Binary Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT`) and extract them cleanly back to disk.
 
 ---
 
 ## 6. Building & Running from Source
 
-```bash
-git clone --recursive https://github.com
-cd BriansOfficeSuite
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j\$(sysctl -n hw.ncpu)
+    git clone --recursive https://github.com
+    cd BriansOfficeSuite
+    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build -j$(sysctl -n hw.ncpu)
 
-# Launch interactive GPU window
-./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --gui
+    # Launch interactive GPU window
+    ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --gui
 
-# Run headless verification suite
-./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --headless
-```
+    # Run headless verification suite
+    ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --headless
