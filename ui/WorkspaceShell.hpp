@@ -294,6 +294,62 @@ public:
         return true;
     }
 
+    // --- BriansMail Starred / Flagged Messages & Folder Filter (Inbox, Starred, Sent) ---
+    enum class MailFolder : uint8_t {
+        Inbox   = 0,
+        Starred = 1,
+        Sent    = 2
+    };
+
+    void set_mail_folder(MailFolder folder) noexcept {
+        active_mail_folder_ = folder;
+        selected_mail_idx_ = 0;
+    }
+
+    [[nodiscard]] MailFolder mail_folder() const noexcept {
+        return active_mail_folder_;
+    }
+
+    void set_mail_starred(size_t store_msg_index, bool starred) {
+        if (starred) starred_mail_indices_.insert(store_msg_index);
+        else starred_mail_indices_.erase(store_msg_index);
+    }
+
+    void toggle_mail_starred(size_t store_msg_index) {
+        if (is_mail_starred(store_msg_index)) starred_mail_indices_.erase(store_msg_index);
+        else starred_mail_indices_.insert(store_msg_index);
+    }
+
+    [[nodiscard]] bool is_mail_starred(size_t store_msg_index) const {
+        return starred_mail_indices_.find(store_msg_index) != starred_mail_indices_.end();
+    }
+
+    [[nodiscard]] std::vector<const bos::mail::MailMessage*> filtered_mail_messages() const {
+        std::vector<const bos::mail::MailMessage*> out;
+        if (!models_.mail_store) return out;
+
+        const auto all_msgs = models_.mail_store->search(mail_search_buf_.data());
+        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
+
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            const auto* m = all_msgs[i];
+            if (m == nullptr) continue;
+
+            const bool is_sent = (!self_addr.empty() && to_lower_copy(m->from) == self_addr) ||
+                                 (self_addr.empty() && to_lower_copy(m->from).find("brian@") != std::string::npos);
+
+            if (active_mail_folder_ == MailFolder::Starred) {
+                if (!is_mail_starred(i)) continue;
+            } else if (active_mail_folder_ == MailFolder::Sent) {
+                if (!is_sent) continue;
+            } else {
+                if (is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
+            }
+            out.push_back(m);
+        }
+        return out;
+    }
+
     // --- Unified Global Search (Cmd+Shift+F) Across Word, Sheets, Slides, & Mail ---
     struct GlobalSearchHit {
         ActiveApp app{ActiveApp::Word};
