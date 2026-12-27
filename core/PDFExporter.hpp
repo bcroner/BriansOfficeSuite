@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 #include "../modules/BriansSlides/SlideDeck.hpp"
+#include "../modules/BriansWord/MarkdownTable.hpp"
 #include "../modules/BriansSlides/MermaidLayout.hpp"
 #include "DocumentBase.hpp"
 #include <filesystem>
@@ -14,6 +15,102 @@
 namespace bos::core {
 class PDFExporter {
 public:
+
+    // Exports a BriansWord document to PDF 1.4 with vector grid rendering for Markdown pipe tables
+    static bool export_word_markdown_pdf(std::string_view title,
+                                         std::string_view body_text,
+                                         const std::filesystem::path& filepath) {
+        std::ofstream out(filepath, std::ios::binary);
+        if (!out) return false;
+
+        std::string stream;
+        float cursor_y = 740.0f;
+        stream += "BT /F1 18 Tf 54 " + std::to_string(cursor_y) + " Td (" + escape_pdf_str(title) + ") Tj ET\n";
+        cursor_y -= 28.0f;
+
+        const auto tables = bos::word::MarkdownTableParser::parse_tables(body_text);
+        std::vector<std::string_view> lines;
+        size_t pos = 0;
+        while (pos <= body_text.size()) {
+            const size_t nl = body_text.find('\n', pos);
+            if (nl == std::string_view::npos) {
+                lines.push_back(body_text.substr(pos));
+                break;
+            }
+            lines.push_back(body_text.substr(pos, nl - pos));
+            pos = nl + 1;
+        }
+
+        size_t line_idx = 0;
+        size_t tbl_idx = 0;
+        while (line_idx < lines.size()) {
+            if (tbl_idx < tables.size() && line_idx == tables[tbl_idx].start_line) {
+                const auto& tbl = tables[tbl_idx];
+                const size_t cols = std::max<size_t>(1, tbl.headers.size());
+                const float col_w = 500.0f / static_cast<float>(cols);
+                const float row_h = 22.0f;
+
+                // Header row box + text
+                for (size_t c = 0; c < cols; ++c) {
+                    const float x = 54.0f + static_cast<float>(c) * col_w;
+                    stream += std::to_string(x) + " " + std::to_string(cursor_y - row_h) + " " +
+                              std::to_string(col_w) + " " + std::to_string(row_h) + " re S\n";
+                    stream += "BT /F1 10 Tf " + std::to_string(x + 5.0f) + " " + std::to_string(cursor_y - 15.0f) +
+                              " Td (" + escape_pdf_str(tbl.headers[c]) + ") Tj ET\n";
+                }
+                cursor_y -= row_h;
+
+                // Data rows
+                for (const auto& r_cells : tbl.rows) {
+                    for (size_t c = 0; c < cols; ++c) {
+                        const float x = 54.0f + static_cast<float>(c) * col_w;
+                        const std::string val = (c < r_cells.size()) ? r_cells[c] : "";
+                        stream += std::to_string(x) + " " + std::to_string(cursor_y - row_h) + " " +
+                                  std::to_string(col_w) + " " + std::to_string(row_h) + " re S\n";
+                        stream += "BT /F1 10 Tf " + std::to_string(x + 5.0f) + " " + std::to_string(cursor_y - 15.0f) +
+                                  " Td (" + escape_pdf_str(val) + ") Tj ET\n";
+                    }
+                    cursor_y -= row_h;
+                }
+                cursor_y -= 10.0f;
+                line_idx = tbl.end_line + 1;
+                ++tbl_idx;
+                continue;
+            }
+
+            if (!lines[line_idx].empty()) {
+                stream += "BT /F1 11 Tf 54 " + std::to_string(cursor_y) + " Td (" +
+                          escape_pdf_str(lines[line_idx]) + ") Tj ET\n";
+                cursor_y -= 16.0f;
+            }
+            ++line_idx;
+        }
+
+        std::vector<size_t> offsets(5, 0);
+        auto write_obj = [&](size_t id, const std::string& body) {
+            offsets[id] = static_cast<size_t>(out.tellp());
+            out << id << " 0 obj\n" << body << "\nendobj\n";
+        };
+
+        out << "%PDF-1.4\n";
+        write_obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+        write_obj(2, "<< /Type /Pages /Kids [4 0 R] /Count 1 >>");
+        write_obj(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+        write_obj(4, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                     "/Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>");
+        offsets.resize(6, 0);
+        write_obj(5, "<< /Length " + std::to_string(stream.size()) + " >>\nstream\n" + stream + "endstream");
+
+        const size_t xref_pos = static_cast<size_t>(out.tellp());
+        out << "xref\n0 6\n0000000000 65535 f \n";
+        for (size_t id = 1; id <= 5; ++id) {
+            char line[32];
+            std::snprintf(line, sizeof(line), "%010zu 00000 n \n", offsets[id]);
+            out << line;
+        }
+        out << "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" << xref_pos << "\n%%EOF\n";
+        return out.good();
+    }
 
     // Exports a multi-page landscape PDF (one PDF page per slide, vector shapes + Mermaid labels)
     static bool export_slides_pdf(const bos::slides::SlideDeckDocument& deck,

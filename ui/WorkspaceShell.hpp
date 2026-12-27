@@ -1,3 +1,4 @@
+#include "MarkdownTable.hpp"
 #include "ConditionalFormat.hpp"
 #include "SheetSortFilter.hpp"
 #include "CsvCodec.hpp"
@@ -186,6 +187,30 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansWord Table Insertion & Markdown Pipe-Table Rendering ---
+    bool insert_word_table(size_t data_rows = 2, size_t cols = 3) {
+        if (!models_.word_doc) return false;
+        const std::string tpl = bos::word::MarkdownTableParser::build_template(data_rows, cols);
+        word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
+        models_.word_doc->history().push_and_execute(
+            std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, tpl)
+        );
+        word_caret_pos_ += tpl.size();
+        sync_word_buffer_from_model();
+        return true;
+    }
+
+    [[nodiscard]] std::vector<bos::word::MarkdownTable> parsed_word_tables() const {
+        if (!models_.word_doc) return {};
+        return bos::word::MarkdownTableParser::parse_tables(models_.word_doc->buffer().str());
+    }
+
+    bool export_word_to_pdf(const std::filesystem::path& filepath = "BriansWord_Export.pdf") const {
+        if (!models_.word_doc) return false;
+        return bos::core::PDFExporter::export_word_markdown_pdf(
+            "BriansWord Document", models_.word_doc->buffer().str(), filepath);
     }
 
     // --- BriansSheets Freeze Panes (Frozen Header Rows & Columns) ---
@@ -431,6 +456,32 @@ public:
         if (needle.empty()) return false;
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            if (ImGui::Button("Insert Table (3x3)", ImVec2(145, 0))) {
+                (void)insert_word_table(2, 3);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
+                (void)export_word_to_pdf("BriansWord_Export.pdf");
+            }
+            const auto md_tables = parsed_word_tables();
+            for (size_t t = 0; t < md_tables.size(); ++t) {
+                const auto& tbl = md_tables[t];
+                const int cols = static_cast<int>(std::max<size_t>(1, tbl.headers.size()));
+                std::string tbl_id = "##WordPipeTbl" + std::to_string(t);
+                if (ImGui::BeginTable(tbl_id.c_str(), cols, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
+                    for (const auto& h : tbl.headers) ImGui::TableSetupColumn(h.c_str());
+                    ImGui::TableHeadersRow();
+                    for (const auto& r : tbl.rows) {
+                        ImGui::TableNextRow();
+                        for (int c = 0; c < cols; ++c) {
+                            ImGui::TableSetColumnIndex(c);
+                            const char* txt = (static_cast<size_t>(c) < r.size()) ? r[c].c_str() : "";
+                            ImGui::TextUnformatted(txt);
+                        }
+                    }
+                    ImGui::EndTable();
+                }
+            }
             const std::string text = models_.word_doc->buffer().str();
             const size_t search_from = (word_caret_pos_ < text.size()) ? word_caret_pos_ : 0;
             auto match = bos::core::FindReplaceEngine::find_next_text(text, needle, search_from);
