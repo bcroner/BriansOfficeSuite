@@ -2505,7 +2505,7 @@ public:
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
                 const std::string low_in = to_lower_copy(input);
-                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(")) {
+                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(")) {
                     models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
                 } else {
                     models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);

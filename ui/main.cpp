@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.63.0 Slide Footer & Slide Numbers");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.64.0 COUNTBLANK COUNTA PROPER EXACT REPT");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,25 +32,44 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    shell.add_new_slide("Mission Overview", "Stage 1 & Stage 2");
-    shell.add_new_slide("Telemetry Summary", "Nominal Orbit");
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // 1. Configure Slide Master Footer Text & verify Slide Number visibility defaults to true
-    assert(shell.slide_numbers_visible());
-    shell.set_slide_footer_text("TriadOS Flight Ops");
-    assert(shell.slide_footer_text() == "TriadOS Flight Ops");
+    // 1. Populate A1:A5 with 3 non-empty cells (A1, A3, A5) and 2 blank cells (A2, A4)
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("falcon heavy")); // A1
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("420"));          // A3
+    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("Nominal"));      // A5
 
-    // 2. Render TriadOS framebuffer & toggle slide numbers off/on
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
+    // =COUNTBLANK(A1:A5) -> 2.0
+    shell.select_sheet_cell(1, 0); // B1
+    assert(shell.commit_formula_bar("=COUNTBLANK(A1:A5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 2.0) < 1e-9);
 
-    shell.set_slide_numbers_visible(false);
-    assert(!shell.slide_numbers_visible());
-    shell.set_slide_numbers_visible(true);
-    assert(shell.slide_numbers_visible());
+    // =COUNTA(A1:A5) -> 3.0
+    shell.select_sheet_cell(1, 1); // B2
+    assert(shell.commit_formula_bar("=COUNTA(A1:A5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 3.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.63.0: Slide Master Footer Text & Slide Number Toggle verified.\n";
+    // 2. =PROPER(A1) -> "Falcon Heavy"
+    shell.select_sheet_cell(1, 2); // B3
+    assert(shell.commit_formula_bar("=PROPER(A1)"));
+    assert(std::get<std::string>(st.get_cell(1, 2)) == "Falcon Heavy");
+
+    // 3. =EXACT(B3, "Falcon Heavy") -> 1.0, =EXACT(B3, "falcon heavy") -> 0.0
+    shell.select_sheet_cell(1, 3); // B4
+    assert(shell.commit_formula_bar("=EXACT(B3, \"Falcon Heavy\")"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 1.0) < 1e-9);
+
+    shell.select_sheet_cell(1, 4); // B5
+    assert(shell.commit_formula_bar("=EXACT(B3, \"falcon heavy\")"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 0.0) < 1e-9);
+
+    // 4. =REPT("GO-", 3) -> "GO-GO-GO-"
+    shell.select_sheet_cell(2, 0); // C1
+    assert(shell.commit_formula_bar("=REPT(\"GO-\", 3)"));
+    assert(std::get<std::string>(st.get_cell(2, 0)) == "GO-GO-GO-");
+
+    std::cout << "BriansOfficeSuite v2.64.0: COUNTBLANK, COUNTA, PROPER, EXACT, & REPT verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

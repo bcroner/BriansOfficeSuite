@@ -52,10 +52,55 @@ public:
         if (fn_name == "LOWER")   return eval_lower(args, default_store, resolver);
         if (fn_name == "FIND")     return eval_find_or_search(args, default_store, resolver, true);
         if (fn_name == "SEARCH") return eval_find_or_search(args, default_store, resolver, false);
+        if (fn_name == "PROPER") return eval_proper(args, default_store, resolver);
+        if (fn_name == "EXACT")   return eval_exact(args, default_store, resolver);
+        if (fn_name == "REPT")     return eval_rept(args, default_store, resolver);
         return std::nullopt;
     }
 
 private:
+    [[nodiscard]] static std::optional<std::string> eval_proper(const std::vector<std::string_view>& args,
+                                                                const ColumnStore& default_store,
+                                                                const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        std::string out = resolve_single_text(args[0], default_store, resolver);
+        bool new_word = true;
+        for (size_t i = 0; i < out.size(); ++i) {
+            const unsigned char ch = static_cast<unsigned char>(out[i]);
+            if (std::isalpha(ch)) {
+                out[i] = new_word
+                    ? static_cast<char>(std::toupper(ch))
+                    : static_cast<char>(std::tolower(ch));
+                new_word = false;
+            } else {
+                new_word = true;
+            }
+        }
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_exact(const std::vector<std::string_view>& args,
+                                                               const ColumnStore& default_store,
+                                                               const SheetResolver& resolver) {
+        if (args.size() != 2) return std::nullopt;
+        const std::string a = resolve_single_text(args[0], default_store, resolver);
+        const std::string b = resolve_single_text(args[1], default_store, resolver);
+        return (a == b) ? std::string("1") : std::string("0");
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_rept(const std::vector<std::string_view>& args,
+                                                              const ColumnStore& default_store,
+                                                              const SheetResolver& resolver) {
+        if (args.size() != 2) return std::nullopt;
+        const std::string unit = resolve_single_text(args[0], default_store, resolver);
+        const int times = std::atoi(resolve_single_text(args[1], default_store, resolver).c_str());
+        if (times < 0 || times > 10000) return std::nullopt;
+        std::string out;
+        out.reserve(unit.size() * static_cast<size_t>(times));
+        for (int i = 0; i < times; ++i) out.append(unit);
+        return out;
+    }
+
     [[nodiscard]] static std::optional<std::string> eval_upper(const std::vector<std::string_view>& args,
                                                                const ColumnStore& default_store,
                                                                const SheetResolver& resolver) {

@@ -154,6 +154,47 @@ public:
             return r;
         }
 
+        if (fn == "COUNTBLANK" && args.size() == 1) {
+            const auto rng = parse_qualified_range(trim(args[0]));
+            if (!rng.has_value()) return std::nullopt;
+            const ColumnStore* st = resolve_store(rng->sheet_name, default_store, resolver);
+            if (st == nullptr) return std::nullopt;
+
+            size_t blanks = 0;
+            for (size_t r = rng->start.row; r <= rng->end.row; ++r) {
+                for (uint32_t c = rng->start.col; c <= rng->end.col; ++c) {
+                    const auto cell = st->get_cell(c, r);
+                    if (std::holds_alternative<std::monostate>(cell) ||
+                        (std::holds_alternative<std::string>(cell) && std::get<std::string>(cell).empty())) {
+                        ++blanks;
+                    }
+                }
+            }
+            return static_cast<double>(blanks);
+        }
+
+        if (fn == "COUNTA" && !args.empty()) {
+            size_t non_empty = 0;
+            for (std::string_view tok_raw : args) {
+                std::string_view tok = trim(tok_raw);
+                if (const auto rng = parse_qualified_range(tok); rng.has_value()) {
+                    const ColumnStore* st = resolve_store(rng->sheet_name, default_store, resolver);
+                    if (st == nullptr) continue;
+                    for (size_t r = rng->start.row; r <= rng->end.row; ++r) {
+                        for (uint32_t c = rng->start.col; c <= rng->end.col; ++c) {
+                            const auto cell = st->get_cell(c, r);
+                            const bool is_blank = std::holds_alternative<std::monostate>(cell) ||
+                                (std::holds_alternative<std::string>(cell) && std::get<std::string>(cell).empty());
+                            if (!is_blank) ++non_empty;
+                        }
+                    }
+                } else if (!tok.empty()) {
+                    ++non_empty;
+                }
+            }
+            return static_cast<double>(non_empty);
+        }
+
         return std::nullopt;
     }
 
