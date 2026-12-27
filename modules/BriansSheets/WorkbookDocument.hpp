@@ -17,7 +17,7 @@ class WorkbookDocument : public bos::core::DocumentBase {
 public:
     explicit WorkbookDocument(std::string title = "Untitled Workbook")
         : bos::core::DocumentBase(bos::core::DocumentType::Sheets) {
-        set_title(std::move(title));
+        metadata().title = std::move(title);
     }
 
     WorkbookStore& workbook() noexcept { return workbook_; }
