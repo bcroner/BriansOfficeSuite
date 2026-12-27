@@ -188,6 +188,49 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- BriansSheets Freeze Panes (Frozen Header Rows & Columns) ---
+    void set_frozen_panes(size_t frozen_rows, uint32_t frozen_cols) noexcept {
+        frozen_rows_ = frozen_rows;
+        frozen_cols_ = frozen_cols;
+        if (sheet_scroll_row_ < frozen_rows_) sheet_scroll_row_ = frozen_rows_;
+        if (sheet_scroll_col_ < frozen_cols_) sheet_scroll_col_ = frozen_cols_;
+    }
+
+    void freeze_panes_at_selection() noexcept {
+        set_frozen_panes(selected_row_, selected_col_);
+    }
+
+    void unfreeze_panes() noexcept {
+        frozen_rows_ = 0;
+        frozen_cols_ = 0;
+        sheet_scroll_row_ = 0;
+        sheet_scroll_col_ = 0;
+    }
+
+    [[nodiscard]] size_t frozen_rows() const noexcept { return frozen_rows_; }
+    [[nodiscard]] uint32_t frozen_cols() const noexcept { return frozen_cols_; }
+
+    void scroll_sheet_viewport(int d_col, int d_row) noexcept {
+        const int64_t next_c = std::max<int64_t>(
+            static_cast<int64_t>(frozen_cols_),
+            static_cast<int64_t>(sheet_scroll_col_) + d_col);
+        const int64_t next_r = std::max<int64_t>(
+            static_cast<int64_t>(frozen_rows_),
+            static_cast<int64_t>(sheet_scroll_row_) + d_row);
+        sheet_scroll_col_ = static_cast<uint32_t>(next_c);
+        sheet_scroll_row_ = static_cast<size_t>(next_r);
+    }
+
+    [[nodiscard]] std::pair<uint32_t, size_t> resolve_viewport_cell(uint32_t vis_c, size_t vis_r) const noexcept {
+        const uint32_t actual_c = (vis_c < frozen_cols_)
+            ? vis_c
+            : (sheet_scroll_col_ + (vis_c - frozen_cols_));
+        const size_t actual_r = (vis_r < frozen_rows_)
+            ? vis_r
+            : (sheet_scroll_row_ + (vis_r - frozen_rows_));
+        return {actual_c, actual_r};
+    }
+
     // --- BriansSheets Conditional Formatting Rules (> Threshold, < Threshold, Color Scales) ---
     void add_conditional_format_rule(bos::sheets::ConditionalFormatRule rule) {
         cond_format_rules_.push_back(rule);
@@ -1007,6 +1050,18 @@ public:
                 });
             }
             ImGui::SameLine();
+            if (ImGui::Button("Freeze Top Row", ImVec2(115, 0))) {
+                set_frozen_panes(1, 0);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Freeze Panes", ImVec2(105, 0))) {
+                freeze_panes_at_selection();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Unfreeze", ImVec2(75, 0))) {
+                unfreeze_panes();
+            }
+            ImGui::SameLine();
             ImGui::TextDisabled("Sel: %s", selected_range_label().c_str());
             ImGui::Separator();
 
@@ -1057,6 +1112,7 @@ public:
             }
 
             if (ImGui::BeginTable("SheetGrid", 9, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
+                ImGui::TableSetupScrollFreeze(static_cast<int>(frozen_cols_ + 1), static_cast<int>(frozen_rows_));
                 ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 36.0f);
                 const char* col_headers[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
                 for (int c = 0; c < 8; ++c) ImGui::TableSetupColumn(col_headers[c]);

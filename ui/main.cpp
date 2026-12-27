@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <utility>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,7 +23,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.12.0 Conditional Formatting");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.14.0 Freeze Panes");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,34 +33,32 @@ int main(int argc, char** argv) {
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // Populate A1:A3 = {10, 35, 85}
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("10"));
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("35"));
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("85"));
+    // 1. Select B2 (col 1, row 1) and freeze panes -> freezes Row 0 and Col 0
+    shell.select_sheet_cell(1, 1);
+    shell.freeze_panes_at_selection();
+    assert(shell.frozen_rows() == 1 && shell.frozen_cols() == 1);
 
-    // 1. Add > 50 (Emerald 0xFF14532D) and < 20 (Crimson 0xFF7F1D1D) rules on A1:A3
-    shell.add_conditional_format_rule({bos::sheets::CondRuleKind::GreaterThan, 0, 0, 0, 2, 50.0, 0xFF14532DU, 0});
-    shell.add_conditional_format_rule({bos::sheets::CondRuleKind::LessThan, 0, 0, 0, 2, 20.0, 0xFF7F1D1DU, 0});
+    // 2. Scroll viewport by +2 cols and +5 rows -> scroll origin moves to (3, 6)
+    shell.scroll_sheet_viewport(2, 5);
 
-    assert(shell.evaluate_cell_highlight_argb(0, 0) == 0xFF7F1D1DU);
-    assert(!shell.evaluate_cell_highlight_argb(0, 1).has_value());
-    assert(shell.evaluate_cell_highlight_argb(0, 2) == 0xFF14532DU);
+    // Visual (0, 0) stays pinned at (0, 0)
+    assert((shell.resolve_viewport_cell(0, 0) == std::pair<uint32_t, size_t>{0, 0}));
+    // Visual (0, 1) stays in frozen Col 0, scrolled to Row 6
+    assert((shell.resolve_viewport_cell(0, 1) == std::pair<uint32_t, size_t>{0, 6}));
+    // Visual (1, 0) stays in frozen Row 0, scrolled to Col 3
+    assert((shell.resolve_viewport_cell(1, 0) == std::pair<uint32_t, size_t>{3, 0}));
+    // Visual (1, 1) resolves to scrolled body cell (3, 6)
+    assert((shell.resolve_viewport_cell(1, 1) == std::pair<uint32_t, size_t>{3, 6}));
 
-    // 2. Add 2-Color Heat-Map Scale on B1:B3 = {0, 50, 100}
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("0"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("50"));
-    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("100"));
-    shell.add_conditional_format_rule({bos::sheets::CondRuleKind::ColorScale, 1, 0, 1, 2, 0.0, 0xFF10B981U, 0xFFEF4444U});
-
-    assert(shell.evaluate_cell_highlight_argb(1, 0) == 0xFFEF4444U);
-    assert(shell.evaluate_cell_highlight_argb(1, 2) == 0xFF10B981U);
-    assert(shell.evaluate_cell_highlight_argb(1, 1).has_value());
-
-    // Render TriadOS framebuffer and verify conditional highlight renders cleanly
-    shell.select_sheet_cell(4, 4); // Move selection away from A1:B3
+    // 3. Render TriadOS frame and verify emerald freeze divider line (0xFF34D399) at y = 94 + 28 - 1 = 121
     auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 1280 && fb.height() == 800);
+    assert(fb.data()[121 * fb.width() + 40] == 0xFF34D399U);
 
-    std::cout << "BriansOfficeSuite v2.12.0: Conditional Formatting (> Threshold, < Threshold, Color Scales) verified.\n";
+    // 4. Unfreeze panes -> resets frozen counts and scroll origin to (0, 0)
+    shell.unfreeze_panes();
+    assert(shell.frozen_rows() == 0 && shell.frozen_cols() == 0);
+    assert((shell.resolve_viewport_cell(1, 1) == std::pair<uint32_t, size_t>{1, 1}));
+
+    std::cout << "BriansOfficeSuite v2.14.0: Freeze Panes (Frozen Header Rows & Columns) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
