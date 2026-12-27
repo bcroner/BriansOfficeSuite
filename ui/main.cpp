@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,11 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string report_text =
-        "Booster telemetry nominal. Stage separation confirmed at T+162 seconds!\n\n"
-        "Second stage Raptor vacuum engine ignited cleanly. Orbital insertion is on track?";
-
-    bos::word::WordDocument word_doc(report_text);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.69.0 ROUNDUP ROUNDDOWN CEILING FLOOR");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -34,20 +32,32 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Verify Paragraph Count (2), Sentence Count (4), Word Count (23), and Reading Time
-    const auto stats = shell.word_document_stats();
-    assert(stats.paragraph_count == 2);
-    assert(stats.sentence_count == 4);
-    assert(stats.word_count == 23);
-    assert(stats.reading_time_minutes == 1);
-    assert(stats.reading_time_seconds >= 6);
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // 2. Render TriadOS framebuffer with Document Statistics HUD strip
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
+    // 1. =ROUNDUP(3.14159, 2) -> 3.15
+    shell.select_sheet_cell(0, 0); // A1
+    assert(shell.commit_formula_bar("3.14159"));
+    shell.select_sheet_cell(1, 0); // B1
+    assert(shell.commit_formula_bar("=ROUNDUP(A1, 2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 3.15) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.68.0: BriansWord Document Statistics HUD verified.\n";
+    // 2. =ROUNDDOWN(-3.987, 2) -> -3.98 (rounds toward zero)
+    shell.select_sheet_cell(1, 1); // B2
+    assert(shell.commit_formula_bar("=ROUNDDOWN(-3.987, 2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - (-3.98)) < 1e-9);
+
+    // 3. =CEILING(12.3, 0.5) -> 12.5
+    shell.select_sheet_cell(1, 2); // B3
+    assert(shell.commit_formula_bar("=CEILING(12.3, 0.5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - 12.5) < 1e-9);
+
+    // 4. =FLOOR(12.8, 0.5) -> 12.5
+    shell.select_sheet_cell(1, 3); // B4
+    assert(shell.commit_formula_bar("=FLOOR(12.8, 0.5)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 12.5) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.69.0: BriansSheets ROUNDUP, ROUNDDOWN, CEILING, & FLOOR verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

@@ -66,6 +66,37 @@ public:
             return (*num) - (*div) * std::floor((*num) / (*div));
         }
 
+        if ((fn == "ROUNDUP" || fn == "ROUNDDOWN") && args.size() == 2) {
+            const auto num = resolve_scalar_number(args[0], default_store, resolver);
+            const auto dig = resolve_scalar_number(args[1], default_store, resolver);
+            if (!num.has_value() || !dig.has_value()) return std::nullopt;
+
+            const double d = std::trunc(*dig);
+            const double scale = std::pow(10.0, d);
+            if (!std::isfinite(scale) || scale == 0.0) return std::nullopt;
+
+            const double scaled = (*num) * scale;
+            const double rounded = (fn == "ROUNDUP")
+                ? ((*num >= 0.0) ? std::ceil(scaled - 1e-12) : std::floor(scaled + 1e-12))
+                : ((*num >= 0.0) ? std::floor(scaled + 1e-12) : std::ceil(scaled - 1e-12));
+            return rounded / scale;
+        }
+
+        if ((fn == "CEILING" || fn == "CEILING.MATH" || fn == "FLOOR" || fn == "FLOOR.MATH") &&
+            (args.size() == 1 || args.size() == 2)) {
+            const auto num = resolve_scalar_number(args[0], default_store, resolver);
+            const double sig = (args.size() == 2)
+                ? resolve_scalar_number(args[1], default_store, resolver).value_or(1.0)
+                : 1.0;
+            if (!num.has_value() || std::abs(sig) < 1e-15) return std::nullopt;
+
+            const bool is_ceil = (fn == "CEILING" || fn == "CEILING.MATH");
+            if (is_ceil) {
+                return std::ceil((*num) / sig - 1e-12) * sig;
+            }
+            return std::floor((*num) / sig + 1e-12) * sig;
+        }
+
         return std::nullopt;
     }
 
