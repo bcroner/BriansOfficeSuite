@@ -1522,7 +1522,7 @@ public:
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             if (const auto cell_res = bos::sheets::LookupFormulaEngine::try_evaluate_cell(input, *models_.sheet_store);
                 cell_res.has_value() && std::holds_alternative<std::string>(*cell_res)) {
-                set_active_cell_formula_record(selected_col_, selected_row_, std::string(input));
+                active_cell_formulas_[make_cell_key(selected_col_, selected_row_)] = std::string(input);
                 models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*cell_res));
                 recalculate_cross_sheet_cascade();
                 sync_formula_bar_from_selection();
