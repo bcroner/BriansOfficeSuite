@@ -1,7 +1,10 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,10 +25,28 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansTriadOS 8x16 Bitmap Font Active");
+    const auto tmp_dir = std::filesystem::temp_directory_path() / "bos_direct_bdb_test";
+    std::filesystem::remove_all(tmp_dir);
+    std::filesystem::create_directories(tmp_dir);
+
+    // 1. Write a binary .bdb table file (BDB_CAT1 + BDB_TBL1 columnar records) directly to disk
+    const auto bdb_path = tmp_dir / "aerospace_alloys.bdb";
+    assert(bos::sheets::BriansDBDriver::write_binary_bdb_file(
+        bdb_path,
+        "alloys",
+        bos::sheets::SQLResultTable{
+            {"name", "density"},
+            {
+                {std::string("Al-7075"), 2.81},
+                {std::string("Ti-6Al-4V"), 4.43},
+                {std::string("Inconel-718"), 8.19}
+            }
+        }
+    ));
+
+    // 2. Zero register_table() calls: BriansDBDriver parses the .bdb binary file directly off disk
+    bos::word::WordDocument word_doc("BriansOfficeSuite v1.6.0 Direct .bdb Binary Reader");
     bos::sheets::ColumnStore sheet;
-    sheet.set_string(0, 0, "Alloy");
-    sheet.set_number(1, 0, 8.19);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -33,26 +54,30 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.refresh_bdb_browser(tmp_dir);
 
-    // Render Slides workspace into TriadOS ARGB8888 framebuffer & verify glyph pixels
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("TriadOS Font Test", "graph TD; A[Kernel] --> B[GUI];");
+    shell.configure_query_builder({
+        "aerospace_alloys.bdb",
+        "alloys",
+        {"name", "density"},
+        "density",
+        ">",
+        "4.0",
+        0
+    });
+    shell.select_sheet_cell(0, 0);
+    assert(shell.execute_query_builder_into_selection());
 
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 1280 && fb.height() == 800);
+    assert(std::get<std::string>(sheet.get_cell(0, 0)) == "name");
+    assert(std::get<std::string>(sheet.get_cell(1, 0)) == "density");
+    assert(std::get<std::string>(sheet.get_cell(0, 1)) == "Ti-6Al-4V");
+    assert(std::abs(std::get<double>(sheet.get_cell(1, 1)) - 4.43) < 1e-9);
+    assert(std::get<std::string>(sheet.get_cell(0, 2)) == "Inconel-718");
+    assert(std::abs(std::get<double>(sheet.get_cell(1, 2)) - 8.19) < 1e-9);
 
-    // Count crisp white glyph pixels (0xFFFFFFFF) drawn inside the active Slides ribbon tab ("BriansSlides")
-    size_t white_glyph_pixels = 0;
-    for (uint32_t y = 14; y < 34; ++y) {
-        for (uint32_t x = 300; x < 410; ++x) {
-            if (fb.data()[y * fb.width() + x] == 0xFFFFFFFFU) {
-                ++white_glyph_pixels;
-            }
-        }
-    }
-    assert(white_glyph_pixels > 50);
+    std::filesystem::remove_all(tmp_dir);
 
-    std::cout << "BriansOfficeSuite v1.5.0: TriadOS 8x16 Bitmap Font Rasterizer verified ("
-              << white_glyph_pixels << " ribbon glyph pixels drawn).\n";
+    std::cout << "BriansOfficeSuite v1.6.0: Direct .bdb binary table reader verified without pre-registration.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
