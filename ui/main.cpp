@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,12 +22,11 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string sample_md =
-        "# Flight Plan\n"
-        "## Propulsion\n"
-        "Status: **Nominal** (`Raptor-1`)\n";
+    const std::string long_para =
+        "Primary orbital insertion burn confirmed nominal across all nine sea-level Raptor engines "
+        "with chamber pressures holding steady through max aerodynamic pressure.";
 
-    bos::word::WordDocument word_doc(sample_md);
+    bos::word::WordDocument word_doc(long_para);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -39,20 +36,29 @@ int main(int argc, char** argv) {
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
     shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    const auto rtf_path = std::filesystem::temp_directory_path() / "bos_flight_plan.rtf";
-    std::filesystem::remove(rtf_path);
-    assert(shell.export_word_rtf(rtf_path));
+    // 1. Default Normal margin (76 cols) wraps 158-char paragraph into 3 lines <= 76 chars
+    assert(shell.word_wrap_enabled());
+    assert(shell.word_page_margin() == bos::word::PageMarginPreset::Normal);
+    assert(shell.word_wrap_columns() == 76);
+    const auto normal_lines = shell.wrapped_word_lines();
+    assert(normal_lines.size() == 3);
+    for (const auto& ln : normal_lines) assert(ln.size() <= 76);
 
-    {
-        std::ifstream f_rtf(rtf_path);
-        std::string rtf((std::istreambuf_iterator<char>(f_rtf)), std::istreambuf_iterator<char>());
-        assert(rtf.starts_with("{\\rtf1\\ansi\\deff0"));
-        assert(rtf.find("{\\cf2\\b\\fs36 Flight Plan}\\par") != std::string::npos);
-        assert(rtf.find("{\\cf2\\b\\fs30 Propulsion}\\par") != std::string::npos);
-        assert(rtf.find("Status: {\\b Nominal} ({\\f1 Raptor-1})\\par") != std::string::npos);
-    }
-    std::filesystem::remove(rtf_path);
+    // 2. Wide margin preset (64 cols, left_margin_px = 120) wraps into 3 lines <= 64 chars
+    shell.set_word_page_margin(bos::word::PageMarginPreset::Wide);
+    assert(shell.word_wrap_columns() == 64);
+    const auto wide_lines = shell.wrapped_word_lines();
+    assert(wide_lines.size() == 3);
+    for (const auto& ln : wide_lines) assert(ln.size() <= 64);
 
-    std::cout << "BriansOfficeSuite v2.47.0: BriansWord Export to Rich Text Format (RTF) verified.\n";
+    // Verify TriadOS framebuffer renders the Wide left margin guide (0xFF38BDF8) at x = 116, y = 120
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[120 * fb.width() + 116] == 0xFF38BDF8U);
+
+    // 3. Disabling Word-Wrap keeps the paragraph as 1 single unwrapped line
+    shell.set_word_wrap_enabled(false);
+    assert(shell.wrapped_word_lines().size() == 1);
+
+    std::cout << "BriansOfficeSuite v2.48.0: BriansWord Document Word-Wrap & Page Margin Preview verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

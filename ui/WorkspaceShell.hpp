@@ -1,3 +1,4 @@
+#include "WordPageLayout.hpp"
 #include "RtfExporter.hpp"
 #include "SlideHtmlExporter.hpp"
 #include "ConditionalFormatting.hpp"
@@ -281,6 +282,33 @@ public:
 
     [[nodiscard]] uint64_t autosave_snapshot_count() const noexcept {
         return recovery_daemon_.snapshot_count();
+    }
+
+    // --- BriansWord Document Word-Wrap & Page Margin Preview Controls ---
+    void set_word_wrap_enabled(bool enabled) noexcept {
+        word_layout_.word_wrap_enabled = enabled;
+    }
+
+    [[nodiscard]] bool word_wrap_enabled() const noexcept {
+        return word_layout_.word_wrap_enabled;
+    }
+
+    void set_word_page_margin(bos::word::PageMarginPreset preset) noexcept {
+        word_layout_.margin_preset = preset;
+    }
+
+    [[nodiscard]] bos::word::PageMarginPreset word_page_margin() const noexcept {
+        return word_layout_.margin_preset;
+    }
+
+    [[nodiscard]] size_t word_wrap_columns() const noexcept {
+        return word_layout_.wrap_columns();
+    }
+
+    [[nodiscard]] std::vector<std::string> wrapped_word_lines() const {
+        if (!models_.word_doc) return {};
+        return bos::word::WordLayoutEngine::wrap_text(
+            models_.word_doc->buffer().str(), word_layout_.wrap_columns());
     }
 
     // --- BriansWord Export to Rich Text Format (.rtf) ---
@@ -2303,6 +2331,14 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            bool wrap_on = word_layout_.word_wrap_enabled;
+            if (ImGui::Checkbox("Word Wrap", &wrap_on)) set_word_wrap_enabled(wrap_on);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Margin: Narrow")) set_word_page_margin(bos::word::PageMarginPreset::Narrow);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Margin: Normal")) set_word_page_margin(bos::word::PageMarginPreset::Normal);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Margin: Wide")) set_word_page_margin(bos::word::PageMarginPreset::Wide);
             if (ImGui::SmallButton("Insert TOC")) {
                 (void)insert_word_table_of_contents();
             }
@@ -2949,6 +2985,9 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            const int32_t m_x = word_layout_.left_margin_px();
+            fb.fill_rect(m_x - 4, 108, 2, 420, 0xFF38BDF8U);
+            fb.fill_rect(fb.width() - m_x + 2, 108, 2, 420, 0xFF38BDF8U);
             {
                 const auto misspellings = check_word_spelling();
                 for (const auto& m : misspellings) {
@@ -3670,6 +3709,9 @@ private:
     std::vector<MailDraft> mail_drafts_;
     uint64_t active_draft_id_{0};
     uint64_t next_draft_id_{1};
+
+private:
+    bos::word::PageLayoutConfig word_layout_{};
 };
 
 } // namespace bos::ui
