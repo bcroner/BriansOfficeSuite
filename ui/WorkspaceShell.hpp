@@ -3644,6 +3644,11 @@ private:
 
 private:
     bos::sheets::ConditionalFormatStore cond_formats_;
+
+private:
+    std::vector<MailDraft> mail_drafts_;
+    uint64_t active_draft_id_{0};
+    uint64_t next_draft_id_{1};
 };
 
 } // namespace bos::ui
