@@ -1,3 +1,4 @@
+#include "ConditionalFormat.hpp"
 #include "SheetSortFilter.hpp"
 #include "CsvCodec.hpp"
 #include "FindReplaceEngine.hpp"
@@ -185,6 +186,21 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansSheets Conditional Formatting Rules (> Threshold, < Threshold, Color Scales) ---
+    void add_conditional_format_rule(bos::sheets::ConditionalFormatRule rule) {
+        cond_format_rules_.push_back(rule);
+    }
+
+    void clear_conditional_format_rules() noexcept {
+        cond_format_rules_.clear();
+    }
+
+    [[nodiscard]] std::optional<uint32_t> evaluate_cell_highlight_argb(uint32_t col, size_t row) const noexcept {
+        if (!models_.sheet_store || cond_format_rules_.empty()) return std::nullopt;
+        return bos::sheets::ConditionalFormatEngine::evaluate_cell_bg(
+            *models_.sheet_store, cond_format_rules_, col, row);
     }
 
     // --- BriansSheets Cell Range Drag-Selection (A1:C4) & Auto-Sum (Alt+=) ---
@@ -969,6 +985,28 @@ public:
                 (void)trigger_auto_sum();
             }
             ImGui::SameLine();
+            if (ImGui::Button("Highlight >50", ImVec2(110, 0))) {
+                add_conditional_format_rule({
+                    bos::sheets::CondRuleKind::GreaterThan,
+                    std::min(selection_anchor_col_, selected_col_),
+                    std::min(selection_anchor_row_, selected_row_),
+                    std::max(selection_anchor_col_, selected_col_),
+                    std::max(selection_anchor_row_, selected_row_),
+                    50.0, 0xFF14532DU, 0xFF7F1D1DU
+                });
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Color Scale", ImVec2(95, 0))) {
+                add_conditional_format_rule({
+                    bos::sheets::CondRuleKind::ColorScale,
+                    std::min(selection_anchor_col_, selected_col_),
+                    std::min(selection_anchor_row_, selected_row_),
+                    std::max(selection_anchor_col_, selected_col_),
+                    std::max(selection_anchor_row_, selected_row_),
+                    0.0, 0xFF10B981U, 0xFFEF4444U
+                });
+            }
+            ImGui::SameLine();
             ImGui::TextDisabled("Sel: %s", selected_range_label().c_str());
             ImGui::Separator();
 
@@ -1033,6 +1071,13 @@ public:
 
                     for (int c = 0; c < 8; ++c) {
                         ImGui::TableSetColumnIndex(c + 1);
+                    if (auto bg = evaluate_cell_highlight_argb(static_cast<uint32_t>(c), static_cast<size_t>(r))) {
+                        const uint32_t a = (*bg >> 24) & 0xFFU;
+                        const uint32_t red = (*bg >> 16) & 0xFFU;
+                        const uint32_t grn = (*bg >> 8) & 0xFFU;
+                        const uint32_t blu = *bg & 0xFFU;
+                        ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(red, grn, blu, a));
+                    }
                         const uint32_t ucol = static_cast<uint32_t>(c);
                         const size_t urow = static_cast<size_t>(r);
                         const bool is_selected = (selected_col_ == ucol && selected_row_ == urow);
@@ -1804,6 +1849,7 @@ private:
     uint32_t selection_anchor_col_{0};
     size_t selection_anchor_row_{0};
     bool dragging_sheet_range_{false};
+    std::vector<bos::sheets::ConditionalFormatRule> cond_format_rules_;
 };
 
 } // namespace bos::ui
