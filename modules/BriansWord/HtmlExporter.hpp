@@ -2,6 +2,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,16 +30,21 @@ public:
                 "tr:nth-child(even) td{background:#f8fafc;}\n"
                 "pre{background:#0f172a;color:#f8fafc;padding:1rem;border-radius:8px;overflow-x:auto;}\n"
                 "code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.9em;}\n"
-                "</style>\n</head>\n<body>\n";
+                "blockquote{border-left:4px solid #38bdf8;margin:1rem 0;padding:0.4rem 1rem;background:#f8fafc;color:#334155;font-style:italic;}\nol{margin:0.8rem 0 0.8rem 1.5rem;padding-left:1rem;}\n</style>\n</head>\n<body>\n";
 
         const auto lines = split_lines(markdown);
         bool in_code = false;
         bool in_table = false;
+        bool in_ol = false;
 
-        auto close_table = [&]() {
+        auto close_blocks = [&]() {
             if (in_table) {
                 html += "</tbody>\n</table>\n";
                 in_table = false;
+            }
+            if (in_ol) {
+                html += "</ol>\n";
+                in_ol = false;
             }
         };
 
@@ -47,7 +53,7 @@ public:
             std::string_view tr = trim(raw);
 
             if (tr.starts_with("```")) {
-                close_table();
+                close_blocks();
                 if (!in_code) {
                     html += "<pre><code>";
                     in_code = true;
@@ -78,21 +84,35 @@ public:
                 continue;
             }
 
-            close_table();
+            close_blocks();
             if (tr.empty()) continue;
 
-            if (tr.starts_with("### ")) {
-                html += "<h3>" + escape_html(trim(tr.substr(4))) + "</h3>\n";
-            } else if (tr.starts_with("## ")) {
-                html += "<h2>" + escape_html(trim(tr.substr(3))) + "</h2>\n";
-            } else if (tr.starts_with("# ")) {
-                html += "<h1>" + escape_html(trim(tr.substr(2))) + "</h1>\n";
+            if (const auto item = parse_ordered_item(tr); item.has_value()) {
+                if (!in_ol) {
+                    html += "<ol>\n";
+                    in_ol = true;
+                }
+                html += "<li>" + escape_html(*item) + "</li>\n";
             } else {
-                html += "<p>" + escape_html(tr) + "</p>\n";
+                if (in_ol) {
+                    html += "</ol>\n";
+                    in_ol = false;
+                }
+                if (tr.starts_with("### ")) {
+                    html += "<h3>" + escape_html(trim(tr.substr(4))) + "</h3>\n";
+                } else if (tr.starts_with("## ")) {
+                    html += "<h2>" + escape_html(trim(tr.substr(3))) + "</h2>\n";
+                } else if (tr.starts_with("# ")) {
+                    html += "<h1>" + escape_html(trim(tr.substr(2))) + "</h1>\n";
+                } else if (tr.starts_with("> ")) {
+                    html += "<blockquote>" + escape_html(trim(tr.substr(2))) + "</blockquote>\n";
+                } else {
+                    html += "<p>" + escape_html(tr) + "</p>\n";
+                }
             }
         }
 
-        close_table();
+        close_blocks();
         if (in_code) html += "</code></pre>\n";
         html += "</body>\n</html>\n";
         return html;
@@ -109,6 +129,13 @@ public:
     }
 
 private:
+    [[nodiscard]] static std::optional<std::string_view> parse_ordered_item(std::string_view line) noexcept {
+        size_t i = 0;
+        while (i < line.size() && std::isdigit(static_cast<unsigned char>(line[i]))) ++i;
+        if (i == 0 || i + 1 >= line.size() || line[i] != '.' || line[i + 1] != ' ') return std::nullopt;
+        return trim(line.substr(i + 2));
+    }
+
     [[nodiscard]] static std::vector<std::string_view> split_lines(std::string_view text) {
         std::vector<std::string_view> out;
         size_t pos = 0;

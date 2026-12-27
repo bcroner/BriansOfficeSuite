@@ -44,7 +44,7 @@
 * **Live Document Statistics Bar:** Continuously displays **Word Count**, **Character Count** (with and without spaces), **Line Count**, and **Estimated Reading Time** (`~200 WPM`).
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
 * **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
-* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
+* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
@@ -77,6 +77,7 @@
 
 ## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
+* **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
 * **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
 * **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.

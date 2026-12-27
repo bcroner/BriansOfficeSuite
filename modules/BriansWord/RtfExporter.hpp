@@ -42,7 +42,14 @@ public:
                 continue;
             }
 
-            if (tr.starts_with("### ")) {
+            size_t num_end = 0;
+            while (num_end < tr.size() && std::isdigit(static_cast<unsigned char>(tr[num_end]))) ++num_end;
+            if (num_end > 0 && num_end + 1 < tr.size() && tr[num_end] == '.' && tr[num_end + 1] == ' ') {
+                const std::string num_lbl(tr.substr(0, num_end + 1));
+                rtf += "{\\pard\\li360\\fi-180 " + num_lbl + "\\tab " + format_inline(trim(tr.substr(num_end + 2))) + "\\par}\n";
+            } else if (tr.starts_with("> ")) {
+                rtf += "{\\pard\\li480\\cf2{\\i " + format_inline(trim(tr.substr(2))) + "}\\par}\n";
+            } else if (tr.starts_with("### ")) {
                 rtf += "{\\cf2\\b\\fs26 " + format_inline(trim(tr.substr(4))) + "}\\par\n";
             } else if (tr.starts_with("## ")) {
                 rtf += "{\\cf2\\b\\fs30 " + format_inline(trim(tr.substr(3))) + "}\\par\n";
