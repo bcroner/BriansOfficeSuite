@@ -16,7 +16,7 @@ public:
         rtf.reserve(markdown.size() * 2 + 512);
 
         rtf += "{\\rtf1\\ansi\\deff0\n";
-        rtf += "\({\fonttbl{\\f0\fnil\fcharset0 Helvetica;}{\\f1\fmodern\fcharset0 Courier New;}}\\)n";
+        rtf += "{\\fonttbl{\\f0\\fnil\\fcharset0 Helvetica;}{\\f1\\fmodern\\fcharset0 Courier New;}}\n";
         rtf += "{\\colortbl;\\red15\\green23\\blue42;\\red30\\green27\\blue75;}\n";
         rtf += "\\viewkind4\\uc1\\pard\\cf1\\f0\\fs22\n";
 

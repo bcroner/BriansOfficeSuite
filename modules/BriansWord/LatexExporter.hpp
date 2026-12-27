@@ -18,11 +18,11 @@ public:
 
         tex += "\\documentclass[11pt]{article}\n";
         tex += "\\usepackage[utf8]{inputenc}\n";
-        tex += "\(\usepackage{amsmath,amssymb}\\)n";
-        tex += "\(\usepackage{listings}\\)n";
-        tex += "\(\title{" + escape_latex(doc_title) + "}\\)n";
+        tex += "\\usepackage{amsmath,amssymb}\n";
+        tex += "\\usepackage{listings}\n";
+        tex += "\\title{" + escape_latex(doc_title) + "}\n";
         tex += "\\date{}\n";
-        tex += "\(\begin{document}\\)n";
+        tex += "\\begin{document}\n";
         tex += "\\maketitle\n\n";
 
         const auto lines = split_lines(markdown);
