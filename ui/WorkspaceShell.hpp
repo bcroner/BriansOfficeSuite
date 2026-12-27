@@ -181,6 +181,60 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- Cross-Platform & TriadOS IPC Clipboard (Cmd+C / Cmd+V) ---
+    bool copy_active_selection_to_clipboard() const {
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            return bos::core::SystemClipboard::copy_text(models_.word_doc->buffer().str());
+        }
+        if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            const std::string key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
+            auto fit = workbook_formulas_.find(key);
+            if (fit != workbook_formulas_.end()) {
+                return bos::core::SystemClipboard::copy_text(fit->second);
+            }
+            auto val = models_.sheet_store->get_cell(selected_col_, selected_row_);
+            if (std::holds_alternative<double>(val)) {
+                return bos::core::SystemClipboard::copy_text(std::to_string(std::get<double>(val)));
+            }
+            if (std::holds_alternative<std::string>(val)) {
+                return bos::core::SystemClipboard::copy_text(std::get<std::string>(val));
+            }
+            return bos::core::SystemClipboard::copy_text("");
+        }
+        if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+            const auto& slide = models_.slide_deck->slides()[idx];
+            if (selected_slide_element_ && *selected_slide_element_ < slide.elements.size()) {
+                return bos::core::SystemClipboard::copy_text(slide.elements[*selected_slide_element_].content);
+            }
+            return bos::core::SystemClipboard::copy_text(slide.title);
+        }
+        return false;
+    }
+
+    bool paste_clipboard_into_active() {
+        const std::string text = bos::core::SystemClipboard::paste_text();
+        if (text.empty()) return false;
+
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, word_caret_pos_, text)
+            );
+            word_caret_pos_ += text.size();
+            sync_word_buffer_from_model();
+            return true;
+        }
+        if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            return commit_formula_bar(text);
+        }
+        if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            add_new_slide("Pasted Slide", text);
+            return true;
+        }
+        return false;
+    }
+
     // --- Live BriansMail Search Filter & HTML/Markdown Preview API ---
     void set_mail_search_query(std::string_view query) {
         copy_to_buf(mail_search_buf_, query);
@@ -200,7 +254,7 @@ public:
         const auto msgs = filtered_mail_messages();
         if (msgs.empty()) return {};
         const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
-        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
+        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
     }
 
     // --- Multi-Sheet Workbook Tabs (Sheet1, Sheet2, + Add Sheet) ---
@@ -434,7 +488,13 @@ public:
         }
 
         if (text.front() == '=') {
-            raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
+            const std::string wb_key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
+        if (!trimmed.empty() && trimmed.front() == '=') {
+            workbook_formulas_[wb_key] = std::string(trimmed);
+        } else {
+            workbook_formulas_.erase(wb_key);
+        }
+        raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
             if (models_.dep_graph) {
                 return models_.dep_graph->set_formula(
                     *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
@@ -761,7 +821,7 @@ public:
                 ImGui::Text("From: %s", msgs[idx]->from.c_str());
                 ImGui::Text("Subject: %s", msgs[idx]->subject.c_str());
                 ImGui::Separator();
-                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
+                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
                 for (const auto& line : preview_lines) {
                     if (line.kind == bos::mail::PreviewLineKind::Heading) {
                         ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "%s", line.text.c_str());
@@ -964,7 +1024,7 @@ public:
                 const int32_t pane_w = std::max<int32_t>(220, static_cast<int32_t>(fb.width()) - 630);
                 const int32_t pane_h = std::max<int32_t>(180, static_cast<int32_t>(fb.height()) - 120);
                 fb.stroke_rect(600, 84, pane_w, pane_h, 0xFF78350FU);
-                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
+                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_markdown);
                 for (size_t l = 0; l < std::min<size_t>(lines.size(), 24); ++l) {
                     const uint32_t col = (lines[l].kind == bos::mail::PreviewLineKind::Heading)
                         ? 0xFF38BDF8U : 0xFFFEF3C7U;
@@ -1091,6 +1151,45 @@ public:
     [[nodiscard]] size_t word_caret_position() const noexcept { return word_caret_pos_; }
 
 private:
+    [[nodiscard]] static std::string make_sheet_cell_key(size_t sheet_idx, uint32_t col, size_t row) {
+        return std::to_string(sheet_idx) + ":" + std::to_string(col) + ":" + std::to_string(row);
+    }
+
+    void recalculate_cross_sheet_cascade() {
+        for (size_t pass = 0; pass < 4; ++pass) {
+            bool any_changed = false;
+            for (const auto& [cell_key, formula_expr] : workbook_formulas_) {
+                const size_t c1 = cell_key.find(':');
+                const size_t c2 = cell_key.find(':', c1 + 1);
+                if (c1 == std::string::npos || c2 == std::string::npos) continue;
+
+                const size_t s_idx = static_cast<size_t>(std::stoull(cell_key.substr(0, c1)));
+                const uint32_t col = static_cast<uint32_t>(std::stoul(cell_key.substr(c1 + 1, c2 - c1 - 1)));
+                const size_t row = static_cast<size_t>(std::stoull(cell_key.substr(c2 + 1)));
+                if (s_idx >= workbook_.sheet_count()) continue;
+
+                const size_t prev_active = workbook_.active_index();
+                workbook_.select_sheet(s_idx);
+                const double new_val = (formula_expr.find('!') != std::string::npos)
+                    ? bos::sheets::CrossSheetEvaluator::evaluate_in_workbook(workbook_, s_idx, formula_expr)
+                    : bos::sheets::FormulaEvaluator::evaluate(workbook_.active_sheet().store, formula_expr);
+
+                auto old_cell = workbook_.active_sheet().store.get_cell(col, row);
+                const double old_val = std::holds_alternative<double>(old_cell) ? std::get<double>(old_cell) : 0.0;
+                if (!std::holds_alternative<double>(old_cell) || std::abs(new_val - old_val) > 1e-9) {
+                    workbook_.active_sheet().store.set_number(col, row, new_val);
+                    any_changed = true;
+                }
+                workbook_.select_sheet(prev_active);
+            }
+            if (!any_changed) break;
+        }
+        if (models_.sheet_store && workbook_.active_index() < workbook_.sheet_count()) {
+            models_.sheet_store = &workbook_.active_sheet().store;
+        }
+        sync_formula_bar_from_selection();
+    }
+
     [[nodiscard]] static size_t move_caret_vertical(std::string_view text, size_t pos, int dir) noexcept {
         pos = std::min(pos, text.size());
         size_t line_start = text.rfind('\n', pos == 0 ? 0 : pos - 1);
