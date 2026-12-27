@@ -2187,6 +2187,13 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            if (ImGui::SmallButton("Inbox")) set_mail_folder(MailFolder::Inbox);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Starred")) set_mail_folder(MailFolder::Starred);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Sent")) set_mail_folder(MailFolder::Sent);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Toggle Star")) toggle_mail_starred(selected_mail_idx_);
             const auto filtered = filtered_mail_messages();
             if (!filtered.empty()) {
                 const size_t idx = std::min(selected_mail_idx_, filtered.size() - 1);
@@ -2534,6 +2541,9 @@ public:
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
+                                   : (active_mail_folder_ == MailFolder::Starred) ? "STARRED" : "SENT";
+            fb.draw_text(40, 72, std::string("FOLDER: ") + folder_lbl + " (" + std::to_string(filtered_mail_messages().size()) + ")", 0xFFFBBF24U, 1);
             fb.draw_text(28, 60, "Search: " + std::string(mail_search_buf_.data()), 0xFF93C5FDU, 1);
             const auto msgs = filtered_mail_messages();
             for (size_t i = 0; i < std::min<size_t>(msgs.size(), 12); ++i) {
@@ -3101,6 +3111,10 @@ private:
 
 private:
     std::unordered_map<size_t, bos::sheets::LiveChartSeries> exported_slide_charts_;
+
+private:
+    MailFolder active_mail_folder_{MailFolder::Inbox};
+    std::unordered_set<size_t> starred_mail_indices_;
 };
 
 } // namespace bos::ui

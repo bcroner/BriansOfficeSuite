@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -23,40 +22,53 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.35.0 TEXTJOIN & CONCAT");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.36.0 Mail Folders & Stars");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    // Seed 2 incoming messages + 1 outgoing sent message
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "flight@triados.org", .to = "brian@triados.org",
+        .subject = "Range Clearance", .body_plain = "Weather green at T-0."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "avionics@triados.org", .to = "brian@triados.org",
+        .subject = "Avionics Sign-Off", .body_plain = "IMU calibration nominal."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "brian@triados.org", .to = "director@triados.org",
+        .subject = "Go For Launch", .body_plain = "All stations report GO."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    // 1. Seed range A2:A5 with an intentional empty cell at A4
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Stage"));
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("Booster"));
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("Core"));
-    // A4 (0, 3) left empty intentionally
-    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("Upper"));
+    // 1. Default Inbox folder -> 2 received messages
+    assert(shell.mail_folder() == bos::ui::WorkspaceShell::MailFolder::Inbox);
+    assert(shell.filtered_mail_messages().size() == 2);
 
-    const auto& st = shell.workbook().active_sheet().store;
+    // 2. Sent folder -> 1 outgoing message ("Go For Launch")
+    shell.set_mail_folder(bos::ui::WorkspaceShell::MailFolder::Sent);
+    const auto sent_msgs = shell.filtered_mail_messages();
+    assert(sent_msgs.size() == 1);
+    assert(sent_msgs[0]->subject == "Go For Launch");
 
-    // 2. =TEXTJOIN(", ", TRUE, A2:A5) -> "Booster, Core, Upper" (ignores empty A4)
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=TEXTJOIN(\", \", TRUE, A2:A5)"));
-    assert(std::get<std::string>(st.get_cell(1, 1)) == "Booster, Core, Upper");
+    // 3. Star message index 1 ("Avionics Sign-Off") -> Starred folder returns 1 message
+    shell.set_mail_starred(1, true);
+    assert(shell.is_mail_starred(1));
+    shell.set_mail_folder(bos::ui::WorkspaceShell::MailFolder::Starred);
+    const auto starred_msgs = shell.filtered_mail_messages();
+    assert(starred_msgs.size() == 1);
+    assert(starred_msgs[0]->subject == "Avionics Sign-Off");
 
-    // 3. =TEXTJOIN("-", FALSE, A2:A5) -> "Booster-Core--Upper" (preserves empty A4)
-    shell.select_sheet_cell(1, 2); // B3
-    assert(shell.commit_formula_bar("=TEXTJOIN(\"-\", FALSE, A2:A5)"));
-    assert(std::get<std::string>(st.get_cell(1, 2)) == "Booster-Core--Upper");
+    // Toggle star off -> Starred folder becomes empty
+    shell.toggle_mail_starred(1);
+    assert(!shell.is_mail_starred(1));
+    assert(shell.filtered_mail_messages().empty());
 
-    // 4. =CONCAT("Stack: ", A2, " + ", A5) -> "Stack: Booster + Upper"
-    shell.select_sheet_cell(1, 3); // B4
-    assert(shell.commit_formula_bar("=CONCAT(\"Stack: \", A2, \" + \", A5)"));
-    assert(std::get<std::string>(st.get_cell(1, 3)) == "Stack: Booster + Upper");
-
-    std::cout << "BriansOfficeSuite v2.35.0: BriansSheets TEXTJOIN & CONCAT String Formula Functions verified.\n";
+    std::cout << "BriansOfficeSuite v2.36.0: BriansMail Starred Messages & Folder Filter (Inbox, Starred, Sent) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
