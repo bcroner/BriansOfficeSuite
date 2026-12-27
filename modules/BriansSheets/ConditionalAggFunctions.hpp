@@ -45,7 +45,10 @@ public:
         const std::string_view inner = expr.substr(open_p + 1, expr.size() - open_p - 2);
         const auto args = split_args(inner);
 
-        if (fn_name == "SUMIFS") return eval_sumifs(args, default_store, resolver);
+        if (fn_name == "SUMIFS") return eval_target_agg(args, default_store, resolver, TargetAggOp::Sum);
+        if (fn_name == "AVERAGEIFS") return eval_target_agg(args, default_store, resolver, TargetAggOp::Average);
+        if (fn_name == "MAXIFS") return eval_target_agg(args, default_store, resolver, TargetAggOp::Max);
+        if (fn_name == "MINIFS") return eval_target_agg(args, default_store, resolver, TargetAggOp::Min);
         if (fn_name == "COUNTIFS") return eval_countifs(args, default_store, resolver);
         return std::nullopt;
     }
@@ -67,15 +70,18 @@ private:
         return nullptr;
     }
 
-    [[nodiscard]] static std::optional<double> eval_sumifs(const std::vector<std::string_view>& args,
-                                                           const ColumnStore& default_store,
-                                                           const SheetResolver& resolver) {
+    enum class TargetAggOp : uint8_t { Sum, Average, Max, Min };
+
+    [[nodiscard]] static std::optional<double> eval_target_agg(const std::vector<std::string_view>& args,
+                                                               const ColumnStore& default_store,
+                                                               const SheetResolver& resolver,
+                                                               TargetAggOp op) {
         if (args.size() < 3 || ((args.size() - 1) % 2 != 0)) return std::nullopt;
 
-        const auto sum_rng = parse_qualified_range(args[0]);
-        if (!sum_rng.has_value()) return std::nullopt;
-        const ColumnStore* sum_store = resolve_store(sum_rng->sheet_name, default_store, resolver);
-        if (sum_store == nullptr) return std::numeric_limits<double>::quiet_NaN();
+        const auto target_rng = parse_qualified_range(args[0]);
+        if (!target_rng.has_value()) return std::nullopt;
+        const ColumnStore* target_store = resolve_store(target_rng->sheet_name, default_store, resolver);
+        if (target_store == nullptr) return std::numeric_limits<double>::quiet_NaN();
 
         std::vector<CriteriaPair> pairs;
         for (size_t i = 1; i + 1 < args.size(); i += 2) {
@@ -86,18 +92,35 @@ private:
             pairs.push_back({cr_store, *cr_rng, resolve_criterion_text(args[i + 1], default_store, resolver)});
         }
 
-        const size_t len = range_length(*sum_rng);
+        const size_t len = range_length(*target_rng);
         double total = 0.0;
+        double best = 0.0;
+        size_t count = 0;
+
         for (size_t idx = 0; idx < len; ++idx) {
             if (matches_all(pairs, idx)) {
-                const auto [sc, sr] = offset_coord(*sum_rng, idx);
-                const auto val = sum_store->get_cell(sc, sr);
+                const auto [sc, sr] = offset_coord(*target_rng, idx);
+                const auto val = target_store->get_cell(sc, sr);
                 if (std::holds_alternative<double>(val)) {
-                    total += std::get<double>(val);
+                    const double d = std::get<double>(val);
+                    if (count == 0) {
+                        best = d;
+                    } else if (op == TargetAggOp::Max) {
+                        best = std::max(best, d);
+                    } else if (op == TargetAggOp::Min) {
+                        best = std::min(best, d);
+                    }
+                    total += d;
+                    ++count;
                 }
             }
         }
-        return total;
+
+        if (op == TargetAggOp::Sum) return total;
+        if (op == TargetAggOp::Average) {
+            return (count > 0) ? (total / static_cast<double>(count)) : std::numeric_limits<double>::quiet_NaN();
+        }
+        return (count > 0) ? best : 0.0;
     }
 
     [[nodiscard]] static std::optional<double> eval_countifs(const std::vector<std::string_view>& args,
