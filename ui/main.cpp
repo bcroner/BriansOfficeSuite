@@ -1,9 +1,8 @@
 #include <cassert>
-#include <filesystem>
+#include <cmath>
 #include <iostream>
 #include <string_view>
-#include "IGDCCodecBridge.hpp"
-#include "SearchIndex.hpp"
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -12,52 +11,42 @@ int main(int argc, char** argv) {
         if (std::string_view(argv[i]) == "--gui") launch_gui = true;
     }
 
-    // 1. Populate all four suite modules
-    bos::word::WordDocument word_doc("BriansTriadOS microkernel uses IGDC lossless storage.");
-
+    bos::word::WordDocument word_doc("BriansOfficeSuite v0.8.2 Live Workspace");
     bos::sheets::ColumnStore sheet;
-    sheet.set_string(0, 0, "Alloy");
-    sheet.set_string(1, 0, "Application");
-    sheet.set_string(0, 1, "Inconel-718");
-    sheet.set_string(1, 1, "IGDC Turbine Housing");
-
+    bos::sheets::DependencyGraph dag;
+    bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
-    auto& slide1 = deck.add_slide("BriansOfficeSuite Pipeline");
-    slide1.add_mermaid({60.0f, 110.0f}, {640.0f, 360.0f},
-                       "graph TD; Word[BriansWord] --> IGDC[IGDC Codec]; Sheets[BriansSheets] --> IGDC;");
-
     bos::mail::MailStoreDocument mail_store;
-    bos::mail::MailMessage msg;
-    msg.message_id = "<2026-igdc@brians.dev>";
-    msg.from = "brian@brians.dev";
-    msg.to = "core@brians.dev";
-    msg.subject = "IGDC Compression Release";
-    msg.body_plain = "All four BriansOfficeSuite modules now share persistent indexing.";
-    mail_store.add_message(msg);
-
-    // 2. Build inverted index & save via IGDCCodecBridge to .bos
-    bos::core::SearchIndex saved_index;
-    saved_index.index_word_document("spec.bos", word_doc);
-    saved_index.index_sheet_range("materials.bos", sheet, 2, 2);
-    saved_index.index_slide_deck("architecture.bos", deck);
-    saved_index.index_mail_store("inbox.bos", mail_store);
-
-    const auto idx_bos = std::filesystem::temp_directory_path() / "suite_master.bos";
-    assert(bos::core::IGDCCodecBridge::save_document(saved_index, idx_bos));
-
-    // 3. Reload into a brand-new SearchIndex without scanning any documents
-    bos::core::SearchIndex restored_index;
-    assert(bos::core::IGDCCodecBridge::load_document(restored_index, idx_bos));
-    assert(restored_index.indexed_record_count() == saved_index.indexed_record_count());
-
-    auto igdc_hits = restored_index.query("IGDC");
-    assert(igdc_hits.size() == 4);
-
-    auto turbine_hits = restored_index.query("Inconel-718 Turbine");
-    assert(turbine_hits.size() == 1 && turbine_hits[0].location == "Cell(1,1)");
-    std::filesystem::remove(idx_bos);
 
     bos::ui::WorkspaceShell shell;
-    std::cout << "BriansOfficeSuite v0.8.1: Persistent .bos IGDC SearchIndex round-trip verified.\n";
+    shell.bind_models({&word_doc, &sheet, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+
+    // 1. Enter A1:A5 = {10, 20, 30, 40, 50} via the interactive formula bar
+    for (size_t r = 0; r < 5; ++r) {
+        shell.select_sheet_cell(0, r);
+        assert(shell.commit_formula_bar(std::to_string((r + 1) * 10)));
+    }
+
+    // 2. Select A6 (col 0, row 5) and type "=SUM(A1:A5)" -> 150
+    shell.select_sheet_cell(0, 5);
+    assert(shell.selected_cell_label() == "A6");
+    assert(shell.commit_formula_bar("=SUM(A1:A5)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 5)) - 150.0) < 1e-9);
+
+    // 3. Select A7 (col 0, row 6) and type "=AVERAGE(A1:A6)" -> (150 + 150) / 6 = 50
+    shell.select_sheet_cell(0, 6);
+    assert(shell.selected_cell_label() == "A7");
+    assert(shell.commit_formula_bar("=AVERAGE(A1:A6)"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 50.0) < 1e-9);
+
+    // 4. Edit A1 from "10" to "70" in the formula bar -> A6 becomes 210, A7 becomes 70
+    shell.select_sheet_cell(0, 0);
+    assert(shell.selected_cell_label() == "A1");
+    assert(shell.commit_formula_bar("70"));
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 5)) - 210.0) < 1e-9);
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 70.0) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v0.8.2: Interactive Formula Bar & live DependencyGraph cell editor verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

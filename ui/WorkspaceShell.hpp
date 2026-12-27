@@ -3,12 +3,15 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 #include "WordEngine.hpp"
 #include "ColumnStore.hpp"
+#include "DependencyGraph.hpp"
 #include "BriansDBDriver.hpp"
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
@@ -49,6 +52,7 @@ struct DockPanel {
 struct WorkspaceModels {
     bos::word::WordDocument* word_doc{nullptr};
     bos::sheets::ColumnStore* sheet_store{nullptr};
+    bos::sheets::DependencyGraph* dep_graph{nullptr};
     bos::sheets::BriansDBDriver* sql_driver{nullptr};
     bos::slides::SlideDeckDocument* slide_deck{nullptr};
     bos::mail::MailStoreDocument* mail_store{nullptr};
@@ -64,11 +68,13 @@ public:
             {"BriansSlides - Vector & Mermaid Deck",   ActiveApp::Slides, 0.0f,  48.0f, 1280.0f, 752.0f, false},
             {"BriansMail - Inbox & Thread Viewer",     ActiveApp::Mail,   0.0f,  48.0f, 1280.0f, 752.0f, false}
         };
-        std::snprintf(formula_bar_buf_.data(), formula_bar_buf_.size(),
-                      "=SQL(\"SELECT alloy, density FROM materials WHERE density > 4.0\", \"materials.bdb\")");
+        formula_bar_buf_.fill('\0');
     }
 
-    void bind_models(WorkspaceModels models) noexcept { models_ = models; }
+    void bind_models(WorkspaceModels models) noexcept {
+        models_ = models;
+        sync_formula_bar_from_selection();
+    }
 
     void switch_workspace(ActiveApp target) {
         active_app_ = target;
@@ -79,6 +85,81 @@ public:
 
     [[nodiscard]] ActiveApp active_workspace() const noexcept { return active_app_; }
     [[nodiscard]] const std::vector<DockPanel>& panels() const noexcept { return panels_; }
+
+    // Selects a spreadsheet cell (e.g., col 0, row 5 -> "A6") and loads its raw formula or value into the formula bar
+    void select_sheet_cell(uint32_t col, size_t row) {
+        selected_col_ = col;
+        selected_row_ = row;
+        sync_formula_bar_from_selection();
+    }
+
+    [[nodiscard]] std::string selected_cell_label() const {
+        std::string col_str;
+        uint32_t c = selected_col_ + 1;
+        while (c > 0) {
+            uint32_t rem = (c - 1) % 26;
+            col_str.insert(col_str.begin(), static_cast<char>('A' + rem));
+            c = (c - 1) / 26;
+        }
+        return col_str + std::to_string(selected_row_ + 1);
+    }
+
+    // Commits the current formula bar text into the selected cell and triggers topological DependencyGraph recalculation
+    bool commit_formula_bar(std::string_view input) {
+        if (!models_.sheet_store) return false;
+
+        const size_t copy_len = std::min(input.size(), formula_bar_buf_.size() - 1);
+        std::copy_n(input.data(), copy_len, formula_bar_buf_.data());
+        formula_bar_buf_[copy_len] = '\0';
+
+        std::string text(input);
+        if (text.empty()) {
+            if (models_.dep_graph) {
+                models_.dep_graph->remove_formula(selected_col_, selected_row_);
+                models_.sheet_store->clear_cell(selected_col_, selected_row_);
+                models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
+            } else {
+                models_.sheet_store->clear_cell(selected_col_, selected_row_);
+            }
+            raw_formulas_.erase(pack_coord(selected_col_, selected_row_));
+            return true;
+        }
+
+        if (text.front() == '=') {
+            raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
+            if (models_.dep_graph) {
+                return models_.dep_graph->set_formula(
+                    *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
+                );
+            }
+            return bos::sheets::FormulaEvaluator::evaluate_into_cell(
+                *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
+            );
+        }
+
+        // Literal numeric or string input
+        raw_formulas_.erase(pack_coord(selected_col_, selected_row_));
+        char* end_ptr = nullptr;
+        const double num = std::strtod(text.c_str(), &end_ptr);
+        if (end_ptr != text.c_str() && *end_ptr == '\0') {
+            if (models_.dep_graph) {
+                models_.dep_graph->update_number_and_recalculate(
+                    *models_.sheet_store, selected_col_, selected_row_, num, models_.sql_driver
+                );
+            } else {
+                models_.sheet_store->set_number(selected_col_, selected_row_, num);
+            }
+        } else {
+            if (models_.dep_graph) {
+                models_.dep_graph->remove_formula(selected_col_, selected_row_);
+            }
+            models_.sheet_store->set_string(selected_col_, selected_row_, std::move(text));
+            if (models_.dep_graph) {
+                models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
+            }
+        }
+        return true;
+    }
 
     [[nodiscard]] std::vector<bos::slides::VectorDiagramScene> build_active_slide_diagrams() const {
         std::vector<bos::slides::VectorDiagramScene> scenes;
@@ -120,28 +201,48 @@ public:
         }
 
         if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
-            ImGui::TextUnformatted("fx:");
+            const std::string cell_ref = selected_cell_label();
+            ImGui::Text("[%s] fx:", cell_ref.c_str());
             ImGui::SameLine();
             ImGui::SetNextItemWidth(-120.0f);
-            ImGui::InputText("##FormulaBar", formula_bar_buf_.data(), formula_bar_buf_.size());
+            const bool enter_pressed = ImGui::InputText(
+                "##FormulaBar", formula_bar_buf_.data(), formula_bar_buf_.size(),
+                ImGuiInputTextFlags_EnterReturnsTrue
+            );
             ImGui::SameLine();
-            if (ImGui::Button("Run SQL", ImVec2(100, 0)) && models_.sql_driver) {
-                bos::sheets::SpillRegion spill{};
-                models_.sql_driver->evaluate_formula_cell(*models_.sheet_store, 0, 0, formula_bar_buf_.data(), spill);
+            if (ImGui::Button("Apply", ImVec2(100, 0)) || enter_pressed) {
+                commit_formula_bar(formula_bar_buf_.data());
             }
 
-            if (ImGui::BeginTable("SheetGrid", 8, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
+            if (ImGui::BeginTable("SheetGrid", 9, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
+                ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 36.0f);
+                const char* col_headers[8] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+                for (int c = 0; c < 8; ++c) ImGui::TableSetupColumn(col_headers[c]);
+                ImGui::TableHeadersRow();
+
                 for (int r = 0; r < 16; ++r) {
                     ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::Text("%d", r + 1);
+
                     for (int c = 0; c < 8; ++c) {
-                        ImGui::TableSetColumnIndex(c);
-                        auto val = models_.sheet_store->get_cell(static_cast<uint32_t>(c), static_cast<size_t>(r));
+                        ImGui::TableSetColumnIndex(c + 1);
+                        const uint32_t ucol = static_cast<uint32_t>(c);
+                        const size_t urow = static_cast<size_t>(r);
+                        const bool is_selected = (selected_col_ == ucol && selected_row_ == urow);
+
+                        char cell_text[128] = "";
+                        auto val = models_.sheet_store->get_cell(ucol, urow);
                         if (std::holds_alternative<double>(val)) {
-                            ImGui::Text("%.4g", std::get<double>(val));
+                            std::snprintf(cell_text, sizeof(cell_text), "%.6g", std::get<double>(val));
                         } else if (std::holds_alternative<std::string>(val)) {
-                            ImGui::TextUnformatted(std::get<std::string>(val).c_str());
-                        } else {
-                            ImGui::TextUnformatted("");
+                            std::snprintf(cell_text, sizeof(cell_text), "%s", std::get<std::string>(val).c_str());
+                        }
+
+                        char cell_id[32];
+                        std::snprintf(cell_id, sizeof(cell_id), "%s##cell_%d_%d", cell_text, r, c);
+                        if (ImGui::Selectable(cell_id, is_selected)) {
+                            select_sheet_cell(ucol, urow);
                         }
                     }
                 }
@@ -185,7 +286,7 @@ public:
 
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");
         SDL_Window* window = SDL_CreateWindow(
-            "BriansOfficeSuite v0.8.0 [Word | Sheets | Slides | Mail]",
+            "BriansOfficeSuite v0.8.2 [Word | Sheets | Slides | Mail]",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
             1280, 800,
             SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
@@ -253,6 +354,30 @@ public:
     }
 
 private:
+    [[nodiscard]] static uint64_t pack_coord(uint32_t col, size_t row) noexcept {
+        return (static_cast<uint64_t>(col) << 32) ^ static_cast<uint64_t>(row);
+    }
+
+    void sync_formula_bar_from_selection() {
+        formula_bar_buf_.fill('\0');
+        const uint64_t key = pack_coord(selected_col_, selected_row_);
+        auto fit = raw_formulas_.find(key);
+        if (fit != raw_formulas_.end()) {
+            const size_t n = std::min(fit->second.size(), formula_bar_buf_.size() - 1);
+            std::copy_n(fit->second.data(), n, formula_bar_buf_.data());
+            return;
+        }
+        if (!models_.sheet_store) return;
+        auto val = models_.sheet_store->get_cell(selected_col_, selected_row_);
+        if (std::holds_alternative<double>(val)) {
+            std::snprintf(formula_bar_buf_.data(), formula_bar_buf_.size(), "%.10g", std::get<double>(val));
+        } else if (std::holds_alternative<std::string>(val)) {
+            const auto& s = std::get<std::string>(val);
+            const size_t n = std::min(s.size(), formula_bar_buf_.size() - 1);
+            std::copy_n(s.data(), n, formula_bar_buf_.data());
+        }
+    }
+
 #if defined(BOS_HAS_SDL2)
     void render_slide_gpu_primitives(SDL_Renderer* renderer) const {
         if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
@@ -306,6 +431,9 @@ private:
     std::vector<DockPanel> panels_;
     WorkspaceModels models_{};
     std::array<char, 512> formula_bar_buf_{};
+    std::unordered_map<uint64_t, std::string> raw_formulas_;
+    uint32_t selected_col_{0};
+    size_t selected_row_{0};
     size_t selected_mail_idx_{0};
     size_t active_slide_idx_{0};
 };
