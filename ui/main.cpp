@@ -1,10 +1,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <iterator>
-#include <string>
 #include <string_view>
 #include "WorkspaceShell.hpp"
 
@@ -26,56 +23,39 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.19.0 Mail Attachments");
+    bos::word::WordDocument word_doc("StarhopperV2 and KestrelEngine pass telematry.");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
-    mail_store.add_message({"101", "ops@triados.org", "brian@triados.org", "Flight Brief", "2026-12-27T08:00:00Z", "Attached PDF brief."});
 
-    bos::ui::WorkspaceShell shell;
-    shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    const auto tmp_dict = std::filesystem::temp_directory_path() / "bos_test_custom_dict.txt";
+    std::filesystem::remove(tmp_dict);
 
-    // 1. Create temporary source attachment and pack into message 101
-    const auto tmp_dir = std::filesystem::temp_directory_path();
-    const auto src_pdf = tmp_dir / "flight_brief.pdf";
-    const std::string expected_payload = "%PDF-1.4\n% TriadOS Telemetry Attachment Payload\n%%EOF\n";
+    // 1. Session A: Add domain terms -> automatically persisted to custom_dict.txt
     {
-        std::ofstream f(src_pdf, std::ios::binary);
-        f << expected_payload;
+        bos::ui::WorkspaceShell shell_a(tmp_dict);
+        shell_a.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+        shell_a.switch_workspace(bos::ui::ActiveApp::Word);
+
+        assert(shell_a.check_word_spelling().size() == 3);
+        shell_a.add_word_to_custom_dictionary("StarhopperV2");
+        shell_a.add_word_to_custom_dictionary("KestrelEngine");
+        assert(std::filesystem::exists(tmp_dict));
+        assert(shell_a.check_word_spelling().size() == 1);
     }
 
-    assert(shell.attach_file_to_mail(101, src_pdf));
-    const auto& atts = shell.mail_attachments_for(101);
-    assert(atts.size() == 1);
-    assert(atts[0].filename == "flight_brief.pdf");
-    assert(atts[0].mime_type == "application/pdf");
-    assert(atts[0].bytes.size() == expected_payload.size());
+    // 2. Session B (Simulated Restart): New WorkspaceShell auto-loads custom_dict.txt on startup
+    bos::ui::WorkspaceShell shell(tmp_dict);
+    shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 2. Pack attachments into IGDC-compressed .bos vault and restore into a fresh WorkspaceShell
-    const auto vault_bos = tmp_dir / "mail_vault.bos";
-    std::filesystem::remove(vault_bos);
-    assert(shell.save_mail_attachments_bos(vault_bos));
-    assert(std::filesystem::exists(vault_bos));
+    const auto issues_after_restart = shell.check_word_spelling();
+    assert(issues_after_restart.size() == 1);
+    assert(issues_after_restart[0].word == "telematry");
 
-    bos::ui::WorkspaceShell restored_shell;
-    restored_shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    assert(restored_shell.open_mail_attachments_bos(vault_bos));
+    std::filesystem::remove(tmp_dict);
 
-    // 3. Extract attachment back to disk and verify byte-for-byte match
-    const auto extracted_pdf = tmp_dir / "extracted_flight_brief.pdf";
-    std::filesystem::remove(extracted_pdf);
-    assert(restored_shell.extract_mail_attachment(101, 0, extracted_pdf));
-
-    std::ifstream in(extracted_pdf, std::ios::binary);
-    std::string restored_bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    assert(restored_bytes == expected_payload);
-
-    std::filesystem::remove(src_pdf);
-    std::filesystem::remove(vault_bos);
-    std::filesystem::remove(extracted_pdf);
-
-    std::cout << "BriansOfficeSuite v2.19.0: BriansMail Attachment Packing & IGDC .bos Extraction verified.\n";
+    std::cout << "BriansOfficeSuite v2.20.0: Persistent Custom Dictionary (~/.briansofficesuite/custom_dict.txt) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

@@ -1,3 +1,4 @@
+#include <cstdlib>
 #pragma once
 #include <algorithm>
 #include <cctype>
@@ -22,6 +23,50 @@ class SpellChecker {
 public:
     SpellChecker() {
         seed_core_vocabulary();
+    }
+
+    [[nodiscard]] static std::filesystem::path default_custom_dict_path() {
+#if defined(_WIN32)
+        const char* home = std::getenv("USERPROFILE");
+#else
+        const char* home = std::getenv("HOME");
+#endif
+        const std::filesystem::path base = (home != nullptr && *home != '\0')
+            ? std::filesystem::path(home)
+            : std::filesystem::current_path();
+        return base / ".briansofficesuite" / "custom_dict.txt";
+    }
+
+    size_t load_custom_dictionary(const std::filesystem::path& filepath = default_custom_dict_path()) {
+        std::ifstream in(filepath);
+        if (!in) return 0;
+        size_t loaded = 0;
+        std::string line;
+        while (std::getline(in, line)) {
+            std::string low = normalize(line);
+            if (!low.empty()) {
+                custom_words_.insert(low);
+                dictionary_.insert(std::move(low));
+                ++loaded;
+            }
+        }
+        return loaded;
+    }
+
+    bool save_custom_dictionary(const std::filesystem::path& filepath = default_custom_dict_path()) const {
+        std::error_code ec;
+        if (filepath.has_parent_path()) {
+            std::filesystem::create_directories(filepath.parent_path(), ec);
+        }
+        std::ofstream out(filepath, std::ios::trunc);
+        if (!out) return false;
+
+        std::vector<std::string> sorted(custom_words_.begin(), custom_words_.end());
+        std::sort(sorted.begin(), sorted.end());
+        for (const auto& w : sorted) {
+            out << w << '\n';
+        }
+        return out.good();
     }
 
     void add_custom_word(std::string_view word) {

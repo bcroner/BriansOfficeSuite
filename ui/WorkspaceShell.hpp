@@ -85,6 +85,21 @@ struct WorkspaceModels {
 
 class WorkspaceShell {
 public:
+    explicit WorkspaceShell(std::filesystem::path custom_dict_path = bos::core::SpellChecker::default_custom_dict_path())
+        : custom_dict_path_(std::move(custom_dict_path)) {
+        (void)spell_checker_.load_custom_dictionary(custom_dict_path_);
+        sync_formula_bar_from_selection();
+    }
+
+    void set_custom_dictionary_path(std::filesystem::path filepath) {
+        custom_dict_path_ = std::move(filepath);
+        (void)spell_checker_.load_custom_dictionary(custom_dict_path_);
+    }
+
+    [[nodiscard]] const std::filesystem::path& custom_dictionary_path() const noexcept {
+        return custom_dict_path_;
+    }
+
     WorkspaceShell() {
         panels_ = {
             {"Ribbon Toolbar & Suite Switcher",        ActiveApp::Word,   0.0f,   0.0f, 1280.0f,  48.0f, true},
@@ -294,6 +309,9 @@ public:
     // --- BriansWord Spellcheck & Custom Dictionary ---
     void add_word_to_custom_dictionary(std::string_view word) {
         spell_checker_.add_custom_word(word);
+        if (!custom_dict_path_.empty()) {
+            (void)spell_checker_.save_custom_dictionary(custom_dict_path_);
+        }
     }
 
     [[nodiscard]] std::vector<bos::core::MisspelledSpan> check_word_spelling() const {
@@ -2262,6 +2280,7 @@ private:
 
 private:
     bool spellcheck_enabled_{true};
+    std::filesystem::path custom_dict_path_;
     bos::core::SpellChecker spell_checker_;
 
 private:
