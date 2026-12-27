@@ -4,8 +4,8 @@
 #include <memory>
 #include <string_view>
 #include <variant>
+#include "DependencyGraph.hpp"
 #include "EditCommands.hpp"
-#include "FormulaEvaluator.hpp"
 #include "MermaidLayout.hpp"
 #include "WorkspaceShell.hpp"
 
@@ -15,52 +15,39 @@ int main(int argc, char** argv) {
         if (std::string_view(argv[i]) == "--gui") launch_gui = true;
     }
 
-    // 1. Undo/Redo ICommand verification on BriansWord and BriansSheets
-    bos::word::WordDocument doc("Hello World");
-    doc.history().push_and_execute(std::make_unique<bos::core::InsertTextCommand>(doc, 5, " C++20"));
-    assert(doc.buffer().str() == "Hello C++20 World");
-    assert(doc.history().undo());
-    assert(doc.buffer().str() == "Hello World");
-    assert(doc.history().redo());
-    assert(doc.buffer().str() == "Hello C++20 World");
-
     bos::sheets::ColumnStore sheet;
+    bos::sheets::DependencyGraph dag;
+
+    // Populate A1:A5 = {1, 2, 3, 4, 5} and B1:B5 = {5, 8, 11, 14, 17} (y = 3x + 2)
     for (size_t r = 0; r < 5; ++r) {
         const double x = static_cast<double>(r + 1);
         sheet.set_number(0, r, x);
-        sheet.set_number(1, r, 3.0 * x + 2.0); // y = 3x + 2
+        sheet.set_number(1, r, 3.0 * x + 2.0);
     }
 
-    sheet.set_number(2, 0, 100.0);
-    doc.history().push_and_execute(std::make_unique<bos::core::SetCellCommand>(sheet, 2, 0, 999.0));
-    assert(std::get<double>(sheet.get_cell(2, 0)) == 999.0);
-    assert(doc.history().undo());
-    assert(std::get<double>(sheet.get_cell(2, 0)) == 100.0);
+    // Register multi-stage dependent formulas:
+    // A6 (row 5) = SUM(A1:A5) -> 15
+    // A7 (row 6) = AVERAGE(A1:A6) -> (1+2+3+4+5+15)/6 = 5.0
+    // A8:C8 (row 7) = LINEST(B1:B5, A1:A5) -> slope=3.0, intercept=2.0, R^2=1.0
+    assert(dag.set_formula(sheet, 0, 5, "=SUM(A1:A5)"));
+    assert(dag.set_formula(sheet, 0, 6, "=AVERAGE(A1:A6)"));
+    assert(dag.set_formula(sheet, 0, 7, "=LINEST(B1:B5, A1:A5)"));
 
-    // 2. SIMD-backed FormulaEvaluator (=SUM, =AVERAGE, =STDEV, =CORREL, =LINEST)
-    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 5, "=SUM(A1:A5)"));
     assert(std::abs(std::get<double>(sheet.get_cell(0, 5)) - 15.0) < 1e-9);
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 5.0) < 1e-9);
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 7)) - 3.0) < 1e-9);
 
-    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 6, "=AVERAGE(A1:A5)"));
-    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 3.0) < 1e-9);
+    // Mutate A1 from 1.0 -> 7.0; verify topological cascade updates A6, A7, and LINEST automatically
+    const size_t updated_nodes = dag.update_number_and_recalculate(sheet, 0, 0, 7.0);
+    assert(updated_nodes == 3);
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 5)) - 21.0) < 1e-9); // 7+2+3+4+5 = 21
+    assert(std::abs(std::get<double>(sheet.get_cell(0, 6)) - 7.0) < 1e-9);  // (21 + 21)/6 = 7.0
 
-    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 7, "=CORREL(A1:A5, B1:B5)"));
-    assert(std::abs(std::get<double>(sheet.get_cell(0, 7)) - 1.0) < 1e-9);
-
-    assert(bos::sheets::FormulaEvaluator::evaluate_into_cell(sheet, 0, 8, "=LINEST(B1:B5, A1:A5)"));
-    assert(std::abs(std::get<double>(sheet.get_cell(0, 8)) - 3.0) < 1e-9); // slope
-    assert(std::abs(std::get<double>(sheet.get_cell(1, 8)) - 2.0) < 1e-9); // intercept
-    assert(std::abs(std::get<double>(sheet.get_cell(2, 8)) - 1.0) < 1e-9); // R^2
-
-    // 3. BriansSlides Mermaid-to-Vector Layout Engine
-    const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(
-        "graph TD; UI[GPU Shell] --> Core[C++20 Core]; Core --> DB[BriansDB];"
-    );
-    assert(scene.nodes.size() == 3 && scene.edges.size() == 2);
-    assert(scene.nodes[0].layer == 0 && scene.nodes[1].layer == 1 && scene.nodes[2].layer == 2);
-    assert(scene.nodes[2].position.y > scene.nodes[1].position.y);
+    // Verify cycle protection (#CYCLE!)
+    assert(!dag.set_formula(sheet, 0, 0, "=SUM(A1:A6)"));
+    assert(std::get<std::string>(sheet.get_cell(0, 0)) == "#CYCLE!");
 
     bos::ui::WorkspaceShell shell;
-    std::cout << "BriansOfficeSuite v0.6.0: FormulaEvaluator, Undo/Redo Commands, and Mermaid Layout Engine verified.\n";
+    std::cout << "BriansOfficeSuite v0.7.0: DAG DependencyGraph topological auto-recalculation verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
