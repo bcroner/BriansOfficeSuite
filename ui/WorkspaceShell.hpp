@@ -1166,6 +1166,44 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Layout Templates (Title, TwoColumn, FullChart) ---
+    enum class SlideLayoutKind : uint8_t {
+        Title     = 0,
+        TwoColumn = 1,
+        FullChart = 2
+    };
+
+    bool apply_slide_layout_template(SlideLayoutKind kind,
+                                     std::string primary_text = "",
+                                     std::string secondary_text = "") {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
+        const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        slide_layouts_[idx] = kind;
+
+        auto& slide = const_cast<bos::slides::Slide&>(models_.slide_deck->slides()[idx]);
+        slide.elements.clear();
+
+        if (kind == SlideLayoutKind::Title) {
+            if (!primary_text.empty()) {
+                slide.elements.push_back(bos::slides::SlideElement{"text", std::move(primary_text), 120.0f, 240.0f});
+            }
+        } else if (kind == SlideLayoutKind::TwoColumn) {
+            slide.elements.push_back(bos::slides::SlideElement{
+                "text", primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text), 80.0f, 180.0f});
+            slide.elements.push_back(bos::slides::SlideElement{
+                "text", secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text), 460.0f, 180.0f});
+        } else if (kind == SlideLayoutKind::FullChart) {
+            slide.elements.push_back(bos::slides::SlideElement{
+                "chart", primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text), 90.0f, 150.0f});
+        }
+        return true;
+    }
+
+    [[nodiscard]] SlideLayoutKind slide_layout_template() const noexcept {
+        const auto it = slide_layouts_.find(active_slide_idx_);
+        return (it != slide_layouts_.end()) ? it->second : SlideLayoutKind::Title;
+    }
+
     // --- BriansSlides Export Presentation Deck to Standalone HTML5 Slideshow ---
     [[nodiscard]] std::string render_slides_html5() const {
         if (!models_.slide_deck) return {};
@@ -2713,6 +2751,12 @@ public:
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
             if (ImGui::SmallButton("Duplicate Slide")) (void)duplicate_active_slide();
             ImGui::SameLine();
+            if (ImGui::SmallButton("Layout: Title")) (void)apply_slide_layout_template(SlideLayoutKind::Title);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Layout: TwoColumn")) (void)apply_slide_layout_template(SlideLayoutKind::TwoColumn);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Layout: FullChart")) (void)apply_slide_layout_template(SlideLayoutKind::FullChart);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
             ImGui::SameLine();
             if (ImGui::SmallButton("Move Down")) (void)move_active_slide_down();
@@ -3788,6 +3832,9 @@ private:
 private:
     bool word_print_preview_{false};
     size_t word_current_page_{0};
+
+private:
+    std::unordered_map<size_t, SlideLayoutKind> slide_layouts_;
 };
 
 } // namespace bos::ui

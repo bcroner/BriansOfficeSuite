@@ -123,6 +123,33 @@ public:
             return std::nullopt;
         }
 
+        if ((fn == "CORREL" || fn == "SLOPE") && args.size() == 2) {
+            const auto ys = collect_numbers(args, 0, 1, default_store, resolver);
+            const auto xs = collect_numbers(args, 1, 2, default_store, resolver);
+            if (ys.size() < 2 || ys.size() != xs.size()) return std::nullopt;
+
+            double sum_x = 0.0, sum_y = 0.0;
+            for (size_t i = 0; i < xs.size(); ++i) {
+                sum_x += xs[i];
+                sum_y += ys[i];
+            }
+            const double mean_x = sum_x / static_cast<double>(xs.size());
+            const double mean_y = sum_y / static_cast<double>(ys.size());
+
+            double s_xy = 0.0, s_xx = 0.0, s_yy = 0.0;
+            for (size_t i = 0; i < xs.size(); ++i) {
+                const double dx = xs[i] - mean_x;
+                const double dy = ys[i] - mean_y;
+                s_xy += dx * dy;
+                s_xx += dx * dx;
+                s_yy += dy * dy;
+            }
+            if (s_xx < 1e-15) return std::nullopt;
+            if (fn == "SLOPE") return s_xy / s_xx;
+            if (s_yy < 1e-15) return std::nullopt;
+            return s_xy / std::sqrt(s_xx * s_yy);
+        }
+
         return std::nullopt;
     }
 

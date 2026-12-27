@@ -51,6 +51,7 @@
 ## 3. BriansSheets (SIMD Formulas, Multi-Sheet Lookups, Live Charts, & BriansDB SQL)
 
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
+* **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
 * **Cross-Table Lookups:**
@@ -76,6 +77,7 @@
 
 ## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
+* **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
 * **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
 * **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.
 * **Standalone HTML5 Slideshow Export:** Export any presentation deck (`export_slides_html()`) styled with your active Slide Master Theme, keyboard arrow navigation, and speaker notes.
