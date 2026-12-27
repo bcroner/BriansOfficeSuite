@@ -27,6 +27,7 @@
 #include "TriadOSBackend.hpp"
 #include "SheetChart.hpp"
 #include "NativeFileDialog.hpp"
+#include "IGDCCodecBridge.hpp"
 
 #if __has_include(<SDL2/SDL.h>)
   #include <SDL2/SDL.h>
@@ -180,13 +181,13 @@ public:
     template <typename DocT>
     static bool write_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
         const std::filesystem::path* target = &target_path;
-        return bos::core::IGDCCodecBridge::write_bos_file(*target, doc.doc_type(), doc.serialize());
+        return bos::core::IGDCCodecBridge::save_document(*target, doc.doc_type(), doc.serialize());
     }
 
     template <typename DocT>
     static bool read_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
         const std::filesystem::path* target = &target_path;
-        return ([&]() { auto p = bos::core::IGDCCodecBridge::read_bos_file(*target); return p && doc.deserialize(*p); })();
+        return ([&]() { auto p = bos::core::IGDCCodecBridge::load_document(*target); return p && doc.deserialize(*p); })();
     }
 
     bool save_workspace_bos(std::string_view path_override = "") {
