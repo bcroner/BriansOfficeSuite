@@ -1,3 +1,4 @@
+#include "CrashRecoveryDaemon.hpp"
 #include "SlideTransitions.hpp"
 #include "MailAttachmentVault.hpp"
 #include <chrono>
@@ -190,6 +191,68 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- Auto-Save & Crash-Recovery Snapshot Daemon (.bos Snapshots) ---
+    void set_recovery_directory(std::filesystem::path dir) {
+        recovery_daemon_.set_recovery_dir(std::move(dir));
+        pending_crash_recovery_ = recovery_daemon_.has_unclean_shutdown_snapshot();
+    }
+
+    void set_autosave_interval_ms(uint32_t interval_ms) noexcept {
+        recovery_daemon_.set_interval_ms(interval_ms);
+    }
+
+    [[nodiscard]] bool has_pending_crash_recovery() const noexcept {
+        return pending_crash_recovery_;
+    }
+
+    bool write_autosave_snapshot() {
+        bool ok = false;
+        if (models_.word_doc) ok |= recovery_daemon_.write_slot_snapshot("word", *models_.word_doc);
+        if (models_.sheet_store) ok |= recovery_daemon_.write_slot_snapshot("sheets", *models_.sheet_store);
+        if (models_.slide_deck) ok |= recovery_daemon_.write_slot_snapshot("slides", *models_.slide_deck);
+        if (models_.mail_store) ok |= recovery_daemon_.write_slot_snapshot("mail", *models_.mail_store);
+        return ok;
+    }
+
+    bool tick_autosave_daemon(uint32_t dt_ms) {
+        if (recovery_daemon_.tick(dt_ms)) {
+            return write_autosave_snapshot();
+        }
+        return false;
+    }
+
+    bool recover_from_crash_snapshot() {
+        bool restored = false;
+        if (models_.word_doc) {
+            restored |= recovery_daemon_.restore_slot_snapshot("word", *models_.word_doc);
+            sync_word_buffer_from_model();
+        }
+        if (models_.sheet_store) {
+            restored |= recovery_daemon_.restore_slot_snapshot("sheets", *models_.sheet_store);
+            recalculate_cross_sheet_cascade();
+            sync_formula_bar_from_selection();
+        }
+        if (models_.slide_deck) {
+            restored |= recovery_daemon_.restore_slot_snapshot("slides", *models_.slide_deck);
+        }
+        if (models_.mail_store) {
+            restored |= recovery_daemon_.restore_slot_snapshot("mail", *models_.mail_store);
+        }
+        if (restored) {
+            pending_crash_recovery_ = false;
+        }
+        return restored;
+    }
+
+    void finish_clean_session() {
+        recovery_daemon_.mark_clean_shutdown();
+        pending_crash_recovery_ = false;
+    }
+
+    [[nodiscard]] uint64_t autosave_snapshot_count() const noexcept {
+        return recovery_daemon_.snapshot_count();
     }
 
     // --- Unified Global Search (Cmd+Shift+F) Across Word, Sheets, Slides, & Mail ---
@@ -2090,7 +2153,21 @@ public:
                 }
             }
         }
-                if (global_search_open_) {
+                        if (pending_crash_recovery_) {
+            ImGui::TextColored(ImVec4(0.98f, 0.75f, 0.14f, 1.0f),
+                               "Crash Recovery: Unsaved .bos workspace snapshot detected!");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Restore Snapshot")) {
+                (void)recover_from_crash_snapshot();
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Dismiss")) {
+                finish_clean_session();
+            }
+            ImGui::Separator();
+        }
+
+        if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
             fb.stroke_rect(220, 120, 840, 320, 0xFF38BDF8U);
             fb.draw_text(240, 134, std::string("GLOBAL SEARCH: ") + global_search_buf_.data(), 0xFF7DD3FCU, 1);
@@ -2530,6 +2607,10 @@ private:
     bool global_search_open_{false};
     std::array<char, 256> global_search_buf_{};
     std::vector<GlobalSearchHit> global_search_hits_;
+
+private:
+    bos::core::CrashRecoveryDaemon recovery_daemon_;
+    bool pending_crash_recovery_{false};
 };
 
 } // namespace bos::ui

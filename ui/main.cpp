@@ -1,7 +1,10 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,50 +25,58 @@ int main(int argc, char** argv) {
         }
     }
 
-    // 1. Seed matching "Hyperion" records across all four apps: Word, Sheets, Slides, & Mail
-    bos::word::WordDocument word_doc("Project Hyperion flight readiness review.");
-    bos::sheets::DependencyGraph dag;
-    bos::sheets::BriansDBDriver sql_driver;
-    bos::slides::SlideDeckDocument deck;
-    bos::mail::MailStoreDocument mail_store;
-    mail_store.add_message(bos::mail::MailMessage{.from = "flight@triados.org", .to = "brian@triados.org", .subject = "Hyperion Telemetry", .body_plain = "Nominal chamber pressure."});
+    const auto tmp_recovery = std::filesystem::temp_directory_path() / "bos_crash_recovery_test";
+    std::filesystem::remove_all(tmp_recovery);
+
+    // 1. Session 1: Populate Word, Sheets, & Slides, trigger auto-save snapshot, then simulate abrupt crash
+    {
+        bos::word::WordDocument word_doc("Critical telemetry before power loss.");
+        bos::sheets::DependencyGraph dag;
+        bos::sheets::BriansDBDriver sql_driver;
+        bos::slides::SlideDeckDocument deck;
+        bos::mail::MailStoreDocument mail_store;
+
+        bos::ui::WorkspaceShell session1;
+        session1.set_recovery_directory(tmp_recovery);
+        session1.set_autosave_interval_ms(1000);
+        session1.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+
+        session1.switch_workspace(bos::ui::ActiveApp::Sheets);
+        session1.select_sheet_cell(0, 0);
+        assert(session1.commit_formula_bar("98.6"));
+
+        session1.switch_workspace(bos::ui::ActiveApp::Slides);
+        session1.add_new_slide("Recovery Slide", "Survived abrupt exit");
+
+        // Tick 1000 ms -> triggers automatic .bos snapshot across all bound apps
+        assert(session1.tick_autosave_daemon(1000));
+        assert(session1.autosave_snapshot_count() >= 3);
+        // Intentionally exit scope WITHOUT calling finish_clean_session() to simulate crash
+    }
+
+    // 2. Session 2: Fresh workspace detects unclean shutdown snapshot and restores all documents
+    bos::word::WordDocument fresh_word("");
+    bos::sheets::DependencyGraph fresh_dag;
+    bos::sheets::BriansDBDriver fresh_sql;
+    bos::slides::SlideDeckDocument fresh_deck;
+    bos::mail::MailStoreDocument fresh_mail;
 
     bos::ui::WorkspaceShell shell;
-    shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    shell.set_recovery_directory(tmp_recovery);
+    assert(shell.has_pending_crash_recovery());
 
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    const size_t s2 = shell.add_sheet_tab("Telemetry");
-    assert(s2 == 1);
-    shell.select_sheet_cell(1, 2); // B3 on Telemetry
-    assert(shell.commit_formula_bar("Hyperion Stage 1"));
+    shell.bind_models({&fresh_word, nullptr, &fresh_dag, &fresh_sql, &fresh_deck, &fresh_mail});
+    assert(shell.recover_from_crash_snapshot());
+    assert(!shell.has_pending_crash_recovery());
 
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Overview", "Suite summary");
-    shell.add_new_slide("Hyperion Propulsion", "Methalox stage details");
+    assert(fresh_word.buffer().str() == "Critical telemetry before power loss.");
+    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(0, 0)) - 98.6) < 1e-9);
+    assert(fresh_deck.slides().size() == 1 && fresh_deck.slides()[0].title == "Recovery Slide");
 
-    // 2. Execute Unified Global Search ("Hyperion") from BriansWord -> expects 4 hits across all 4 apps
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
-    shell.open_global_search("Hyperion");
-    assert(shell.is_global_search_open());
+    shell.finish_clean_session();
+    assert(!shell.has_pending_crash_recovery());
+    std::filesystem::remove_all(tmp_recovery);
 
-    const auto& hits = shell.global_search_results();
-    assert(hits.size() == 4);
-    assert(hits[0].app_badge == "WORD");
-    assert(hits[1].app_badge == "SHEETS" && hits[1].location == "Telemetry!B3");
-    assert(hits[2].app_badge == "SLIDES");
-    assert(hits[3].app_badge == "MAIL");
-
-    // Verify TriadOS framebuffer draws the Global Search overlay card (0xFF0F172A) at (230, 130)
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[130 * fb.width() + 230] == 0xFF0F172AU);
-
-    // 3. Jump directly to the SHEETS hit -> switches app to Sheets, tab to Telemetry, & cell to B3
-    shell.jump_to_global_hit(hits[1]);
-    assert(!shell.is_global_search_open());
-    assert(shell.active_app() == bos::ui::ActiveApp::Sheets);
-    assert(shell.workbook().active_index() == 1);
-    assert(shell.selected_cell_label() == "B3");
-
-    std::cout << "BriansOfficeSuite v2.22.0: Unified Global Search (Cmd+Shift+F) Across All Four Apps verified.\n";
+    std::cout << "BriansOfficeSuite v2.23.0: Auto-Save & Crash-Recovery Snapshot Daemon verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
