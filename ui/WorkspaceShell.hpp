@@ -191,6 +191,34 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- BriansWord Spellcheck & Custom Dictionary ---
+    void add_word_to_custom_dictionary(std::string_view word) {
+        spell_checker_.add_custom_word(word);
+    }
+
+    [[nodiscard]] std::vector<bos::core::MisspelledSpan> check_word_spelling() const {
+        if (!models_.word_doc || !spellcheck_enabled_) return {};
+        return spell_checker_.check_text(models_.word_doc->buffer().str());
+    }
+
+    bool apply_spelling_correction(const bos::core::MisspelledSpan& span, std::string_view replacement) {
+        if (!models_.word_doc) return false;
+        const std::string cur = models_.word_doc->buffer().str();
+        if (span.offset + span.length > cur.size()) return false;
+
+        models_.word_doc->history().push_and_execute(
+            std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, span.offset, span.length)
+        );
+        if (!replacement.empty()) {
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, span.offset, std::string(replacement))
+            );
+        }
+        word_caret_pos_ = span.offset + replacement.size();
+        sync_word_buffer_from_model();
+        return true;
+    }
+
     // --- BriansWord Live Word Count, Character Count, & Reading Time ---
     struct WordDocStats {
         size_t words{0};
