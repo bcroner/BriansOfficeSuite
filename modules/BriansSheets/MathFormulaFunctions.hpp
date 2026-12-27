@@ -97,6 +97,46 @@ public:
             return std::floor((*num) / sig + 1e-12) * sig;
         }
 
+        if (fn == "PI" && (args.empty() || (args.size() == 1 && trim(args[0]).empty()))) {
+            return 3.14159265358979323846;
+        }
+
+        if ((fn == "SIN" || fn == "COS" || fn == "TAN") && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            if (fn == "SIN") return std::sin(*x);
+            if (fn == "COS") return std::cos(*x);
+            return std::tan(*x);
+        }
+
+        if (fn == "EXP" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            const double res = std::exp(*x);
+            return std::isfinite(res) ? std::optional<double>(res) : std::nullopt;
+        }
+
+        if (fn == "LN" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value() || *x <= 0.0) return std::nullopt;
+            return std::log(*x);
+        }
+
+        if (fn == "LOG10" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value() || *x <= 0.0) return std::nullopt;
+            return std::log10(*x);
+        }
+
+        if (fn == "LOG" && (args.size() == 1 || args.size() == 2)) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            const double base = (args.size() == 2)
+                ? resolve_scalar_number(args[1], default_store, resolver).value_or(10.0)
+                : 10.0;
+            if (!x.has_value() || *x <= 0.0 || base <= 0.0 || std::abs(base - 1.0) < 1e-12) return std::nullopt;
+            return std::log(*x) / std::log(base);
+        }
+
         return std::nullopt;
     }
 

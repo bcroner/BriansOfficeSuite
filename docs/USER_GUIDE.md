@@ -44,6 +44,7 @@
 * **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** to insert formatted Markdown tables rendered as structured grids on the canvas.
 * **Live Document Statistics Bar:** Continuously displays **Word Count**, **Character Count** (with and without spaces), **Line Count**, and **Estimated Reading Time** (`~200 WPM`).
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
+* **Document Statistics HUD:** Real-time word count, character count, paragraph count, sentence count, and estimated reading time (`word_document_stats()`).
 * **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
 * **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
@@ -54,6 +55,7 @@
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
 * **Financial & Cash-Flow Functions:** `=NPV(rate, range)`, `=IRR(range, [guess])`, `=PMT(rate, nper, pv, [fv], [type])`, `=FV(...)`, `=PV(...)`, `=NPER(...)`, and `=RATE(...)`.
 * **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=INTERCEPT(y_range, x_range)`, `=RSQ(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
+* **Math, Rounding, Trig, & Log Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, `=ABS(x)`, `=ROUNDUP(x, digits)`, `=ROUNDDOWN(x, digits)`, `=CEILING(x, sig)`, `=FLOOR(x, sig)`, `=SIN(rad)`, `=COS(rad)`, `=TAN(rad)`, `=PI()`, `=EXP(x)`, `=LN(x)`, `=LOG10(x)`, and `=LOG(x, [base])`.
 * **Math, Power, & Remainder Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, and `=ABS(x)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
@@ -94,7 +96,7 @@
 
 ## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
 
-* **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
+* **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`, `Archive (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
 * **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, **`Sent`**, and **`Drafts`**, auto-save and resume drafts (`save_mail_draft()`, `load_mail_draft()`), toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
 * **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`).
 * **Reply, Forward, & Signature Auto-Append:** Configure a persistent email signature (`set_mail_signature()`) that automatically appends when replying, forwarding, or composing.

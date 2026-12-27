@@ -502,7 +502,8 @@ public:
         Inbox   = 0,
         Starred = 1,
         Sent    = 2,
-        Drafts  = 3
+        Drafts  = 3,
+        Archive = 4
     };
 
     // --- BriansMail CC / BCC Recipients Support in Compose Mode ---
@@ -550,6 +551,19 @@ public:
         }
     }
 
+    // --- BriansMail Message Archive Folder (MailFolder::Archive) & Archive Toggle ---
+    void toggle_mail_archived(size_t store_msg_index) {
+        if (archived_mail_indices_.count(store_msg_index) > 0) {
+            archived_mail_indices_.erase(store_msg_index);
+        } else {
+            archived_mail_indices_.insert(store_msg_index);
+        }
+    }
+
+    [[nodiscard]] bool is_mail_archived(size_t store_msg_index) const {
+        return archived_mail_indices_.count(store_msg_index) > 0;
+    }
+
     // --- BriansMail Folder Message Count Badges (Inbox (N), Starred (N), Sent (N), Drafts (N)) ---
     [[nodiscard]] size_t mail_folder_count(MailFolder folder) const {
         if (folder == MailFolder::Drafts) {
@@ -561,6 +575,12 @@ public:
         for (size_t i = 0; i < all_msgs.size(); ++i) {
             const auto* m = all_msgs[i];
             if (!m) continue;
+            const bool is_arch = (archived_mail_indices_.count(i) > 0);
+            if (folder == MailFolder::Archive) {
+                if (is_arch) ++cnt;
+                continue;
+            }
+            if (is_arch) continue;
             const bool is_sent = (m->from == "brian@triados.org");
             if (folder == MailFolder::Inbox && !is_sent) ++cnt;
             else if (folder == MailFolder::Starred && starred_mail_indices_.count(i) > 0) ++cnt;
@@ -572,7 +592,7 @@ public:
     [[nodiscard]] std::string mail_folder_badge_label(MailFolder folder) const {
         const char* base = (folder == MailFolder::Inbox) ? "Inbox"
                          : (folder == MailFolder::Starred) ? "Starred"
-                         : (folder == MailFolder::Sent) ? "Sent" : "Drafts";
+                         : (folder == MailFolder::Sent) ? "Sent" : (folder == MailFolder::Archive) ? "Archive" : "Drafts";
         return std::string(base) + " (" + std::to_string(mail_folder_count(folder)) + ")";
     }
 
@@ -821,6 +841,17 @@ public:
             const bool is_sent = (!self_addr.empty() && to_lower_copy(m->from) == self_addr) ||
                                  (self_addr.empty() && to_lower_copy(m->from).find("brian@") != std::string::npos);
 
+            const bool is_arch = (archived_mail_indices_.count(i) > 0);
+            if (active_mail_folder_ == MailFolder::Archive) {
+                if (!is_arch) continue;
+                const MailPriority p = mail_priority(i);
+                if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
+                if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
+                if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
+                out.push_back(m);
+                continue;
+            }
+            if (is_arch) continue;
             if (folder == MailFolder::Starred && !is_mail_starred(i)) continue;
             if (folder == MailFolder::Sent && !is_sent) continue;
             if (folder == MailFolder::Inbox && is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
@@ -3208,6 +3239,10 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Drafts) + "##fld_dr").c_str())) set_mail_folder(MailFolder::Drafts);
             ImGui::SameLine();
+            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Archive) + "##fld_ar").c_str())) set_mail_folder(MailFolder::Archive);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Archive / Unarchive")) toggle_mail_archived(selected_mail_idx_);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
             ImGui::SameLine();
             if (ImGui::SmallButton("Insert Signature")) apply_mail_signature_to_compose();
@@ -3600,7 +3635,7 @@ public:
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
                                    : (active_mail_folder_ == MailFolder::Starred) ? "STARRED"
-                                   : (active_mail_folder_ == MailFolder::Drafts) ? "DRAFTS" : "SENT";
+                                   : (active_mail_folder_ == MailFolder::Drafts) ? "DRAFTS" : (active_mail_folder_ == MailFolder::Archive) ? "ARCHIVE" : "SENT";
             fb.draw_text(40, 72, std::string("FOLDER: ") + folder_lbl + " (" + std::to_string(filtered_mail_messages().size()) + " | " + std::to_string(unread_mail_count(active_mail_folder_)) + " UNREAD)", 0xFFFBBF24U, 1);
             fb.draw_text(28, 60, "Search: " + std::string(mail_search_buf_.data()), 0xFF93C5FDU, 1);
             const auto msgs = filtered_mail_messages();
@@ -4226,6 +4261,9 @@ private:
 
 private:
     bool slide_overview_mode_{false};
+
+private:
+    std::unordered_set<size_t> archived_mail_indices_;
 };
 
 } // namespace bos::ui
