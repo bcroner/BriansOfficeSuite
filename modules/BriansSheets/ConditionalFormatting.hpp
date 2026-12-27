@@ -14,7 +14,7 @@
 
 namespace bos::sheets {
 
-struct ConditionalFormatRule {
+struct CellCondFormatRule {
     std::string op{"="};
     std::string threshold_raw;
     uint32_t bg_argb{0xFF10B981U};
@@ -23,7 +23,7 @@ struct ConditionalFormatRule {
 class ConditionalFormatStore {
 public:
     void add_rule(size_t sheet_idx, uint32_t col, size_t row, std::string op, std::string threshold, uint32_t bg_argb) {
-        rules_[make_key(sheet_idx, col, row)].push_back(ConditionalFormatRule{
+        rules_[make_key(sheet_idx, col, row)].push_back(CellCondFormatRule{
             std::move(op), std::move(threshold), bg_argb
         });
     }
@@ -42,9 +42,9 @@ public:
     }
 
 private:
-    std::unordered_map<std::string, std::vector<ConditionalFormatRule>> rules_;
+    std::unordered_map<std::string, std::vector<CellCondFormatRule>> rules_;
 
-    [[nodiscard]] static bool matches_rule(const CellValue& cell, const ConditionalFormatRule& rule) {
+    [[nodiscard]] static bool matches_rule(const CellValue& cell, const CellCondFormatRule& rule) {
         if (std::holds_alternative<std::monostate>(cell)) return false;
 
         char* endp = nullptr;
