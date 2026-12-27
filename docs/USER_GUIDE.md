@@ -77,6 +77,7 @@
 
 * **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
 * **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.
+* **Standalone HTML5 Slideshow Export:** Export any presentation deck (`export_slides_html()`) styled with your active Slide Master Theme, keyboard arrow navigation, and speaker notes.
 * **Vector Transition Effects & Presenter View:** Configure per-slide **`Fade`**, **`SlideLeft`**, or **`Zoom`** transitions, rehearse auto-advance timings, and present with per-slide speaker notes alongside a live `MM:SS` timer.
 
 ---
@@ -84,6 +85,7 @@
 ## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
 
 * **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, and **`Sent`**, toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
+* **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.
 * **Contact Address Book Auto-Complete:** Automatically indexes contacts from message history and explicit address book entries (`add_mail_contact()`), offering clickable recipient suggestions as you type in the Compose `To:` field.
 * **Encrypted `.bos` Storage & Binary Attachment Vault:** Pack arbitrary binary files (`.pdf`, `.bos`, `.csv`, `.png`) into messages using `MailAttachmentVault` (`BOS_MATT`) and extract them cleanly back to disk.
 
