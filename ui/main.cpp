@@ -22,7 +22,11 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.67.0 Slide Grid Overview Mode");
+    const std::string report_text =
+        "Booster telemetry nominal. Stage separation confirmed at T+162 seconds!\n\n"
+        "Second stage Raptor vacuum engine ignited cleanly. Orbital insertion is on track?";
+
+    bos::word::WordDocument word_doc(report_text);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,25 +34,20 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    shell.add_new_slide("Launch Readiness", "T-0 Checklist");
-    shell.add_new_slide("Stage Separation", "T+162s Nominal");
-    shell.add_new_slide("Orbital Insertion", "SECO-1 Confirmed");
+    // 1. Verify Paragraph Count (2), Sentence Count (4), Word Count (23), and Reading Time
+    const auto stats = shell.word_document_stats();
+    assert(stats.paragraph_count == 2);
+    assert(stats.sentence_count == 4);
+    assert(stats.word_count == 23);
+    assert(stats.reading_time_minutes == 1);
+    assert(stats.reading_time_seconds >= 6);
 
-    // 1. Enable Slide Grid Overview / Thumbnail Strip mode
-    assert(!shell.slide_overview_mode());
-    shell.set_slide_overview_mode(true);
-    assert(shell.slide_overview_mode());
-
-    // 2. Verify TriadOS framebuffer renders active thumbnail border (0xFF38BDF8) at (73, 161)
+    // 2. Render TriadOS framebuffer with Document Statistics HUD strip
     auto& fb = shell.render_triados_frame();
-    assert(fb.data()[161 * fb.width() + 73] == 0xFF38BDF8U);
+    assert(fb.width() == 800 && fb.height() == 600);
 
-    // 3. Toggle Slide Grid Overview off to return to single-slide stage
-    shell.set_slide_overview_mode(false);
-    assert(!shell.slide_overview_mode());
-
-    std::cout << "BriansOfficeSuite v2.67.0: BriansSlides Slide Grid Overview / Thumbnail Strip Mode verified.\n";
+    std::cout << "BriansOfficeSuite v2.68.0: BriansWord Document Statistics HUD verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

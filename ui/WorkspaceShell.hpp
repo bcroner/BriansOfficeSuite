@@ -315,6 +315,12 @@ public:
             models_.word_doc->buffer().str(), word_layout_.wrap_columns());
     }
 
+    // --- BriansWord Document Statistics HUD (Paragraphs, Sentences, & Reading Time) ---
+    [[nodiscard]] bos::word::WordDocumentStats word_document_stats() const {
+        if (!models_.word_doc) return {};
+        return bos::word::WordLayoutEngine::compute_stats(models_.word_doc->buffer().str());
+    }
+
     // --- BriansWord Find & Replace All with Undo/Redo Support ---
     size_t replace_all_word_occurrences(std::string_view find_str, std::string_view replace_str) {
         if (!models_.word_doc || find_str.empty()) return 0;
@@ -2731,6 +2737,12 @@ public:
             if (ImGui::Checkbox("Print Preview", &pp_on)) set_word_print_preview(pp_on);
             ImGui::SameLine();
             if (ImGui::SmallButton("Page Break (---)")) (void)insert_word_page_break();
+            {
+                const auto st_hud = word_document_stats();
+                ImGui::Text("Words: %zu | Paras: %zu | Sentences: %zu | Read: ~%zu min (%zus)",
+                            st_hud.word_count, st_hud.paragraph_count, st_hud.sentence_count,
+                            st_hud.reading_time_minutes, st_hud.reading_time_seconds);
+            }
             if (word_print_preview_) {
                 const size_t total_pg = word_page_count();
                 if (ImGui::SmallButton("Prev Page") && word_current_page_ > 0) set_current_word_page(word_current_page_ - 1);
@@ -3448,6 +3460,13 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            const auto wstats = word_document_stats();
+            fb.draw_text(64, 548,
+                         "WORDS: " + std::to_string(wstats.word_count) +
+                         "  PARAS: " + std::to_string(wstats.paragraph_count) +
+                         "  SENT: " + std::to_string(wstats.sentence_count) +
+                         "  READ: ~" + std::to_string(wstats.reading_time_minutes) + " MIN",
+                         0xFF38BDF8U, 1);
             const int32_t m_x = word_layout_.left_margin_px();
             fb.fill_rect(m_x - 4, 108, 2, 420, 0xFF38BDF8U);
             fb.fill_rect(fb.width() - m_x + 2, 108, 2, 420, 0xFF38BDF8U);

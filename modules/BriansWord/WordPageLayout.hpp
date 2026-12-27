@@ -8,6 +8,15 @@
 
 namespace bos::word {
 
+struct WordDocumentStats {
+    size_t word_count{0};
+    size_t char_count{0};
+    size_t paragraph_count{0};
+    size_t sentence_count{0};
+    size_t reading_time_minutes{0};
+    size_t reading_time_seconds{0};
+};
+
 enum class PageMarginPreset : uint8_t {
     Narrow = 0, // 0.5 in margins -> 88 cols
     Normal = 1, // 1.0 in margins -> 76 cols
@@ -40,6 +49,60 @@ struct PageLayoutConfig {
 
 class WordLayoutEngine {
 public:
+        [[nodiscard]] static WordDocumentStats compute_stats(std::string_view text) noexcept {
+        WordDocumentStats s{};
+        s.char_count = text.size();
+
+        bool in_word = false;
+        bool in_sentence = false;
+        for (size_t i = 0; i < text.size(); ++i) {
+            const unsigned char ch = static_cast<unsigned char>(text[i]);
+            if (std::isspace(ch)) {
+                in_word = false;
+            } else {
+                if (!in_word) {
+                    ++s.word_count;
+                    in_word = true;
+                }
+                if (ch == '.' || ch == '!' || ch == '?') {
+                    if (in_sentence) {
+                        ++s.sentence_count;
+                        in_sentence = false;
+                    }
+                } else if (std::isalnum(ch)) {
+                    in_sentence = true;
+                }
+            }
+        }
+        if (in_sentence) ++s.sentence_count;
+
+        size_t pos = 0;
+        bool in_para = false;
+        while (pos <= text.size()) {
+            const size_t nl = text.find('\n', pos);
+            std::string_view line = (nl == std::string_view::npos) ? text.substr(pos) : text.substr(pos, nl - pos);
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front()))) line.remove_prefix(1);
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.remove_suffix(1);
+
+            if (line.empty() || line == "---") {
+                in_para = false;
+            } else if (!in_para) {
+                ++s.paragraph_count;
+                in_para = true;
+            }
+            if (nl == std::string_view::npos) break;
+            pos = nl + 1;
+        }
+
+        if (s.word_count > 0) {
+            // 225 words per minute standard reading pace
+            const size_t total_sec = (s.word_count * 60 + 112) / 225;
+            s.reading_time_seconds = std::max<size_t>(1, total_sec);
+            s.reading_time_minutes = std::max<size_t>(1, (s.word_count + 224) / 225);
+        }
+        return s;
+    }
+
     [[nodiscard]] static std::vector<std::string> wrap_text(std::string_view text, size_t max_cols) {
         std::vector<std::string> out;
         if (max_cols == 0) max_cols = 76;
