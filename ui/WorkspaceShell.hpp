@@ -1206,6 +1206,53 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Background Color Picker & Gradient Presets ---
+    enum class SlideGradientPreset : uint8_t {
+        None          = 0,
+        CosmicIndigo  = 1,
+        SunsetHorizon = 2,
+        EmeraldAurora = 3,
+        MidnightSteel = 4
+    };
+
+    struct SlideBackgroundStyle {
+        bool has_override{false};
+        SlideGradientPreset gradient{SlideGradientPreset::None};
+        uint32_t top_argb{0xFF0F172AU};
+        uint32_t bottom_argb{0xFF0F172AU};
+    };
+
+    void set_slide_background_color(uint32_t argb) {
+        slide_backgrounds_[active_slide_idx_] = SlideBackgroundStyle{
+            true, SlideGradientPreset::None, argb, argb
+        };
+    }
+
+    void set_slide_gradient_preset(SlideGradientPreset preset) {
+        if (preset == SlideGradientPreset::None) {
+            slide_backgrounds_.erase(active_slide_idx_);
+            return;
+        }
+        uint32_t top = 0xFF1E1B4BU, bot = 0xFF0F172AU;
+        if (preset == SlideGradientPreset::SunsetHorizon) {
+            top = 0xFF7C2D12U; bot = 0xFF1E1B4BU;
+        } else if (preset == SlideGradientPreset::EmeraldAurora) {
+            top = 0xFF064E3BU; bot = 0xFF0F172AU;
+        } else if (preset == SlideGradientPreset::MidnightSteel) {
+            top = 0xFF1E293BU; bot = 0xFF020617U;
+        }
+        slide_backgrounds_[active_slide_idx_] = SlideBackgroundStyle{true, preset, top, bot};
+    }
+
+    void clear_slide_background_override() {
+        slide_backgrounds_.erase(active_slide_idx_);
+    }
+
+    [[nodiscard]] SlideBackgroundStyle slide_background_style() const {
+        const auto it = slide_backgrounds_.find(active_slide_idx_);
+        return (it != slide_backgrounds_.end()) ? it->second : SlideBackgroundStyle{};
+    }
+
     // --- BriansSlides Slide Layout Templates (Title, TwoColumn, FullChart) ---
     enum class SlideLayoutKind : uint8_t {
         Title     = 0,
@@ -1282,6 +1329,9 @@ public:
         if (auto cit = exported_slide_charts_.find(idx); cit != exported_slide_charts_.end()) {
             exported_slide_charts_[idx + 1] = cit->second;
         }
+        if (auto bit = slide_backgrounds_.find(idx); bit != slide_backgrounds_.end()) {
+            slide_backgrounds_[idx + 1] = bit->second;
+        }
         active_slide_idx_ = idx + 1;
         return true;
     }
@@ -1331,6 +1381,7 @@ public:
         swap_map_entry(slide_speaker_notes_, a, b);
         swap_map_entry(slide_transitions_, a, b);
         swap_map_entry(exported_slide_charts_, a, b);
+        swap_map_entry(slide_backgrounds_, a, b);
     }
 
     // --- BriansSlides Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) ---
@@ -2806,6 +2857,26 @@ public:
             if (ImGui::SmallButton("Layout: TwoColumn")) (void)apply_slide_layout_template(SlideLayoutKind::TwoColumn);
             ImGui::SameLine();
             if (ImGui::SmallButton("Layout: FullChart")) (void)apply_slide_layout_template(SlideLayoutKind::FullChart);
+            const auto cur_bg = slide_background_style();
+            float bg_rgb[3] = {
+                static_cast<float>((cur_bg.top_argb >> 16) & 0xFFU) / 255.0f,
+                static_cast<float>((cur_bg.top_argb >> 8) & 0xFFU) / 255.0f,
+                static_cast<float>(cur_bg.top_argb & 0xFFU) / 255.0f
+            };
+            if (ImGui::ColorEdit3("Slide BG", bg_rgb, ImGuiColorEditFlags_NoInputs)) {
+                const uint32_t r = static_cast<uint32_t>(std::clamp(bg_rgb[0], 0.0f, 1.0f) * 255.0f);
+                const uint32_t g = static_cast<uint32_t>(std::clamp(bg_rgb[1], 0.0f, 1.0f) * 255.0f);
+                const uint32_t b = static_cast<uint32_t>(std::clamp(bg_rgb[2], 0.0f, 1.0f) * 255.0f);
+                set_slide_background_color(0xFF000000U | (r << 16) | (g << 8) | b);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Gradient: Indigo")) set_slide_gradient_preset(SlideGradientPreset::CosmicIndigo);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Gradient: Sunset")) set_slide_gradient_preset(SlideGradientPreset::SunsetHorizon);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Gradient: Aurora")) set_slide_gradient_preset(SlideGradientPreset::EmeraldAurora);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset BG")) clear_slide_background_override();
             ImGui::SameLine();
             if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
             ImGui::SameLine();
@@ -3898,6 +3969,9 @@ private:
 private:
     std::unordered_map<size_t, MailPriority> mail_priorities_;
     MailPriorityFilter active_mail_priority_filter_{MailPriorityFilter::All};
+
+private:
+    std::unordered_map<size_t, SlideBackgroundStyle> slide_backgrounds_;
 };
 
 } // namespace bos::ui
