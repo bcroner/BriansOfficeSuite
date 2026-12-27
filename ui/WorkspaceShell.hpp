@@ -2805,6 +2805,13 @@ private:
 
 private:
     bos::slides::SlideThemeKind active_slide_theme_{bos::slides::SlideThemeKind::DarkNebula};
+
+private:
+    bool split_pane_enabled_{false};
+    ActiveApp secondary_app_{ActiveApp::Sheets};
+    bool command_palette_open_{false};
+    std::array<char, 128> command_palette_buf_{};
+    std::vector<PaletteCommand> filtered_palette_cmds_;
 };
 
 } // namespace bos::ui

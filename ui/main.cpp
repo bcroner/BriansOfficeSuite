@@ -37,9 +37,9 @@ int main(int argc, char** argv) {
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
     auto& st = shell.workbook().active_sheet().store;
     st.set_string(0, 0, "Vehicle"); st.set_string(1, 0, "Payload");
-    st.set_string(0, 1, "Falcon");  st.set_numeric(1, 1, 120.0);
-    st.set_string(0, 2, "Falcon");  st.set_numeric(1, 2, 80.0);
-    st.set_string(0, 3, "Starship"); st.set_numeric(1, 3, 300.0);
+    st.set_string(0, 1, "Falcon");  st.set_number(1, 1, 120.0);
+    st.set_string(0, 2, "Falcon");  st.set_number(1, 2, 80.0);
+    st.set_string(0, 3, "Starship"); st.set_number(1, 3, 300.0);
 
     // SUM Pivot Table -> D1:E3 ("Falcon" -> 200, "Starship" -> 300)
     const size_t sum_groups = shell.generate_pivot_table({0, 0, 1, 3, 0, 1, bos::sheets::PivotAggOp::Sum, true, 3, 0});

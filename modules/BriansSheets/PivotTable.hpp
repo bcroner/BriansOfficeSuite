@@ -67,7 +67,7 @@ public:
             if (spec.op == PivotAggOp::Sum) res = acc.sum;
             else if (spec.op == PivotAggOp::Avg) res = (acc.count > 0) ? (acc.sum / static_cast<double>(acc.count)) : 0.0;
             else res = static_cast<double>(acc.count);
-            store.set_numeric(spec.dest_col + 1, out_r, res);
+            store.set_number(spec.dest_col + 1, out_r, res);
             ++out_r;
         }
         return groups.size();
