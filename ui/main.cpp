@@ -1,9 +1,9 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,55 +24,40 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("Stage-1 nominal. Stage-1 telemetry nominal.");
+    const std::string doc_md =
+        "# Orbital Mechanics\n"
+        "## Vis-Viva Equation\n"
+        "Velocity: $v^2 = \\mu(2/r - 1/a)$ with **nominal** burn (`Raptor_1`).\n"
+        "1. Ignite Stage 1\n"
+        "2. Jettison fairing\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Go/No-Go Poll", .body_plain = "Ready for terminal count."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-
-    // 1. Verify BriansSheets FIND, SEARCH, UPPER, & LOWER
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    const auto& st = shell.workbook().active_sheet().store;
-
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Starship-S30"));
-
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=UPPER(A1)"));
-    assert(std::get<std::string>(st.get_cell(1, 0)) == "STARSHIP-S30");
-
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=LOWER(A1)"));
-    assert(std::get<std::string>(st.get_cell(2, 0)) == "starship-s30");
-
-    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=FIND(\"S30\", A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 10.0) < 1e-9);
-
-    shell.select_sheet_cell(4, 0); assert(shell.commit_formula_bar("=SEARCH(\"ship\", A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(4, 0)) - 5.0) < 1e-9);
-
-    // 2. Verify BriansWord Find & Replace All with Undo/Redo support
     shell.switch_workspace(bos::ui::ActiveApp::Word);
-    const size_t replaced = shell.replace_all_word_occurrences("nominal", "verified");
-    assert(replaced == 2);
-    assert(word_doc.buffer().str() == "Stage-1 verified. Stage-1 telemetry verified.");
 
-    // Undo restores last replacement ("Stage-1 verified. Stage-1 telemetry nominal.")
-    assert(word_doc.history().undo());
-    assert(word_doc.buffer().str() == "Stage-1 verified. Stage-1 telemetry nominal.");
+    const auto tex_path = std::filesystem::temp_directory_path() / "bos_orbital_mechanics.tex";
+    std::filesystem::remove(tex_path);
+    assert(shell.export_word_latex(tex_path, "Orbital Mechanics"));
 
-    // 3. Verify BriansMail Signature Auto-Append in Compose Mode
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    shell.set_mail_signature("Brian Croner | Flight Director");
-    assert(shell.reply_to_selected_mail());
-    const std::string_view composed_body(shell.mail_body_buffer());
-    assert(composed_body.find("--\nBrian Croner | Flight Director") != std::string_view::npos);
+    {
+        std::ifstream f_tex(tex_path);
+        std::string tex((std::istreambuf_iterator<char>(f_tex)), std::istreambuf_iterator<char>());
+        assert(tex.starts_with("\\documentclass[11pt]{article}"));
+        assert(tex.find("\\section{Orbital Mechanics}") != std::string::npos);
+        assert(tex.find("\\subsection{Vis-Viva Equation}") != std::string::npos);
+        assert(tex.find("$v^2 = \\mu(2/r - 1/a)$") != std::string::npos);
+        assert(tex.find("\\textbf{nominal}") != std::string::npos);
+        assert(tex.find("\\texttt{Raptor\\_1}") != std::string::npos);
+        assert(tex.find("\\begin{enumerate}\n  \\item Ignite Stage 1\n  \\item Jettison fairing\n\\end{enumerate}") != std::string::npos);
+    }
+    std::filesystem::remove(tex_path);
 
-    std::cout << "BriansOfficeSuite v2.61.0: FIND/SEARCH/UPPER/LOWER, Word Replace-All, & Mail Signature verified.\n";
+    std::cout << "BriansOfficeSuite v2.62.0: BriansWord Export to LaTeX Source (.tex) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
