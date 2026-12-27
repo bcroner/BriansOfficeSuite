@@ -1,3 +1,4 @@
+#include "MathFormulaFunctions.hpp"
 #include "HtmlExporter.hpp"
 #include "LogicalFormulaFunctions.hpp"
 #include "TextFormulaFunctions.hpp"
@@ -314,6 +315,54 @@ public:
         Starred = 1,
         Sent    = 2
     };
+
+    // --- BriansMail Contact Address Book Auto-Complete ---
+    struct MailContact {
+        std::string name;
+        std::string email;
+    };
+
+    void add_mail_contact(std::string name, std::string email) {
+        for (auto& c : mail_contacts_) {
+            if (to_lower_copy(c.email) == to_lower_copy(email)) {
+                c.name = std::move(name);
+                return;
+            }
+        }
+        mail_contacts_.push_back(MailContact{std::move(name), std::move(email)});
+    }
+
+    [[nodiscard]] std::vector<MailContact> suggest_mail_recipients(std::string_view prefix) const {
+        const std::string q = to_lower_copy(prefix);
+        std::vector<MailContact> merged = mail_contacts_;
+
+        if (models_.mail_store) {
+            for (const auto* m : models_.mail_store->search("")) {
+                if (!m) continue;
+                for (const auto& addr : {m->from, m->to}) {
+                    if (addr.empty()) continue;
+                    const bool exists = std::any_of(merged.begin(), merged.end(), [&](const MailContact& c) {
+                        return to_lower_copy(c.email) == to_lower_copy(addr);
+                    });
+                    if (!exists) merged.push_back(MailContact{"", addr});
+                }
+            }
+        }
+
+        std::vector<MailContact> matches;
+        for (const auto& c : merged) {
+            if (q.empty() ||
+                to_lower_copy(c.email).find(q) != std::string::npos ||
+                to_lower_copy(c.name).find(q) != std::string::npos) {
+                matches.push_back(c);
+            }
+        }
+        return matches;
+    }
+
+    void apply_mail_recipient_suggestion(std::string_view email) {
+        copy_to_buf(mail_to_buf_, email);
+    }
 
     // --- BriansMail Unread / Read Status Toggle & Unread Badge Counter ---
     void set_mail_unread(size_t store_msg_index, bool unread) {
@@ -1834,6 +1883,13 @@ public:
     bool commit_formula_bar(std::string_view input) {
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto math_res = bos::sheets::MathFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                math_res.has_value()) {
+                models_.sheet_store->set_number(selected_col_, selected_row_, *math_res);
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto logic_res = bos::sheets::LogicalFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 logic_res.has_value()) {
                 if (std::holds_alternative<std::string>(*logic_res)) {
@@ -1847,7 +1903,12 @@ public:
             }
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
-                models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
+                const std::string up_in = to_upper_copy(input);
+                if (up_in.starts_with("=LEN(")) {
+                    models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
+                } else {
+                    models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
+                }
                 recalculate_cross_sheet_cascade();
                 sync_formula_bar_from_selection();
                 return true;

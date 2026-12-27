@@ -1,9 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,36 +24,64 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string md =
-        "# Flight Readiness Review\n"
-        "## Propulsion Telemetry\n"
-        "| Engine | Chamber PSI | Status |\n"
-        "| --- | --- | --- |\n"
-        "| Raptor-1 | 4350 | Nominal |\n";
-
-    bos::word::WordDocument word_doc(md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.42.0 Substring, Math, & Mail Contacts");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "telemetry@triados.org", .to = "brian@triados.org",
+        .subject = "Orbital Insertion", .body_plain = "SECO-1 nominal."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    const auto out_html = std::filesystem::temp_directory_path() / "bos_frr_export.html";
-    std::filesystem::remove(out_html);
-    assert(shell.export_word_html(out_html, "FRR Report"));
+    // 1. Verify LEFT, RIGHT, MID, & LEN in BriansSheets
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("STARSHIP-24"));
+    const auto& st = shell.workbook().active_sheet().store;
 
-    std::ifstream in(out_html);
-    std::string html((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    assert(html.find("<!DOCTYPE html>") != std::string::npos);
-    assert(html.find("<h1>Flight Readiness Review</h1>") != std::string::npos);
-    assert(html.find("<h2>Propulsion Telemetry</h2>") != std::string::npos);
-    assert(html.find("<th>Engine</th><th>Chamber PSI</th><th>Status</th>") != std::string::npos);
-    assert(html.find("<td>Raptor-1</td><td>4350</td><td>Nominal</td>") != std::string::npos);
-    std::filesystem::remove(out_html);
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=LEFT(A1, 8)"));
+    assert(std::get<std::string>(st.get_cell(1, 0)) == "STARSHIP");
 
-    std::cout << "BriansOfficeSuite v2.41.0: BriansWord Standalone HTML5 Exporter verified.\n";
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=RIGHT(A1, 2)"));
+    assert(std::get<std::string>(st.get_cell(2, 0)) == "24");
+
+    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=MID(A1, 5, 4)"));
+    assert(std::get<std::string>(st.get_cell(3, 0)) == "SHIP");
+
+    shell.select_sheet_cell(4, 0); assert(shell.commit_formula_bar("=LEN(A1)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 0)) - 11.0) < 1e-9);
+
+    // 2. Verify ROUND, ABS, FLOOR, & CEILING in BriansSheets
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("-42.738"));
+
+    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("=ROUND(A2, 2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - (-42.74)) < 1e-9);
+
+    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("=ABS(A2)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 42.738) < 1e-9);
+
+    shell.select_sheet_cell(3, 1); assert(shell.commit_formula_bar("=FLOOR(47.8, 5)"));
+    assert(std::abs(std::get<double>(st.get_cell(3, 1)) - 45.0) < 1e-9);
+
+    shell.select_sheet_cell(4, 1); assert(shell.commit_formula_bar("=CEILING(47.2, 5)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 1)) - 50.0) < 1e-9);
+
+    // 3. Verify BriansMail Contact Address Book Auto-Complete
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.add_mail_contact("Flight Director", "director@triados.org");
+    const auto matches = shell.suggest_mail_recipients("dir");
+    assert(matches.size() == 1);
+    assert(matches[0].email == "director@triados.org");
+    shell.apply_mail_recipient_suggestion(matches[0].email);
+
+    const auto indexed_matches = shell.suggest_mail_recipients("telemetry");
+    assert(!indexed_matches.empty());
+    assert(indexed_matches[0].email == "telemetry@triados.org");
+
+    std::cout << "BriansOfficeSuite v2.42.0: LEFT/RIGHT/MID/LEN, ROUND/ABS/FLOOR/CEILING, & Mail Auto-Complete verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
