@@ -137,6 +137,28 @@ public:
             return std::log(*x) / std::log(base);
         }
 
+        if ((fn == "DEGREES" || fn == "RADIANS") && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            constexpr double kPi = 3.14159265358979323846;
+            if (fn == "DEGREES") return (*x) * (180.0 / kPi);
+            return (*x) * (kPi / 180.0);
+        }
+
+        if ((fn == "ASIN" || fn == "ACOS" || fn == "ATAN") && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            if (fn == "ASIN") {
+                if (*x < -1.0 || *x > 1.0) return std::nullopt;
+                return std::asin(*x);
+            }
+            if (fn == "ACOS") {
+                if (*x < -1.0 || *x > 1.0) return std::nullopt;
+                return std::acos(*x);
+            }
+            return std::atan(*x);
+        }
+
         return std::nullopt;
     }
 

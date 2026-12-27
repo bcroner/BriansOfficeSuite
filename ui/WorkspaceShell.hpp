@@ -564,6 +564,21 @@ public:
         }
     }
 
+    // --- BriansMail Message Snooze / Follow-Up Reminder Tag ---
+    void snooze_mail_message(size_t store_msg_index, std::string reminder_label = "Tomorrow 09:00") {
+        snoozed_mail_reminders_[store_msg_index] = std::move(reminder_label);
+    }
+
+    void unsnooze_mail_message(size_t store_msg_index) {
+        snoozed_mail_reminders_.erase(store_msg_index);
+    }
+
+    [[nodiscard]] std::optional<std::string> mail_snooze_reminder(size_t store_msg_index) const {
+        const auto it = snoozed_mail_reminders_.find(store_msg_index);
+        if (it == snoozed_mail_reminders_.end()) return std::nullopt;
+        return it->second;
+    }
+
     // --- BriansMail Message Archive Folder (MailFolder::Archive) & Archive Toggle ---
     void toggle_mail_archived(size_t store_msg_index) {
         if (archived_mail_indices_.count(store_msg_index) > 0) {
@@ -3275,6 +3290,13 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton("Archive / Unarchive")) toggle_mail_archived(selected_mail_idx_);
             ImGui::SameLine();
+            if (ImGui::SmallButton("Snooze (Tomorrow 9 AM)")) snooze_mail_message(selected_mail_idx_, "Tomorrow 09:00");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear Snooze")) unsnooze_mail_message(selected_mail_idx_);
+            if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
+                ImGui::Text("Follow-Up Reminder: %s", snz->c_str());
+            }
+            ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
             ImGui::SameLine();
             if (ImGui::SmallButton("Insert Signature")) apply_mail_signature_to_compose();
@@ -3670,6 +3692,9 @@ public:
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
+                fb.draw_text(480, 128, "SNOOZED: " + snz->substr(0, 18), 0xFFF59E0BU, 1);
+            }
             const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
                                    : (active_mail_folder_ == MailFolder::Starred) ? "STARRED"
                                    : (active_mail_folder_ == MailFolder::Drafts) ? "DRAFTS" : (active_mail_folder_ == MailFolder::Archive) ? "ARCHIVE" : "SENT";
@@ -4305,6 +4330,9 @@ private:
 private:
     std::string slide_watermark_;
     std::array<char, 128> slide_watermark_buf_{};
+
+private:
+    std::unordered_map<size_t, std::string> snoozed_mail_reminders_;
 };
 
 } // namespace bos::ui

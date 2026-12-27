@@ -46,7 +46,7 @@
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
 * **Document Statistics HUD:** Real-time word count, character count, paragraph count, sentence count, and estimated reading time (`word_document_stats()`).
 * **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
-* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
+* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`), Clean XHTML Book Chapter (`export_word_xhtml()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
@@ -55,7 +55,7 @@
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
 * **Financial & Cash-Flow Functions:** `=NPV(rate, range)`, `=IRR(range, [guess])`, `=PMT(rate, nper, pv, [fv], [type])`, `=FV(...)`, `=PV(...)`, `=NPER(...)`, and `=RATE(...)`.
 * **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=INTERCEPT(y_range, x_range)`, `=RSQ(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
-* **Math, Rounding, Trig, & Log Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, `=ABS(x)`, `=ROUNDUP(x, digits)`, `=ROUNDDOWN(x, digits)`, `=CEILING(x, sig)`, `=FLOOR(x, sig)`, `=SIN(rad)`, `=COS(rad)`, `=TAN(rad)`, `=PI()`, `=EXP(x)`, `=LN(x)`, `=LOG10(x)`, and `=LOG(x, [base])`.
+* **Math, Rounding, Trig, & Log Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, `=ABS(x)`, `=ROUNDUP(x, digits)`, `=ROUNDDOWN(x, digits)`, `=CEILING(x, sig)`, `=FLOOR(x, sig)`, `=SIN(rad)`, `=COS(rad)`, `=TAN(rad)`, `=PI()`, `=EXP(x)`, `=LN(x)`, `=LOG10(x)`, and `=LOG(x, [base])`, `=DEGREES(rad)`, `=RADIANS(deg)`, `=ASIN(x)`, `=ACOS(x)`, and `=ATAN(x)`.
 * **Math, Power, & Remainder Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, and `=ABS(x)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
@@ -85,7 +85,7 @@
 * **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
 * **Slide Grid Overview / Thumbnail Strip Mode:** Toggle multi-slide thumbnail overview (`set_slide_overview_mode()`) to inspect and jump across slides.
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
-* **Slide Master Themes, Font Scales, Accent Colors, & Footers:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**), customize title/body font scales and accent colors, and configure deck-wide footer text & slide numbers (`set_slide_footer_text()`, `set_slide_numbers_visible()`).
+* **Slide Master Themes, Font Scales, Accent Colors, & Footers:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**), customize title/body font scales and accent colors, and configure deck-wide footer text & slide numbers (`set_slide_footer_text()`, `set_slide_numbers_visible()`), plus custom background watermark badges (`set_slide_watermark()`).
 * **Slide Master Themes, Font Scales, & Accent Colors:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**) and customize title/body font scales and accent colors (`set_slide_master_font_scales()`, `set_slide_master_accent_color()`).
 * **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
 * **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.
@@ -98,7 +98,7 @@
 
 * **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`, `Archive (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
 * **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, **`Sent`**, and **`Drafts`**, auto-save and resume drafts (`save_mail_draft()`, `load_mail_draft()`), toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
-* **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`).
+* **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`), and attach follow-up snooze reminders (`snooze_mail_message()`).
 * **Reply, Forward, & Signature Auto-Append:** Configure a persistent email signature (`set_mail_signature()`) that automatically appends when replying, forwarding, or composing.
 * **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.
 * **CC / BCC Recipients & Contact Auto-Complete:** Specify **To**, **CC**, and **BCC** recipients (`set_mail_cc_bcc()`) with persistent sent-message metadata.
