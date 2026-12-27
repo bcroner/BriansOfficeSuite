@@ -25,6 +25,8 @@
 #include "MailEngine.hpp"
 #include "MailNetClient.hpp"
 #include "TriadOSBackend.hpp"
+#include "SheetChart.hpp"
+#include "NativeFileDialog.hpp"
 
 #if __has_include(<SDL2/SDL.h>)
   #include <SDL2/SDL.h>
@@ -527,6 +529,14 @@ public:
             switch_workspace(static_cast<ActiveApp>(ev.app_index));
             return;
         }
+        if (ev.kind == TriadEventKind::PointerMove) {
+            (void)drag_selected_element_to(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
+            return;
+        }
+        if (ev.kind == TriadEventKind::PointerUp) {
+            end_element_drag();
+            return;
+        }
         if (ev.kind == TriadEventKind::NextSlide && models_.slide_deck) {
             if (active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
                 select_slide(active_slide_idx_ + 1);
@@ -553,6 +563,8 @@ public:
                     select_slide(active_slide_idx_ - 1);
                 } else if (nav > 0 && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
                     select_slide(active_slide_idx_ + 1);
+                } else {
+                    (void)select_slide_element_at(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
                 }
             } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
                 const size_t msg_cnt = models_.mail_store->search("").size();
@@ -658,6 +670,9 @@ public:
                     }
                 }
             }
+            if (has_active_chart_) {
+                fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
+            }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
             const auto& slide = models_.slide_deck->slides()[idx];
@@ -742,6 +757,12 @@ public:
                             break;
                         case SDLK_LEFT:
                             if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
+                            break;
+                        case SDLK_s:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) save_workspace_bos();
+                            break;
+                        case SDLK_o:
+                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_workspace_bos();
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
@@ -926,6 +947,13 @@ private:
     size_t active_slide_idx_{0};
     size_t word_caret_pos_{0};
     uint64_t triados_frame_counter_{0};
+    std::string last_bos_path_;
+    std::optional<size_t> selected_slide_element_;
+    bool dragging_slide_element_{false};
+    float drag_offset_x_{0.0f};
+    float drag_offset_y_{0.0f};
+    bos::sheets::SheetChartSpec active_chart_spec_{};
+    bool has_active_chart_{false};
     std::filesystem::path bdb_scan_dir_{"."};
     std::vector<bos::sheets::BDBFileEntry> bdb_files_;
     size_t selected_bdb_idx_{0};

@@ -11,6 +11,7 @@
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
 #include "TriadFont8x16.hpp"
+#include "SheetChart.hpp"
 
 #if defined(__TRIADOS__)
   #if __has_include(<triados/compositor.h>)
@@ -34,7 +35,9 @@ enum class TriadEventKind : uint8_t {
     CursorLeft    = 9,
     CursorRight   = 10,
     CursorUp      = 11,
-    CursorDown    = 12
+    CursorDown    = 12,
+    PointerMove   = 13,
+    PointerUp     = 14
 };
 
 struct TriadWindowEvent {
@@ -180,6 +183,55 @@ public:
             }
         }
         fill_rect(cx, cy, 2 * scale, static_cast<int32_t>(TriadFont8x16::kGlyphHeight) * scale, caret_argb);
+    }
+
+    void render_sheet_chart(const bos::sheets::SheetChartSpec& spec,
+                            const std::vector<bos::sheets::ChartPoint>& pts) noexcept {
+        const int32_t x = static_cast<int32_t>(spec.canvas_x);
+        const int32_t y = static_cast<int32_t>(spec.canvas_y);
+        const int32_t w = static_cast<int32_t>(spec.canvas_w);
+        const int32_t h = static_cast<int32_t>(spec.canvas_h);
+
+        fill_rect(x, y, w, h, 0xFF0D1F18U);
+        stroke_rect(x, y, w, h, 0xFF34D399U);
+        draw_text(x + 12, y + 8, spec.title, 0xFFA7F3D0U, 1);
+
+        if (pts.empty()) return;
+
+        const int32_t plot_x0 = x + 24;
+        const int32_t plot_y0 = y + 34;
+        const int32_t plot_w = std::max<int32_t>(20, w - 48);
+        const int32_t plot_h = std::max<int32_t>(20, h - 58);
+
+        // X/Y axes
+        draw_line(plot_x0, plot_y0 + plot_h, plot_x0 + plot_w, plot_y0 + plot_h, 0xFF6EE7B7U);
+        draw_line(plot_x0, plot_y0, plot_x0, plot_y0 + plot_h, 0xFF6EE7B7U);
+
+        const int32_t n = static_cast<int32_t>(pts.size());
+        const int32_t step_x = std::max<int32_t>(12, plot_w / std::max<int32_t>(1, n));
+
+        int32_t prev_px = 0;
+        int32_t prev_py = 0;
+        for (int32_t i = 0; i < n; ++i) {
+            const int32_t bar_h = static_cast<int32_t>(pts[i].norm_y * static_cast<float>(plot_h - 8));
+            const int32_t bx = plot_x0 + 8 + i * step_x;
+            const int32_t by = plot_y0 + plot_h - bar_h;
+
+            if (spec.kind == bos::sheets::ChartKind::Bar) {
+                const int32_t bw = std::max<int32_t>(8, step_x - 12);
+                fill_rect(bx, by, bw, bar_h, 0xFF10B981U);
+                stroke_rect(bx, by, bw, bar_h, 0xFFA7F3D0U);
+            } else {
+                const int32_t cx = bx + step_x / 4;
+                fill_rect(cx - 3, by - 3, 6, 6, 0xFF00E5FFU);
+                if (i > 0) {
+                    draw_line(prev_px, prev_py, cx, by, 0xFF00E5FFU);
+                }
+                prev_px = cx;
+                prev_py = by;
+            }
+            draw_text(bx, plot_y0 + plot_h + 4, pts[i].label, 0xFFD1FAE5U, 1);
+        }
     }
 
     void render_slide_vectors(const bos::slides::Slide& slide) noexcept {
