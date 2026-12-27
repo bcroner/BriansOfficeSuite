@@ -363,8 +363,70 @@ public:
     enum class MailFolder : uint8_t {
         Inbox   = 0,
         Starred = 1,
-        Sent    = 2
+        Sent    = 2,
+        Drafts  = 3
     };
+
+    // --- BriansMail Drafts Folder & Auto-Save Drafts ---
+    struct MailDraft {
+        uint64_t id{0};
+        std::string to;
+        std::string subject;
+        std::string body;
+    };
+
+    size_t save_mail_draft() {
+        const std::string to_str(mail_to_buf_.data());
+        const std::string subj_str(mail_subj_buf_.data());
+        const std::string body_str(mail_body_buf_.data());
+        if (to_str.empty() && subj_str.empty() && body_str.empty()) {
+            return mail_drafts_.size();
+        }
+
+        if (active_draft_id_ != 0) {
+            for (size_t i = 0; i < mail_drafts_.size(); ++i) {
+                if (mail_drafts_[i].id == active_draft_id_) {
+                    mail_drafts_[i].to = to_str;
+                    mail_drafts_[i].subject = subj_str;
+                    mail_drafts_[i].body = body_str;
+                    return i;
+                }
+            }
+        }
+
+        const uint64_t new_id = next_draft_id_++;
+        active_draft_id_ = new_id;
+        mail_drafts_.push_back(MailDraft{new_id, to_str, subj_str, body_str});
+        return mail_drafts_.size() - 1;
+    }
+
+    bool load_mail_draft(size_t draft_idx) {
+        if (draft_idx >= mail_drafts_.size()) return false;
+        const auto& d = mail_drafts_[draft_idx];
+        active_draft_id_ = d.id;
+        compose_mode_ = true;
+        copy_to_buf(mail_to_buf_, d.to);
+        copy_to_buf(mail_subj_buf_, d.subject);
+        copy_to_buf(mail_body_buf_, d.body);
+        return true;
+    }
+
+    bool delete_mail_draft(size_t draft_idx) {
+        if (draft_idx >= mail_drafts_.size()) return false;
+        if (mail_drafts_[draft_idx].id == active_draft_id_) {
+            active_draft_id_ = 0;
+        }
+        mail_drafts_.erase(mail_drafts_.begin() + static_cast<std::ptrdiff_t>(draft_idx));
+        return true;
+    }
+
+    [[nodiscard]] const std::vector<MailDraft>& mail_drafts() const noexcept {
+        return mail_drafts_;
+    }
+
+    [[nodiscard]] size_t mail_drafts_count() const noexcept {
+        return mail_drafts_.size();
+    }
 
     // --- BriansMail Reply / Forward Thread Pre-Fill ---
     bool reply_to_selected_mail() {
@@ -539,7 +601,7 @@ public:
 
     [[nodiscard]] std::vector<const bos::mail::MailMessage*> filtered_mail_messages() const {
         std::vector<const bos::mail::MailMessage*> out;
-        if (!models_.mail_store) return out;
+        if (!models_.mail_store || active_mail_folder_ == MailFolder::Drafts) return out;
 
         const auto all_msgs = models_.mail_store->search(mail_search_buf_.data());
         const std::string self_addr = to_lower_copy(mail_from_buf_.data());
@@ -2623,6 +2685,10 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton("Sent")) set_mail_folder(MailFolder::Sent);
             ImGui::SameLine();
+            if (ImGui::SmallButton("Drafts")) set_mail_folder(MailFolder::Drafts);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
+            ImGui::SameLine();
             if (ImGui::SmallButton("Toggle Star")) toggle_mail_starred(selected_mail_idx_);
             ImGui::SameLine();
             if (ImGui::SmallButton("Toggle Read/Unread")) toggle_mail_unread(selected_mail_idx_);
@@ -2991,7 +3057,8 @@ public:
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
-                                   : (active_mail_folder_ == MailFolder::Starred) ? "STARRED" : "SENT";
+                                   : (active_mail_folder_ == MailFolder::Starred) ? "STARRED"
+                                   : (active_mail_folder_ == MailFolder::Drafts) ? "DRAFTS" : "SENT";
             fb.draw_text(40, 72, std::string("FOLDER: ") + folder_lbl + " (" + std::to_string(filtered_mail_messages().size()) + " | " + std::to_string(unread_mail_count(active_mail_folder_)) + " UNREAD)", 0xFFFBBF24U, 1);
             fb.draw_text(28, 60, "Search: " + std::string(mail_search_buf_.data()), 0xFF93C5FDU, 1);
             const auto msgs = filtered_mail_messages();
