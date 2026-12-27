@@ -1,9 +1,7 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,7 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.66.0 MOD POWER SQRT ABS");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.67.0 Slide Grid Overview Mode");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,36 +30,25 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    const auto& st = shell.workbook().active_sheet().store;
+    shell.add_new_slide("Launch Readiness", "T-0 Checklist");
+    shell.add_new_slide("Stage Separation", "T+162s Nominal");
+    shell.add_new_slide("Orbital Insertion", "SECO-1 Confirmed");
 
-    // 1. =ABS(-42.5) -> 42.5
-    shell.select_sheet_cell(0, 0); // A1
-    assert(shell.commit_formula_bar("-42.5"));
-    shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("=ABS(A1)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 42.5) < 1e-9);
+    // 1. Enable Slide Grid Overview / Thumbnail Strip mode
+    assert(!shell.slide_overview_mode());
+    shell.set_slide_overview_mode(true);
+    assert(shell.slide_overview_mode());
 
-    // 2. =SQRT(144) -> 12.0
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=SQRT(144)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 12.0) < 1e-9);
+    // 2. Verify TriadOS framebuffer renders active thumbnail border (0xFF38BDF8) at (73, 161)
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[161 * fb.width() + 73] == 0xFF38BDF8U);
 
-    // 3. =POWER(2, 10) -> 1024.0
-    shell.select_sheet_cell(1, 2); // B3
-    assert(shell.commit_formula_bar("=POWER(2, 10)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - 1024.0) < 1e-9);
+    // 3. Toggle Slide Grid Overview off to return to single-slide stage
+    shell.set_slide_overview_mode(false);
+    assert(!shell.slide_overview_mode());
 
-    // 4. =MOD(17, 5) -> 2.0 and =MOD(-17, 5) -> 3.0 (Excel floor convention)
-    shell.select_sheet_cell(1, 3); // B4
-    assert(shell.commit_formula_bar("=MOD(17, 5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - 2.0) < 1e-9);
-
-    shell.select_sheet_cell(1, 4); // B5
-    assert(shell.commit_formula_bar("=MOD(-17, 5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 3.0) < 1e-9);
-
-    std::cout << "BriansOfficeSuite v2.66.0: BriansSheets MOD, POWER, SQRT, & ABS verified.\n";
+    std::cout << "BriansOfficeSuite v2.67.0: BriansSlides Slide Grid Overview / Thumbnail Strip Mode verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

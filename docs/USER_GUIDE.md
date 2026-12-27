@@ -54,6 +54,7 @@
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
 * **Financial & Cash-Flow Functions:** `=NPV(rate, range)`, `=IRR(range, [guess])`, `=PMT(rate, nper, pv, [fv], [type])`, `=FV(...)`, `=PV(...)`, `=NPER(...)`, and `=RATE(...)`.
 * **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=INTERCEPT(y_range, x_range)`, `=RSQ(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
+* **Math, Power, & Remainder Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, and `=ABS(x)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
 * **Cross-Table Lookups:**
@@ -80,6 +81,7 @@
 ## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
 * **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
+* **Slide Grid Overview / Thumbnail Strip Mode:** Toggle multi-slide thumbnail overview (`set_slide_overview_mode()`) to inspect and jump across slides.
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
 * **Slide Master Themes, Font Scales, Accent Colors, & Footers:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**), customize title/body font scales and accent colors, and configure deck-wide footer text & slide numbers (`set_slide_footer_text()`, `set_slide_numbers_visible()`).
 * **Slide Master Themes, Font Scales, & Accent Colors:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**) and customize title/body font scales and accent colors (`set_slide_master_font_scales()`, `set_slide_master_accent_color()`).

@@ -1325,6 +1325,15 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Grid Overview / Thumbnail Strip Mode ---
+    void set_slide_overview_mode(bool enabled) noexcept {
+        slide_overview_mode_ = enabled;
+    }
+
+    [[nodiscard]] bool slide_overview_mode() const noexcept {
+        return slide_overview_mode_;
+    }
+
     // --- BriansSlides Slide Master Footer Text & Slide Number Toggle ---
     void set_slide_footer_text(std::string footer) {
         slide_footer_text_ = std::move(footer);
@@ -3070,6 +3079,20 @@ public:
             bool sn_vis = show_slide_numbers_;
             if (ImGui::Checkbox("Show Slide Numbers", &sn_vis)) set_slide_numbers_visible(sn_vis);
             ImGui::SameLine();
+            bool ov_on = slide_overview_mode_;
+            if (ImGui::Checkbox("Slide Grid Overview", &ov_on)) set_slide_overview_mode(ov_on);
+            if (slide_overview_mode_ && models_.slide_deck) {
+                const auto& sls = models_.slide_deck->slides();
+                for (size_t ti = 0; ti < sls.size(); ++ti) {
+                    if (ti > 0 && (ti % 4) != 0) ImGui::SameLine();
+                    const std::string thumb_lbl = "#" + std::to_string(ti + 1) + " " + sls[ti].title + "##thumb_" + std::to_string(ti);
+                    if (ImGui::Button(thumb_lbl.c_str(), ImVec2(170.0f, 44.0f))) {
+                        active_slide_idx_ = ti;
+                        slide_overview_mode_ = false;
+                    }
+                }
+            }
+            ImGui::SameLine();
             if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
             ImGui::SameLine();
             if (ImGui::SmallButton("Move Down")) (void)move_active_slide_down();
@@ -4181,6 +4204,9 @@ private:
     std::array<char, 256> mail_cc_buf_{};
     std::array<char, 256> mail_bcc_buf_{};
     std::unordered_map<size_t, MailCcBccRecord> mail_cc_bcc_map_;
+
+private:
+    bool slide_overview_mode_{false};
 };
 
 } // namespace bos::ui
