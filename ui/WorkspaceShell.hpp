@@ -192,6 +192,142 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- Unified Global Search (Cmd+Shift+F) Across Word, Sheets, Slides, & Mail ---
+    struct GlobalSearchHit {
+        ActiveApp app{ActiveApp::Word};
+        std::string app_badge;
+        std::string location;
+        std::string snippet;
+        size_t primary_index{0};
+        uint32_t secondary_col{0};
+        size_t tertiary_row{0};
+    };
+
+    void open_global_search(std::string_view initial_query = "") {
+        global_search_open_ = true;
+        if (!initial_query.empty()) {
+            copy_to_buf(global_search_buf_, initial_query);
+        }
+        refresh_global_search_results();
+    }
+
+    void close_global_search() noexcept {
+        global_search_open_ = false;
+    }
+
+    [[nodiscard]] bool is_global_search_open() const noexcept {
+        return global_search_open_;
+    }
+
+    [[nodiscard]] std::vector<GlobalSearchHit> search_all_apps(std::string_view query, size_t max_hits = 32) const {
+        std::vector<GlobalSearchHit> hits;
+        if (query.empty()) return hits;
+
+        const std::string q_low = to_lower_copy(query);
+
+        if (models_.word_doc) {
+            const std::string text = models_.word_doc->buffer().str();
+            const std::string t_low = to_lower_copy(text);
+            size_t pos = t_low.find(q_low);
+            if (pos != std::string::npos) {
+                const size_t snip_start = (pos > 16) ? (pos - 16) : 0;
+                const size_t snip_len = std::min<size_t>(48, text.size() - snip_start);
+                hits.push_back({
+                    ActiveApp::Word,
+                    "WORD",
+                    "Offset " + std::to_string(pos),
+                    text.substr(snip_start, snip_len),
+                    pos, 0, 0
+                });
+            }
+        }
+
+        for (size_t s_idx = 0; s_idx < workbook_.sheet_count() && hits.size() < max_hits; ++s_idx) {
+            const auto& tab = workbook_.sheets()[s_idx];
+            for (size_t r = 0; r < 128 && hits.size() < max_hits; ++r) {
+                for (uint32_t c = 0; c < 32 && hits.size() < max_hits; ++c) {
+                    std::string cell_txt = inspect_workbook_cell_text(s_idx, c, r);
+                    if (cell_txt.empty()) {
+                        const auto v = tab.store.get_cell(c, r);
+                        if (std::holds_alternative<double>(v)) {
+                            cell_txt = format_sheet_cell_display(s_idx, c, r);
+                        }
+                    }
+                    if (!cell_txt.empty() && to_lower_copy(cell_txt).find(q_low) != std::string::npos) {
+                        hits.push_back({
+                            ActiveApp::Sheets,
+                            "SHEETS",
+                            tab.name + "!" + format_cell_coord(c, r),
+                            cell_txt,
+                            s_idx, c, r
+                        });
+                    }
+                }
+            }
+        }
+
+        if (models_.slide_deck) {
+            const auto& slides = models_.slide_deck->slides();
+            for (size_t i = 0; i < slides.size() && hits.size() < max_hits; ++i) {
+                std::string notes_txt;
+                auto nit = slide_speaker_notes_.find(i);
+                if (nit != slide_speaker_notes_.end()) notes_txt = nit->second;
+
+                const std::string combined = slides[i].title + " " + slides[i].body + " " + notes_txt;
+                if (to_lower_copy(combined).find(q_low) != std::string::npos) {
+                    hits.push_back({
+                        ActiveApp::Slides,
+                        "SLIDES",
+                        "Slide " + std::to_string(i + 1) + ": " + slides[i].title,
+                        slides[i].body.empty() ? notes_txt : slides[i].body,
+                        i, 0, 0
+                    });
+                }
+            }
+        }
+
+        if (models_.mail_store) {
+            const auto& msgs = models_.mail_store->messages();
+            for (size_t i = 0; i < msgs.size() && hits.size() < max_hits; ++i) {
+                const std::string combined = msgs[i].from + " " + msgs[i].subject + " " + msgs[i].body_plain;
+                if (to_lower_copy(combined).find(q_low) != std::string::npos) {
+                    hits.push_back({
+                        ActiveApp::Mail,
+                        "MAIL",
+                        msgs[i].subject,
+                        msgs[i].from + " - " + msgs[i].body_plain.substr(0, 40),
+                        i, 0, 0
+                    });
+                }
+            }
+        }
+
+        return hits;
+    }
+
+    void refresh_global_search_results() {
+        global_search_hits_ = search_all_apps(global_search_buf_.data());
+    }
+
+    [[nodiscard]] const std::vector<GlobalSearchHit>& global_search_results() const noexcept {
+        return global_search_hits_;
+    }
+
+    void jump_to_global_hit(const GlobalSearchHit& hit) {
+        switch_workspace(hit.app);
+        if (hit.app == ActiveApp::Word && models_.word_doc) {
+            word_caret_pos_ = std::min(hit.primary_index, models_.word_doc->buffer().str().size());
+        } else if (hit.app == ActiveApp::Sheets) {
+            (void)select_sheet_tab(hit.primary_index);
+            select_sheet_cell(hit.secondary_col, hit.tertiary_row);
+        } else if (hit.app == ActiveApp::Slides) {
+            select_slide_with_transition(hit.primary_index);
+        } else if (hit.app == ActiveApp::Mail) {
+            selected_mail_idx_ = hit.primary_index;
+        }
+        close_global_search();
+    }
+
     // --- BriansMail Attachment Packing & Extraction (.bos / IGDC Encrypted Vault) ---
     bool attach_file_to_mail(uint64_t message_id,
                              const std::filesystem::path& filepath,
@@ -1953,6 +2089,17 @@ public:
                 }
             }
         }
+                if (global_search_open_) {
+            fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
+            fb.stroke_rect(220, 120, 840, 320, 0xFF38BDF8U);
+            fb.draw_text(240, 134, std::string("GLOBAL SEARCH: ") + global_search_buf_.data(), 0xFF7DD3FCU, 1);
+            for (size_t i = 0; i < std::min<size_t>(6, global_search_hits_.size()); ++i) {
+                const auto& h = global_search_hits_[i];
+                const int32_t hy = 166 + static_cast<int32_t>(i) * 38;
+                fb.fill_rect(236, hy, 808, 30, 0xFF1E293BU);
+                fb.draw_text(246, hy + 7, "[" + h.app_badge + "] " + h.location + " -> " + h.snippet, 0xFFF8FAFCU, 1);
+            }
+        }
         return fb;
     }
 
@@ -2370,6 +2517,18 @@ private:
     uint32_t rehearsal_interval_ms_{3000};
     uint32_t rehearsal_accum_ms_{0};
     std::unordered_map<size_t, uint32_t> rehearsal_recorded_ms_;
+
+private:
+    [[nodiscard]] static std::string to_lower_copy(std::string_view sv) {
+        std::string out(sv);
+        std::transform(out.begin(), out.end(), out.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return out;
+    }
+
+    bool global_search_open_{false};
+    std::array<char, 256> global_search_buf_{};
+    std::vector<GlobalSearchHit> global_search_hits_;
 };
 
 } // namespace bos::ui

@@ -1,5 +1,4 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
@@ -23,54 +22,50 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.21.0 Slide Transitions");
+    // 1. Seed matching "Hyperion" records across all four apps: Word, Sheets, Slides, & Mail
+    bos::word::WordDocument word_doc("Project Hyperion flight readiness review.");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
+    mail_store.add_message({"201", "flight@triados.org", "brian@triados.org", "Hyperion Telemetry", "2026-12-27T08:00:00Z", "Nominal chamber pressure."});
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    const size_t s2 = shell.add_sheet_tab("Telemetry");
+    assert(s2 == 1);
+    shell.select_sheet_cell(1, 2); // B3 on Telemetry
+    assert(shell.commit_formula_bar("Hyperion Stage 1"));
+
     shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Overview", "Suite summary");
+    shell.add_new_slide("Hyperion Propulsion", "Methalox stage details");
 
-    // 1. Add 3 slides with distinct transition effects (Fade, SlideLeft, Zoom)
-    shell.add_new_slide("Slide 1: Title", "Overview");
-    shell.add_new_slide("Slide 2: Architecture", "Zero-copy IPC");
-    shell.add_new_slide("Slide 3: Benchmarks", "SIMD speedups");
+    // 2. Execute Unified Global Search ("Hyperion") from BriansWord -> expects 4 hits across all 4 apps
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.open_global_search("Hyperion");
+    assert(shell.is_global_search_open());
 
-    shell.set_slide_transition(0, bos::slides::TransitionEffect::Fade, 400);
-    shell.set_slide_transition(1, bos::slides::TransitionEffect::SlideLeft, 400);
-    shell.set_slide_transition(2, bos::slides::TransitionEffect::Zoom, 400);
+    const auto& hits = shell.global_search_results();
+    assert(hits.size() == 4);
+    assert(hits[0].app_badge == "WORD");
+    assert(hits[1].app_badge == "SHEETS" && hits[1].location == "Telemetry!B3");
+    assert(hits[2].app_badge == "SLIDES");
+    assert(hits[3].app_badge == "MAIL");
 
-    // 2. Trigger SlideLeft transition on Slide 1 and verify smoothstep midpoint & completion
-    shell.select_slide_with_transition(1);
-    assert(shell.slide_animator().is_animating());
-    assert(shell.slide_animator().compute_offset_x(1200) == 1200);
+    // Verify TriadOS framebuffer draws the Global Search overlay card (0xFF0F172A) at (230, 130)
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[130 * fb.width() + 230] == 0xFF0F172AU);
 
-    shell.advance_slide_animation_ms(200); // Halfway (smoothstep(0.5) == 0.5)
-    assert(shell.slide_animator().compute_offset_x(1200) == 600);
+    // 3. Jump directly to the SHEETS hit -> switches app to Sheets, tab to Telemetry, & cell to B3
+    shell.jump_to_global_hit(hits[1]);
+    assert(!shell.is_global_search_open());
+    assert(shell.active_app() == bos::ui::ActiveApp::Sheets);
+    assert(shell.workbook().active_index() == 1);
+    assert(shell.selected_cell_label() == "B3");
 
-    shell.advance_slide_animation_ms(200); // Complete (400 ms)
-    assert(!shell.slide_animator().is_animating());
-    assert(shell.slide_animator().compute_offset_x(1200) == 0);
-
-    // 3. Start Auto-Advance Rehearsal Mode (2000 ms per slide) from Slide 0
-    shell.select_slide(0);
-    shell.start_rehearsal_mode(2000);
-    assert(shell.is_rehearsal_mode_active());
-
-    assert(shell.tick_rehearsal(2000)); // Auto-advances Slide 0 -> Slide 1
-    assert(shell.recorded_rehearsal_ms(0) == 2000);
-
-    assert(shell.tick_rehearsal(2000)); // Auto-advances Slide 1 -> Slide 2 (triggers Zoom)
-    assert(std::abs(shell.slide_animator().compute_zoom_scale() - 0.5f) < 1e-5f);
-    shell.advance_slide_animation_ms(400);
-    assert(std::abs(shell.slide_animator().compute_zoom_scale() - 1.0f) < 1e-5f);
-
-    // Final slide finishes rehearsal cleanly
-    assert(!shell.tick_rehearsal(2000));
-    assert(!shell.is_rehearsal_mode_active());
-
-    std::cout << "BriansOfficeSuite v2.21.0: BriansSlides Transitions (Fade, SlideLeft, Zoom) & Rehearsal Mode verified.\n";
+    std::cout << "BriansOfficeSuite v2.22.0: Unified Global Search (Cmd+Shift+F) Across All Four Apps verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
