@@ -1426,10 +1426,6 @@ public:
         return std::string(mail_search_buf_.data());
     }
 
-    [[nodiscard]] std::vector<const bos::mail::MailMessage*> filtered_mail_messages() const {
-        if (!models_.mail_store) return {};
-        return models_.mail_store->search(mail_search_buf_.data());
-    }
 
     [[nodiscard]] std::vector<bos::mail::MailPreviewLine> render_selected_mail_preview() const {
         const auto msgs = filtered_mail_messages();
