@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 1.1.1 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 1.1.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -105,4 +105,12 @@ endif()
 
 if(imgui_FOUND)
     target_link_libraries(BriansOfficeSuite PRIVATE imgui::imgui)
+endif()
+
+# Standard CMake install targets for Homebrew / system packaging
+install(TARGETS bos-cli RUNTIME DESTINATION bin)
+if(APPLE AND BOS_BUILD_MACOS_BUNDLE)
+    install(TARGETS BriansOfficeSuite BUNDLE DESTINATION Applications)
+else()
+    install(TARGETS BriansOfficeSuite RUNTIME DESTINATION bin)
 endif()
