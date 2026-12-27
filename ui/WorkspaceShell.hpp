@@ -24,6 +24,7 @@
 #include "MermaidLayout.hpp"
 #include "MailEngine.hpp"
 #include "MailNetClient.hpp"
+#include "MailPreviewRenderer.hpp"
 #include "TriadOSBackend.hpp"
 #include "SheetChart.hpp"
 #include "NativeFileDialog.hpp"
@@ -178,6 +179,28 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- Live BriansMail Search Filter & HTML/Markdown Preview API ---
+    void set_mail_search_query(std::string_view query) {
+        copy_to_buf(mail_search_buf_, query);
+        selected_mail_idx_ = 0;
+    }
+
+    [[nodiscard]] std::string mail_search_query() const {
+        return std::string(mail_search_buf_.data());
+    }
+
+    [[nodiscard]] std::vector<const bos::mail::MailMessage*> filtered_mail_messages() const {
+        if (!models_.mail_store) return {};
+        return models_.mail_store->search(mail_search_buf_.data());
+    }
+
+    [[nodiscard]] std::vector<bos::mail::MailPreviewLine> render_selected_mail_preview() const {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return {};
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
     }
 
     // --- Multi-Sheet Workbook Tabs (Sheet1, Sheet2, + Add Sheet) ---
@@ -698,49 +721,53 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            if (ImGui::Button(compose_mode_ ? "Back to Inbox" : "+ Compose", ImVec2(120, 0))) {
-                compose_mode_ = !compose_mode_;
+            ImGui::SetNextItemWidth(340.0f);
+            if (ImGui::InputTextWithHint("##MailSearch", "Search subject, sender, or body...",
+                                         mail_search_buf_.data(), mail_search_buf_.size())) {
+                selected_mail_idx_ = 0;
             }
             ImGui::SameLine();
-            if (ImGui::Button("Sync IMAP (TLS)", ImVec2(130, 0))) {
-                sync_remote_inbox(mail_from_buf_.data(), "");
+            if (ImGui::Button("Clear", ImVec2(64, 0))) {
+                set_mail_search_query("");
             }
             ImGui::SameLine();
-            ImGui::Text("Status: %s", mail_status_buf_.data());
+            if (ImGui::Button("Fetch IMAP", ImVec2(105, 0))) {
+                fetch_imap_inbox();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Send SMTP", ImVec2(105, 0))) {
+                send_smtp_draft();
+            }
             ImGui::Separator();
 
-            if (compose_mode_) {
-                ImGui::InputText("IMAP Host", imap_host_buf_.data(), imap_host_buf_.size());
-                ImGui::InputText("SMTP Host", smtp_host_buf_.data(), smtp_host_buf_.size());
-                ImGui::InputText("From", mail_from_buf_.data(), mail_from_buf_.size());
-                ImGui::InputText("To", mail_to_buf_.data(), mail_to_buf_.size());
-                ImGui::InputText("Subject", mail_subj_buf_.data(), mail_subj_buf_.size());
-                ImGui::InputTextMultiline("Body", mail_body_buf_.data(), mail_body_buf_.size(), ImVec2(-1.0f, 260.0f));
-                if (ImGui::Button("Send via SMTP (TLS)", ImVec2(160, 0))) {
-                    if (send_composed_mail(true)) compose_mode_ = false;
+            const auto msgs = filtered_mail_messages();
+            ImGui::Columns(2, "MailSplitPane", true);
+            for (size_t i = 0; i < msgs.size(); ++i) {
+                std::string label = msgs[i]->from + " | " + msgs[i]->subject + "##msg" + std::to_string(i);
+                if (ImGui::Selectable(label.c_str(), selected_mail_idx_ == i)) {
+                    selected_mail_idx_ = i;
                 }
-                ImGui::SameLine();
-                if (ImGui::Button("Save Local (.bos)", ImVec2(150, 0))) {
-                    if (send_composed_mail(false)) compose_mode_ = false;
-                }
-            } else {
-                ImGui::Columns(2, "MailSplit");
-                auto hits = models_.mail_store->search("");
-                for (size_t i = 0; i < hits.size(); ++i) {
-                    if (ImGui::Selectable(hits[i]->subject.c_str(), selected_mail_idx_ == i)) {
-                        selected_mail_idx_ = i;
+            }
+            ImGui::NextColumn();
+            if (!msgs.empty()) {
+                const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+                ImGui::Text("From: %s", msgs[idx]->from.c_str());
+                ImGui::Text("Subject: %s", msgs[idx]->subject.c_str());
+                ImGui::Separator();
+                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
+                for (const auto& line : preview_lines) {
+                    if (line.kind == bos::mail::PreviewLineKind::Heading) {
+                        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "%s", line.text.c_str());
+                    } else if (line.kind == bos::mail::PreviewLineKind::Bullet) {
+                        ImGui::BulletText("%s", line.text.c_str() + 4);
+                    } else if (line.kind == bos::mail::PreviewLineKind::Quote) {
+                        ImGui::TextDisabled("%s", line.text.c_str());
+                    } else {
+                        ImGui::TextWrapped("%s", line.text.c_str());
                     }
                 }
-                ImGui::NextColumn();
-                if (selected_mail_idx_ < hits.size()) {
-                    ImGui::Text("From: %s", hits[selected_mail_idx_]->from.c_str());
-                    ImGui::Text("To: %s", hits[selected_mail_idx_]->to.c_str());
-                    ImGui::Text("Subject: %s", hits[selected_mail_idx_]->subject.c_str());
-                    ImGui::Separator();
-                    ImGui::TextWrapped("%s", hits[selected_mail_idx_]->body_plain.c_str());
-                }
-                ImGui::Columns(1);
             }
+            ImGui::Columns(1);
         }
 
         ImGui::End();
@@ -914,10 +941,22 @@ public:
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            auto msgs = models_.mail_store->search("");
+            fb.draw_text(28, 60, "Search: " + std::string(mail_search_buf_.data()), 0xFF93C5FDU, 1);
+            const auto msgs = filtered_mail_messages();
             for (size_t i = 0; i < std::min<size_t>(msgs.size(), 12); ++i) {
-                fb.draw_text(28, 72 + static_cast<int32_t>(i) * 28,
-                             msgs[i]->from + " - " + msgs[i]->subject, 0xFFFDE68AU, 1);
+                const int32_t ry = 88 + static_cast<int32_t>(i) * 28;
+                if (i == selected_mail_idx_) fb.fill_rect(24, ry - 2, 560, 24, 0xFF3B2F1EU);
+                fb.draw_text(28, ry, msgs[i]->from + " - " + msgs[i]->subject, 0xFFFDE68AU, 1);
+            }
+            if (!msgs.empty()) {
+                const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+                fb.stroke_rect(600, 84, 650, 680, 0xFF78350FU);
+                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
+                for (size_t l = 0; l < std::min<size_t>(lines.size(), 24); ++l) {
+                    const uint32_t col = (lines[l].kind == bos::mail::PreviewLineKind::Heading)
+                        ? 0xFF38BDF8U : 0xFFFEF3C7U;
+                    fb.draw_text(616, 98 + static_cast<int32_t>(l) * 22, lines[l].text, col, 1);
+                }
             }
         }
         return fb;
