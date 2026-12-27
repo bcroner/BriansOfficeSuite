@@ -1,3 +1,4 @@
+#include "FinancialFormulaFunctions.hpp"
 #include "StatFormulaFunctions.hpp"
 #include "WordPageLayout.hpp"
 #include "RtfExporter.hpp"
@@ -2325,6 +2326,13 @@ public:
         }
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto fin_res = bos::sheets::FinancialFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                fin_res.has_value()) {
+                models_.sheet_store->set_number(selected_col_, selected_row_, *fin_res);
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto stat_res = bos::sheets::StatFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 stat_res.has_value()) {
                 models_.sheet_store->set_number(selected_col_, selected_row_, *stat_res);
