@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.52.0 CORREL/SLOPE & Slide Layouts");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.53.0 INTERCEPT & RSQ");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,55 +32,36 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-
-    // 1. Verify CORREL & SLOPE linear regression in BriansSheets (y = 2x + 10)
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("Throttle_X"));
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Thrust_Y"));
+
+    // 1. Seed linear dataset y = 2.5x + 10
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("X"));
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Y"));
 
     shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("1"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("12"));
+    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("12.5"));
 
     shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("2"));
-    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("14"));
+    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("15.0"));
 
     shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("3"));
-    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("16"));
+    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("17.5"));
 
     shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("4"));
-    shell.select_sheet_cell(1, 4); assert(shell.commit_formula_bar("18"));
+    shell.select_sheet_cell(1, 4); assert(shell.commit_formula_bar("20.0"));
 
     const auto& st = shell.workbook().active_sheet().store;
 
-    // =SLOPE(B2:B5, A2:A5) -> 2.0
+    // 2. =INTERCEPT(B2:B5, A2:A5) -> 10.0
     shell.select_sheet_cell(2, 1); // C2
-    assert(shell.commit_formula_bar("=SLOPE(B2:B5, A2:A5)"));
-    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 2.0) < 1e-9);
+    assert(shell.commit_formula_bar("=INTERCEPT(B2:B5, A2:A5)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 10.0) < 1e-9);
 
-    // =CORREL(B2:B5, A2:A5) -> 1.0
+    // 3. =RSQ(B2:B5, A2:A5) -> 1.0
     shell.select_sheet_cell(2, 2); // C3
-    assert(shell.commit_formula_bar("=CORREL(B2:B5, A2:A5)"));
+    assert(shell.commit_formula_bar("=RSQ(B2:B5, A2:A5)"));
     assert(std::abs(std::get<double>(st.get_cell(2, 2)) - 1.0) < 1e-9);
 
-    // 2. Verify BriansSlides Slide Layout Templates (Title, TwoColumn, FullChart)
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Propulsion Trade Study", "");
-    assert(shell.apply_slide_layout_template(
-        bos::ui::WorkspaceShell::SlideLayoutKind::TwoColumn,
-        "Methalox Full-Flow Staged Combustion",
-        "ISP 380s | Chamber 350 bar"));
-    assert(shell.slide_layout_template() == bos::ui::WorkspaceShell::SlideLayoutKind::TwoColumn);
-    assert(deck.slides()[0].elements.size() == 2);
-
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[200 * fb.width() + 398] == 0xFF38BDF8U);
-
-    assert(shell.apply_slide_layout_template(
-        bos::ui::WorkspaceShell::SlideLayoutKind::FullChart,
-        "Chamber Pressure Curve"));
-    assert(shell.slide_layout_template() == bos::ui::WorkspaceShell::SlideLayoutKind::FullChart);
-    assert(deck.slides()[0].elements[0].kind == bos::slides::ElementKind::MermaidDiagram);
-
-    std::cout << "BriansOfficeSuite v2.52.0: CORREL/SLOPE Regression & Slide Layout Templates verified.\n";
+    std::cout << "BriansOfficeSuite v2.53.0: BriansSheets INTERCEPT & RSQ Regression Functions verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

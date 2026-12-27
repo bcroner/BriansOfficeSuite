@@ -123,7 +123,7 @@ public:
             return std::nullopt;
         }
 
-        if ((fn == "CORREL" || fn == "SLOPE") && args.size() == 2) {
+        if ((fn == "CORREL" || fn == "SLOPE" || fn == "INTERCEPT" || fn == "RSQ") && args.size() == 2) {
             const auto ys = collect_numbers(args, 0, 1, default_store, resolver);
             const auto xs = collect_numbers(args, 1, 2, default_store, resolver);
             if (ys.size() < 2 || ys.size() != xs.size()) return std::nullopt;
@@ -145,9 +145,13 @@ public:
                 s_yy += dy * dy;
             }
             if (s_xx < 1e-15) return std::nullopt;
-            if (fn == "SLOPE") return s_xy / s_xx;
+            const double slope = s_xy / s_xx;
+            if (fn == "SLOPE") return slope;
+            if (fn == "INTERCEPT") return mean_y - slope * mean_x;
             if (s_yy < 1e-15) return std::nullopt;
-            return s_xy / std::sqrt(s_xx * s_yy);
+            const double r = s_xy / std::sqrt(s_xx * s_yy);
+            if (fn == "RSQ") return r * r;
+            return r;
         }
 
         return std::nullopt;
