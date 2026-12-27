@@ -1,3 +1,4 @@
+#include "SlideMasterTheme.hpp"
 #include "CrashRecoveryDaemon.hpp"
 #include "SlideTransitions.hpp"
 #include "MailAttachmentVault.hpp"
@@ -435,6 +436,19 @@ public:
 
     bool open_mail_attachments_bos(const std::filesystem::path& filepath) {
         return read_doc_bos(filepath, mail_attachments_);
+    }
+
+    // --- BriansSlides Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) ---
+    void set_slide_master_theme(bos::slides::SlideThemeKind kind) noexcept {
+        active_slide_theme_ = kind;
+    }
+
+    [[nodiscard]] bos::slides::SlideThemeKind slide_master_theme() const noexcept {
+        return active_slide_theme_;
+    }
+
+    [[nodiscard]] bos::slides::SlideThemePalette slide_master_palette() const noexcept {
+        return bos::slides::SlideMasterThemeEngine::palette_for(active_slide_theme_);
     }
 
     // --- BriansSlides Transition Effects (Fade, SlideLeft, Zoom) & Auto-Advance Rehearsal ---
