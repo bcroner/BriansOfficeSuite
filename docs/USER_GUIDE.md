@@ -43,6 +43,7 @@
 * **Markdown Pipe-Table Insertion:** Click **Insert Table (3x3)** to insert formatted Markdown tables rendered as structured grids on the canvas.
 * **Live Document Statistics Bar:** Continuously displays **Word Count**, **Character Count** (with and without spaces), **Line Count**, and **Estimated Reading Time** (`~200 WPM`).
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
+* **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
 * **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
@@ -50,7 +51,7 @@
 ## 3. BriansSheets (SIMD Formulas, Multi-Sheet Lookups, Live Charts, & BriansDB SQL)
 
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
-* **Arithmetic & Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
+* **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
 * **Cross-Table Lookups:**
   * `=VLOOKUP(lookup_value, Catalog!A2:C10, col_index, [range_lookup])`
