@@ -456,32 +456,6 @@ public:
         if (needle.empty()) return false;
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            if (ImGui::Button("Insert Table (3x3)", ImVec2(145, 0))) {
-                (void)insert_word_table(2, 3);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
-                (void)export_word_to_pdf("BriansWord_Export.pdf");
-            }
-            const auto md_tables = parsed_word_tables();
-            for (size_t t = 0; t < md_tables.size(); ++t) {
-                const auto& tbl = md_tables[t];
-                const int cols = static_cast<int>(std::max<size_t>(1, tbl.headers.size()));
-                std::string tbl_id = "##WordPipeTbl" + std::to_string(t);
-                if (ImGui::BeginTable(tbl_id.c_str(), cols, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
-                    for (const auto& h : tbl.headers) ImGui::TableSetupColumn(h.c_str());
-                    ImGui::TableHeadersRow();
-                    for (const auto& r : tbl.rows) {
-                        ImGui::TableNextRow();
-                        for (int c = 0; c < cols; ++c) {
-                            ImGui::TableSetColumnIndex(c);
-                            const char* txt = (static_cast<size_t>(c) < r.size()) ? r[c].c_str() : "";
-                            ImGui::TextUnformatted(txt);
-                        }
-                    }
-                    ImGui::EndTable();
-                }
-            }
             const std::string text = models_.word_doc->buffer().str();
             const size_t search_from = (word_caret_pos_ < text.size()) ? word_caret_pos_ : 0;
             auto match = bos::core::FindReplaceEngine::find_next_text(text, needle, search_from);
@@ -1022,6 +996,32 @@ public:
         }
 
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            if (ImGui::Button("Insert Table (3x3)", ImVec2(145, 0))) {
+                (void)insert_word_table(2, 3);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
+                (void)export_word_to_pdf("BriansWord_Export.pdf");
+            }
+            const auto md_tables = parsed_word_tables();
+            for (size_t t = 0; t < md_tables.size(); ++t) {
+                const auto& tbl = md_tables[t];
+                const int cols = static_cast<int>(std::max<size_t>(1, tbl.headers.size()));
+                std::string tbl_id = "##WordPipeTbl" + std::to_string(t);
+                if (ImGui::BeginTable(tbl_id.c_str(), cols, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
+                    for (const auto& h : tbl.headers) ImGui::TableSetupColumn(h.c_str());
+                    ImGui::TableHeadersRow();
+                    for (const auto& r : tbl.rows) {
+                        ImGui::TableNextRow();
+                        for (int c = 0; c < cols; ++c) {
+                            ImGui::TableSetColumnIndex(c);
+                            const char* txt = (static_cast<size_t>(c) < r.size()) ? r[c].c_str() : "";
+                            ImGui::TextUnformatted(txt);
+                        }
+                    }
+                    ImGui::EndTable();
+                }
+            }
             if (ImGui::Button("Undo", ImVec2(80, 0))) word_undo();
             ImGui::SameLine();
             if (ImGui::Button("Redo", ImVec2(80, 0))) word_redo();
