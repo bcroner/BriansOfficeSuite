@@ -1233,6 +1233,30 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Font Size & Accent Color Customization ---
+    struct SlideMasterTypography {
+        uint8_t title_font_scale{2};
+        uint8_t body_font_scale{1};
+        uint32_t accent_argb{0xFF38BDF8U};
+    };
+
+    void set_slide_master_font_scales(uint8_t title_scale, uint8_t body_scale) noexcept {
+        slide_master_typo_.title_font_scale = std::clamp<uint8_t>(title_scale, 1, 4);
+        slide_master_typo_.body_font_scale  = std::clamp<uint8_t>(body_scale, 1, 3);
+    }
+
+    void set_slide_master_accent_color(uint32_t argb) noexcept {
+        slide_master_typo_.accent_argb = argb;
+    }
+
+    void reset_slide_master_typography() noexcept {
+        slide_master_typo_ = SlideMasterTypography{};
+    }
+
+    [[nodiscard]] SlideMasterTypography slide_master_typography() const noexcept {
+        return slide_master_typo_;
+    }
+
     // --- BriansSlides Slide Background Color Picker & Gradient Presets ---
     enum class SlideGradientPreset : uint8_t {
         None          = 0,
@@ -2911,6 +2935,15 @@ public:
             if (ImGui::SmallButton("Gradient: Aurora")) set_slide_gradient_preset(SlideGradientPreset::EmeraldAurora);
             ImGui::SameLine();
             if (ImGui::SmallButton("Reset BG")) clear_slide_background_override();
+            if (ImGui::SmallButton("Title Scale +")) set_slide_master_font_scales(static_cast<uint8_t>(slide_master_typo_.title_font_scale + 1), slide_master_typo_.body_font_scale);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Title Scale -")) set_slide_master_font_scales(static_cast<uint8_t>(slide_master_typo_.title_font_scale > 1 ? slide_master_typo_.title_font_scale - 1 : 1), slide_master_typo_.body_font_scale);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Accent: Emerald")) set_slide_master_accent_color(0xFF10B981U);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Accent: Amber")) set_slide_master_accent_color(0xFFF59E0BU);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset Master Style")) reset_slide_master_typography();
             ImGui::SameLine();
             if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
             ImGui::SameLine();

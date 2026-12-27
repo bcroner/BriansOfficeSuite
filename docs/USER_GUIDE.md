@@ -80,6 +80,7 @@
 
 * **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
+* **Slide Master Themes, Font Scales, & Accent Colors:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**) and customize title/body font scales and accent colors (`set_slide_master_font_scales()`, `set_slide_master_accent_color()`).
 * **Slide Master Themes:** Switch between **Dark Nebula**, **Solarized Light**, and **Blueprint** (cobalt CAD drafting grid) in one click.
 * **Slide Duplication & Reordering:** Use **Duplicate Slide**, **Move Up**, and **Move Down** (or `Cmd+K`) to clone and reorder slides while keeping speaker notes, transitions, and exported vector charts synchronized.
 * **Standalone HTML5 Slideshow Export:** Export any presentation deck (`export_slides_html()`) styled with your active Slide Master Theme, keyboard arrow navigation, and speaker notes.

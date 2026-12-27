@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -23,7 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.59.0 TRIM SUBSTITUTE REPLACE");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.60.0 Slide Master Typography & Accent");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -31,32 +30,32 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Orbital Telemetry Overview", "Stage 1 & Stage 2 Separation");
 
-    const auto& st = shell.workbook().active_sheet().store;
+    // 1. Default typography has title_font_scale == 2, body_font_scale == 1, accent == 0xFF38BDF8
+    const auto def_typo = shell.slide_master_typography();
+    assert(def_typo.title_font_scale == 2);
+    assert(def_typo.body_font_scale == 1);
+    assert(def_typo.accent_argb == 0xFF38BDF8U);
 
-    // 1. =TRIM(A1) -> collapses leading, trailing, and repeated internal spaces
-    shell.select_sheet_cell(0, 0); // A1
-    assert(shell.commit_formula_bar("   Falcon   Heavy   Block-5  "));
-    shell.select_sheet_cell(1, 0); // B1
-    assert(shell.commit_formula_bar("=TRIM(A1)"));
-    assert(std::get<std::string>(st.get_cell(1, 0)) == "Falcon Heavy Block-5");
+    // 2. Customize Title/Body font scales and set Emerald Accent Color (0xFF10B981)
+    shell.set_slide_master_font_scales(3, 2);
+    shell.set_slide_master_accent_color(0xFF10B981U);
 
-    // 2. =SUBSTITUTE(B1, "Heavy", "9") -> "Falcon 9 Block-5"
-    shell.select_sheet_cell(2, 0); // C1
-    assert(shell.commit_formula_bar("=SUBSTITUTE(B1, \"Heavy\", \"9\")"));
-    assert(std::get<std::string>(st.get_cell(2, 0)) == "Falcon 9 Block-5");
+    const auto custom_typo = shell.slide_master_typography();
+    assert(custom_typo.title_font_scale == 3);
+    assert(custom_typo.body_font_scale == 2);
+    assert(custom_typo.accent_argb == 0xFF10B981U);
 
-    // 3. =SUBSTITUTE("v1-v1-v1", "v1", "v2", 2) -> "v1-v2-v1" (2nd instance only)
-    shell.select_sheet_cell(3, 0); // D1
-    assert(shell.commit_formula_bar("=SUBSTITUTE(\"v1-v1-v1\", \"v1\", \"v2\", 2)"));
-    assert(std::get<std::string>(st.get_cell(3, 0)) == "v1-v2-v1");
+    // Verify TriadOS framebuffer renders custom Emerald accent rule at y = 149, x = 100
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[149 * fb.width() + 100] == 0xFF10B981U);
 
-    // 4. =REPLACE("B1058-A", 7, 1, "B") -> "B1058-B"
-    shell.select_sheet_cell(4, 0); // E1
-    assert(shell.commit_formula_bar("=REPLACE(\"B1058-A\", 7, 1, \"B\")"));
-    assert(std::get<std::string>(st.get_cell(4, 0)) == "B1058-B");
+    // 3. Reset restores default typography and accent color
+    shell.reset_slide_master_typography();
+    assert(shell.slide_master_typography().accent_argb == 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v2.59.0: BriansSheets TRIM, SUBSTITUTE, & REPLACE verified.\n";
+    std::cout << "BriansOfficeSuite v2.60.0: Slide Master Font Size & Accent Color Customization verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
