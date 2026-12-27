@@ -731,6 +731,17 @@ public:
         return exported_slide_charts_.find(slide_idx) != exported_slide_charts_.end();
     }
 
+    // --- BriansSheets Conditional Cell Formatting Rules ---
+    void add_conditional_format_rule(uint32_t col, size_t row, std::string op, std::string threshold, uint32_t bg_argb) {
+        cond_formats_.add_rule(workbook_.active_index(), col, row, std::move(op), std::move(threshold), bg_argb);
+    }
+
+    [[nodiscard]] std::optional<uint32_t> cell_conditional_bg_color(uint32_t col, size_t row) const {
+        if (!models_.sheet_store) return std::nullopt;
+        return cond_formats_.evaluate_cell_bg(
+            workbook_.active_index(), col, row, models_.sheet_store->get_cell(col, row));
+    }
+
     // --- BriansSheets Cell Data Validation & Dropdown List Constraints ---
     void set_cell_dropdown_validation(uint32_t col, size_t row, std::vector<std::string> allowed_items, bool case_sensitive = false) {
         cell_validation_.set_dropdown_list(workbook_.active_index(), col, row, std::move(allowed_items), case_sensitive);
