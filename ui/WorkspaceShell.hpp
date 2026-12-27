@@ -3784,6 +3784,10 @@ private:
 
 private:
     bos::word::PageLayoutConfig word_layout_{};
+
+private:
+    bool word_print_preview_{false};
+    size_t word_current_page_{0};
 };
 
 } // namespace bos::ui
