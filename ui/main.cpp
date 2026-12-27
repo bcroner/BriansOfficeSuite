@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("Report");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.27.0 XLOOKUP & VLOOKUP");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -32,44 +32,42 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // Advance Word caret to end of "Report" (6 chars)
-    for (int i = 0; i < 6; ++i) {
-        shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0, 0, 0});
-    }
+    // 1. Seed lookup table in A1:C4 (SKU | Component | Mass_kg)
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("SKU"));
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Component"));
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("Mass_kg"));
 
-    // 1. Enable Split-Pane Mode (Left = Word, Right = Sheets) -> Left pane focused initially
-    shell.enable_split_pane(bos::ui::ActiveApp::Word, bos::ui::ActiveApp::Sheets);
-    assert(shell.is_split_pane_enabled());
-    assert(!shell.is_right_pane_focused());
-    assert(shell.focused_split_app() == bos::ui::ActiveApp::Word);
+    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("ENG-01"));
+    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("Raptor Vac"));
+    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("1650"));
 
-    // Typing routes directly into Left Pane (BriansWord)
-    assert(shell.handle_split_pane_text_input(" + telemetry"));
-    assert(word_doc.buffer().str() == "Report + telemetry");
+    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("TNK-02"));
+    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("Cryo Dome"));
+    shell.select_sheet_cell(2, 2); assert(shell.commit_formula_bar("4200"));
 
-    // 2. Toggle focus (Tab) to Right Pane (BriansSheets) and type into cell B2
-    shell.toggle_split_pane_focus();
-    assert(shell.is_right_pane_focused());
-    assert(shell.focused_split_app() == bos::ui::ActiveApp::Sheets);
+    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("AVI-03"));
+    shell.select_sheet_cell(1, 3); assert(shell.commit_formula_bar("Flight Computer"));
+    shell.select_sheet_cell(2, 3); assert(shell.commit_formula_bar("45"));
 
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar(""));
-    assert(shell.handle_split_pane_text_input("42"));
-    assert(std::abs(std::get<double>(shell.workbook().active_sheet().store.get_cell(1, 1)) - 42.0) < 1e-9);
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // Render TriadOS framebuffer and verify emerald active-focus border (0xFF34D399) on Right Pane (x = 642, y = 56)
-    auto& fb_right = shell.render_triados_frame();
-    assert(fb_right.data()[56 * fb_right.width() + 642] == 0xFF34D399U);
+    // 2. Verify =VLOOKUP("TNK-02", A2:C4, 3, FALSE) -> 4200
+    shell.select_sheet_cell(4, 1); // E2
+    assert(shell.commit_formula_bar("=VLOOKUP(\"TNK-02\", A2:C4, 3, FALSE)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 1)) - 4200.0) < 1e-9);
 
-    // 3. Simulate mouse click on Left Pane (x = 200) -> switches focus back to Left Pane
-    shell.focus_split_pane_at_x(200, 1280);
-    assert(!shell.is_right_pane_focused());
-    assert(shell.focused_split_app() == bos::ui::ActiveApp::Word);
+    // 3. Verify =XLOOKUP("AVI-03", A2:A4, B2:B4, "Missing") -> "Flight Computer"
+    shell.select_sheet_cell(4, 2); // E3
+    assert(shell.commit_formula_bar("=XLOOKUP(\"AVI-03\", A2:A4, B2:B4, \"Missing\")"));
+    assert(std::get<std::string>(st.get_cell(4, 2)) == "Flight Computer");
 
-    auto& fb_left = shell.render_triados_frame();
-    assert(fb_left.data()[56 * fb_left.width() + 24] == 0xFF34D399U);
+    // 4. Verify =XLOOKUP("UNKNOWN", A2:A4, B2:B4, "Not Found") -> "Not Found" fallback
+    shell.select_sheet_cell(4, 3); // E4
+    assert(shell.commit_formula_bar("=XLOOKUP(\"UNKNOWN\", A2:A4, B2:B4, \"Not Found\")"));
+    assert(std::get<std::string>(st.get_cell(4, 3)) == "Not Found");
 
-    std::cout << "BriansOfficeSuite v2.26.0: Interactive Dual-Pane Focus Switching (Tab / Click) verified.\n";
+    std::cout << "BriansOfficeSuite v2.27.0: BriansSheets XLOOKUP & VLOOKUP Cross-Table Functions verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

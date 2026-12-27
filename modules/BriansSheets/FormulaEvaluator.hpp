@@ -1,3 +1,4 @@
+#include "LookupFunctions.hpp"
 #pragma once
 #include "ColumnStore.hpp"
 #include "BriansDBDriver.hpp"
