@@ -182,13 +182,13 @@ public:
         if (!target) return false;
         last_bos_path_ = target->string();
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            return models_.word_doc->save_to_bos(*target);
+            return models_.word_doc->save(*target);
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            return models_.slide_deck->save_to_bos(*target);
+            return models_.slide_deck->save(*target);
         }
         if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return models_.mail_store->save_to_bos(*target);
+            return models_.mail_store->save(*target);
         }
         return false;
     }
@@ -198,18 +198,18 @@ public:
         if (!target) return false;
         last_bos_path_ = target->string();
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            if (!models_.word_doc->load_from_bos(*target)) return false;
+            if (!models_.word_doc->load(*target)) return false;
             sync_word_buffer_from_model();
             return true;
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            if (!models_.slide_deck->load_from_bos(*target)) return false;
+            if (!models_.slide_deck->load(*target)) return false;
             active_slide_idx_ = 0;
             sync_slide_buffers_from_model();
             return true;
         }
         if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return models_.mail_store->load_from_bos(*target);
+            return models_.mail_store->load(*target);
         }
         return false;
     }

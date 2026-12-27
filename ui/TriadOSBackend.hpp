@@ -81,6 +81,23 @@ public:
         return 0;
     }
 
+    [[nodiscard]] static std::optional<size_t> hit_slide_element(
+        const bos::slides::Slide& slide,
+        float px,
+        float py) noexcept {
+        for (size_t i = slide.elements.size(); i > 0; --i) {
+            const size_t idx = i - 1;
+            const auto& el = slide.elements[idx];
+            const float w = (el.size.x > 1.0f) ? el.size.x : 220.0f;
+            const float h = (el.size.y > 1.0f) ? el.size.y : 120.0f;
+            if (px >= el.position.x && px <= (el.position.x + w) &&
+                py >= el.position.y && py <= (el.position.y + h)) {
+                return idx;
+            }
+        }
+        return std::nullopt;
+    }
+
     [[nodiscard]] static std::optional<size_t> hit_mail_row(int32_t px, int32_t py, size_t max_rows) noexcept {
         if (px < 28 || px > 620 || py < 72) return std::nullopt;
         const size_t idx = static_cast<size_t>((py - 72) / 28);
