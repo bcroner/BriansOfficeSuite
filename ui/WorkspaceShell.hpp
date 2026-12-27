@@ -177,18 +177,30 @@ public:
     }
 
     // --- Native .bos Container Save / Open Dialogs (Cmd+S / Cmd+O) ---
+    template <typename DocT>
+    static bool write_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
+        const std::filesystem::path* target = &target_path;
+        return bos::core::IGDCCodecBridge::write_bos_file(*target, doc.doc_type(), doc.serialize());
+    }
+
+    template <typename DocT>
+    static bool read_doc_bos(const std::filesystem::path& target_path, DocT& doc) {
+        const std::filesystem::path* target = &target_path;
+        return ([&]() { auto p = bos::core::IGDCCodecBridge::read_bos_file(*target); return p && doc.deserialize(*p); })();
+    }
+
     bool save_workspace_bos(std::string_view path_override = "") {
         auto target = bos::core::NativeFileDialog::save_bos_dialog("Workspace.bos", path_override);
         if (!target) return false;
         last_bos_path_ = target->string();
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            return models_.word_doc->save(*target);
+            return write_doc_bos(*target, *models_.word_doc);
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            return models_.slide_deck->save(*target);
+            return write_doc_bos(*target, *models_.slide_deck);
         }
         if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return models_.mail_store->save(*target);
+            return write_doc_bos(*target, *models_.mail_store);
         }
         return false;
     }
@@ -198,18 +210,18 @@ public:
         if (!target) return false;
         last_bos_path_ = target->string();
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            if (!models_.word_doc->load(*target)) return false;
+            if (!read_doc_bos(*target, *models_.word_doc)) return false;
             sync_word_buffer_from_model();
             return true;
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            if (!models_.slide_deck->load(*target)) return false;
+            if (!read_doc_bos(*target, *models_.slide_deck)) return false;
             active_slide_idx_ = 0;
             sync_slide_buffers_from_model();
             return true;
         }
         if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return models_.mail_store->load(*target);
+            return read_doc_bos(*target, *models_.mail_store);
         }
         return false;
     }
