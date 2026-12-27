@@ -209,10 +209,16 @@ public:
 
     bool write_autosave_snapshot() {
         bool ok = false;
-        if (models_.word_doc) ok |= recovery_daemon_.write_slot_snapshot("word", *models_.word_doc);
-        if (models_.sheet_store) ok |= recovery_daemon_.write_slot_snapshot("sheets", *models_.sheet_store);
-        if (models_.slide_deck) ok |= recovery_daemon_.write_slot_snapshot("slides", *models_.slide_deck);
-        if (models_.mail_store) ok |= recovery_daemon_.write_slot_snapshot("mail", *models_.mail_store);
+        if (models_.word_doc) {
+            ok |= recovery_daemon_.write_slot_with("word", [&](const auto& p) { return write_doc_bos(p, *models_.word_doc); });
+        }
+        ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) { return write_doc_bos(p, workbook_); });
+        if (models_.slide_deck) {
+            ok |= recovery_daemon_.write_slot_with("slides", [&](const auto& p) { return write_doc_bos(p, *models_.slide_deck); });
+        }
+        if (models_.mail_store) {
+            ok |= recovery_daemon_.write_slot_with("mail", [&](const auto& p) { return write_doc_bos(p, *models_.mail_store); });
+        }
         return ok;
     }
 
@@ -226,19 +232,22 @@ public:
     bool recover_from_crash_snapshot() {
         bool restored = false;
         if (models_.word_doc) {
-            restored |= recovery_daemon_.restore_slot_snapshot("word", *models_.word_doc);
-            sync_word_buffer_from_model();
+            if (recovery_daemon_.restore_slot_with("word", [&](const auto& p) { return read_doc_bos(p, *models_.word_doc); })) {
+                sync_word_buffer_from_model();
+                restored = true;
+            }
         }
-        if (models_.sheet_store) {
-            restored |= recovery_daemon_.restore_slot_snapshot("sheets", *models_.sheet_store);
+        if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) { return read_doc_bos(p, workbook_); })) {
+            models_.sheet_store = &workbook_.active_sheet().store;
             recalculate_cross_sheet_cascade();
             sync_formula_bar_from_selection();
+            restored = true;
         }
         if (models_.slide_deck) {
-            restored |= recovery_daemon_.restore_slot_snapshot("slides", *models_.slide_deck);
+            restored |= recovery_daemon_.restore_slot_with("slides", [&](const auto& p) { return read_doc_bos(p, *models_.slide_deck); });
         }
         if (models_.mail_store) {
-            restored |= recovery_daemon_.restore_slot_snapshot("mail", *models_.mail_store);
+            restored |= recovery_daemon_.restore_slot_with("mail", [&](const auto& p) { return read_doc_bos(p, *models_.mail_store); });
         }
         if (restored) {
             pending_crash_recovery_ = false;
@@ -2153,7 +2162,7 @@ public:
                 }
             }
         }
-                        if (pending_crash_recovery_) {
+                                if (pending_crash_recovery_) {
             ImGui::TextColored(ImVec4(0.98f, 0.75f, 0.14f, 1.0f),
                                "Crash Recovery: Unsaved .bos workspace snapshot detected!");
             ImGui::SameLine();
@@ -2167,7 +2176,7 @@ public:
             ImGui::Separator();
         }
 
-        if (global_search_open_) {
+if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
             fb.stroke_rect(220, 120, 840, 320, 0xFF38BDF8U);
             fb.draw_text(240, 134, std::string("GLOBAL SEARCH: ") + global_search_buf_.data(), 0xFF7DD3FCU, 1);

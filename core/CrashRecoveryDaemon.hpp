@@ -1,10 +1,10 @@
 #pragma once
-#include "DocumentBase.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -29,17 +29,9 @@ public:
         return base / ".briansofficesuite" / "recovery";
     }
 
-    void set_recovery_dir(std::filesystem::path dir) {
-        recovery_dir_ = std::move(dir);
-    }
-
-    [[nodiscard]] const std::filesystem::path& recovery_dir() const noexcept {
-        return recovery_dir_;
-    }
-
-    void set_interval_ms(uint32_t interval_ms) noexcept {
-        interval_ms_ = std::max<uint32_t>(500, interval_ms);
-    }
+    void set_recovery_dir(std::filesystem::path dir) { recovery_dir_ = std::move(dir); }
+    [[nodiscard]] const std::filesystem::path& recovery_dir() const noexcept { return recovery_dir_; }
+    void set_interval_ms(uint32_t interval_ms) noexcept { interval_ms_ = std::max<uint32_t>(500, interval_ms); }
 
     [[nodiscard]] bool has_unclean_shutdown_snapshot() const {
         std::error_code ec;
@@ -50,8 +42,8 @@ public:
         return recovery_dir_ / (std::string("recovery_") + std::string(slot_name) + ".bos");
     }
 
-    // Atomically writes an IGDC-compressed .bos recovery snapshot + marks session.lock active
-    bool write_slot_snapshot(std::string_view slot_name, const DocumentBase& doc) {
+    template <typename SaveFn>
+    bool write_slot_with(std::string_view slot_name, SaveFn&& save_fn) {
         if (recovery_dir_.empty()) return false;
         std::error_code ec;
         std::filesystem::create_directories(recovery_dir_, ec);
@@ -59,7 +51,7 @@ public:
         const auto target = slot_path(slot_name);
         const auto tmp_file = recovery_dir_ / (std::string("recovery_") + std::string(slot_name) + ".bos.tmp");
 
-        if (!doc.save_to_bos(tmp_file)) return false;
+        if (!save_fn(tmp_file)) return false;
         std::filesystem::rename(tmp_file, target, ec);
         if (ec) {
             std::filesystem::remove(target, ec);
@@ -69,21 +61,19 @@ public:
         }
 
         std::ofstream lock_out(recovery_dir_ / "session.lock", std::ios::trunc);
-        if (lock_out) {
-            lock_out << "active\n";
-        }
+        if (lock_out) lock_out << "active\n";
         ++snapshot_count_;
         return true;
     }
 
-    bool restore_slot_snapshot(std::string_view slot_name, DocumentBase& doc) const {
+    template <typename LoadFn>
+    bool restore_slot_with(std::string_view slot_name, LoadFn&& load_fn) const {
         const auto target = slot_path(slot_name);
         std::error_code ec;
         if (!std::filesystem::exists(target, ec)) return false;
-        return doc.load_from_bos(target);
+        return load_fn(target);
     }
 
-    // Advances auto-save timer; returns true when interval elapses and a snapshot sweep is due
     bool tick(uint32_t dt_ms) noexcept {
         if (!enabled_) return false;
         accum_ms_ += dt_ms;
@@ -97,11 +87,6 @@ public:
     void mark_clean_shutdown() const {
         std::error_code ec;
         std::filesystem::remove(recovery_dir_ / "session.lock", ec);
-    }
-
-    void clear_all_snapshots() const {
-        std::error_code ec;
-        std::filesystem::remove_all(recovery_dir_, ec);
     }
 
     [[nodiscard]] uint64_t snapshot_count() const noexcept { return snapshot_count_; }
