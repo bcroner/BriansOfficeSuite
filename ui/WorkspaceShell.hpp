@@ -302,6 +302,68 @@ public:
         Sent    = 2
     };
 
+    // --- BriansMail Unread / Read Status Toggle & Unread Badge Counter ---
+    void set_mail_unread(size_t store_msg_index, bool unread) {
+        if (unread) {
+            explicitly_read_mail_indices_.erase(store_msg_index);
+            explicitly_unread_mail_indices_.insert(store_msg_index);
+        } else {
+            explicitly_unread_mail_indices_.erase(store_msg_index);
+            explicitly_read_mail_indices_.insert(store_msg_index);
+        }
+    }
+
+    void toggle_mail_unread(size_t store_msg_index) {
+        set_mail_unread(store_msg_index, !is_mail_unread(store_msg_index));
+    }
+
+    [[nodiscard]] bool is_mail_unread(size_t store_msg_index) const {
+        if (explicitly_read_mail_indices_.find(store_msg_index) != explicitly_read_mail_indices_.end()) {
+            return false;
+        }
+        if (explicitly_unread_mail_indices_.find(store_msg_index) != explicitly_unread_mail_indices_.end()) {
+            return true;
+        }
+        if (!models_.mail_store) return false;
+        const auto all_msgs = models_.mail_store->search("");
+        if (store_msg_index >= all_msgs.size() || all_msgs[store_msg_index] == nullptr) return false;
+
+        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
+        const std::string from_low = to_lower_copy(all_msgs[store_msg_index]->from);
+        const bool is_sent = (!self_addr.empty() && from_low == self_addr) ||
+                             (self_addr.empty() && from_low.find("brian@") != std::string::npos);
+        return !is_sent;
+    }
+
+    void mark_all_mail_read() {
+        if (!models_.mail_store) return;
+        const auto all_msgs = models_.mail_store->search("");
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            set_mail_unread(i, false);
+        }
+    }
+
+    [[nodiscard]] size_t unread_mail_count(MailFolder folder) const {
+        if (!models_.mail_store) return 0;
+        const auto all_msgs = models_.mail_store->search("");
+        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
+        size_t count = 0;
+
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            const auto* m = all_msgs[i];
+            if (m == nullptr) continue;
+            const bool is_sent = (!self_addr.empty() && to_lower_copy(m->from) == self_addr) ||
+                                 (self_addr.empty() && to_lower_copy(m->from).find("brian@") != std::string::npos);
+
+            if (folder == MailFolder::Starred && !is_mail_starred(i)) continue;
+            if (folder == MailFolder::Sent && !is_sent) continue;
+            if (folder == MailFolder::Inbox && is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
+
+            if (is_mail_unread(i)) ++count;
+        }
+        return count;
+    }
+
     void set_mail_folder(MailFolder folder) noexcept {
         active_mail_folder_ = folder;
         selected_mail_idx_ = 0;
@@ -2258,6 +2320,14 @@ public:
             if (ImGui::SmallButton("Sent")) set_mail_folder(MailFolder::Sent);
             ImGui::SameLine();
             if (ImGui::SmallButton("Toggle Star")) toggle_mail_starred(selected_mail_idx_);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Toggle Read/Unread")) toggle_mail_unread(selected_mail_idx_);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Mark All Read")) mark_all_mail_read();
+            ImGui::Text("Unread Badges -> Inbox: %zu | Starred: %zu | Sent: %zu",
+                        unread_mail_count(MailFolder::Inbox),
+                        unread_mail_count(MailFolder::Starred),
+                        unread_mail_count(MailFolder::Sent));
             const auto filtered = filtered_mail_messages();
             if (!filtered.empty()) {
                 const size_t idx = std::min(selected_mail_idx_, filtered.size() - 1);
@@ -2607,7 +2677,7 @@ public:
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
                                    : (active_mail_folder_ == MailFolder::Starred) ? "STARRED" : "SENT";
-            fb.draw_text(40, 72, std::string("FOLDER: ") + folder_lbl + " (" + std::to_string(filtered_mail_messages().size()) + ")", 0xFFFBBF24U, 1);
+            fb.draw_text(40, 72, std::string("FOLDER: ") + folder_lbl + " (" + std::to_string(filtered_mail_messages().size()) + " | " + std::to_string(unread_mail_count(active_mail_folder_)) + " UNREAD)", 0xFFFBBF24U, 1);
             fb.draw_text(28, 60, "Search: " + std::string(mail_search_buf_.data()), 0xFF93C5FDU, 1);
             const auto msgs = filtered_mail_messages();
             for (size_t i = 0; i < std::min<size_t>(msgs.size(), 12); ++i) {
@@ -3179,6 +3249,10 @@ private:
 private:
     MailFolder active_mail_folder_{MailFolder::Inbox};
     std::unordered_set<size_t> starred_mail_indices_;
+
+private:
+    std::unordered_set<size_t> explicitly_read_mail_indices_;
+    std::unordered_set<size_t> explicitly_unread_mail_indices_;
 };
 
 } // namespace bos::ui

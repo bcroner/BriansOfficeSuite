@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
-#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -23,51 +22,53 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.38.0 AND OR NOT Combinators");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.39.0 Mail Unread Badges");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "flight@triados.org", .to = "brian@triados.org",
+        .subject = "Range Clearance", .body_plain = "Weather green at T-0."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "avionics@triados.org", .to = "brian@triados.org",
+        .subject = "Avionics Sign-Off", .body_plain = "IMU calibration nominal."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "brian@triados.org", .to = "director@triados.org",
+        .subject = "Go For Launch", .body_plain = "All stations report GO."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    // 1. Seed telemetry table (PSI | Status | AbortFlag)
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("PSI"));
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("Status"));
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("AbortFlag"));
+    using Folder = bos::ui::WorkspaceShell::MailFolder;
 
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("145"));
-    shell.select_sheet_cell(1, 1); assert(shell.commit_formula_bar("Nominal"));
-    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("0"));
+    // 1. Incoming messages start unread (Inbox = 2 unread), Sent defaults to read (0 unread)
+    assert(shell.is_mail_unread(0));
+    assert(shell.is_mail_unread(1));
+    assert(!shell.is_mail_unread(2));
+    assert(shell.unread_mail_count(Folder::Inbox) == 2);
+    assert(shell.unread_mail_count(Folder::Sent) == 0);
+    assert(shell.unread_mail_count(Folder::Starred) == 0);
 
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("85"));
-    shell.select_sheet_cell(1, 2); assert(shell.commit_formula_bar("Backup"));
-    shell.select_sheet_cell(2, 2); assert(shell.commit_formula_bar("1"));
+    // 2. Star message 1 -> Starred unread count becomes 1
+    shell.set_mail_starred(1, true);
+    assert(shell.unread_mail_count(Folder::Starred) == 1);
 
-    const auto& st = shell.workbook().active_sheet().store;
+    // 3. Mark message 0 as read -> Inbox unread count drops to 1
+    shell.toggle_mail_unread(0);
+    assert(!shell.is_mail_unread(0));
+    assert(shell.unread_mail_count(Folder::Inbox) == 1);
 
-    // 2. Nested AND + OR + NOT inside =IF(...) -> "Launch"
-    shell.select_sheet_cell(3, 1); // D2
-    assert(shell.commit_formula_bar("=IF(AND(A2>100, OR(B2=\"Nominal\", NOT(C2=1))), \"Launch\", \"Hold\")"));
-    assert(std::get<std::string>(st.get_cell(3, 1)) == "Launch");
+    // 4. Mark all read -> all folder unread badges drop to 0
+    shell.mark_all_mail_read();
+    assert(shell.unread_mail_count(Folder::Inbox) == 0);
+    assert(shell.unread_mail_count(Folder::Starred) == 0);
 
-    // 3. Failing AND inside =IF(...) -> "Hold"
-    shell.select_sheet_cell(3, 2); // D3
-    assert(shell.commit_formula_bar("=IF(AND(A3>100, B3=\"Nominal\"), \"Launch\", \"Hold\")"));
-    assert(std::get<std::string>(st.get_cell(3, 2)) == "Hold");
-
-    // 4. NOT inside =IF(...) -> "Safe" (since C3 == 1)
-    shell.select_sheet_cell(4, 2); // E3
-    assert(shell.commit_formula_bar("=IF(NOT(C3=1), \"Armed\", \"Safe\")"));
-    assert(std::get<std::string>(st.get_cell(4, 2)) == "Safe");
-
-    // 5. Standalone =OR(A3>100, C3=1) -> "TRUE"
-    shell.select_sheet_cell(4, 1); // E2
-    assert(shell.commit_formula_bar("=OR(A3>100, C3=1)"));
-    assert(std::get<std::string>(st.get_cell(4, 1)) == "TRUE");
-
-    std::cout << "BriansOfficeSuite v2.38.0: BriansSheets AND / OR / NOT Boolean Combinators verified.\n";
+    std::cout << "BriansOfficeSuite v2.39.0: BriansMail Unread/Read Status Toggle & Unread Badge Counter verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
