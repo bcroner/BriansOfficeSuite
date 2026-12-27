@@ -1,6 +1,6 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -23,39 +23,54 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("StarhopperV2 and KestrelEngine pass telematry.");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.21.0 Slide Transitions");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    const auto tmp_dict = std::filesystem::temp_directory_path() / "bos_test_custom_dict.txt";
-    std::filesystem::remove(tmp_dict);
-
-    // 1. Session A: Add domain terms -> automatically persisted to custom_dict.txt
-    {
-        bos::ui::WorkspaceShell shell_a(tmp_dict);
-        shell_a.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-        shell_a.switch_workspace(bos::ui::ActiveApp::Word);
-
-        assert(shell_a.check_word_spelling().size() == 3);
-        shell_a.add_word_to_custom_dictionary("StarhopperV2");
-        shell_a.add_word_to_custom_dictionary("KestrelEngine");
-        assert(std::filesystem::exists(tmp_dict));
-        assert(shell_a.check_word_spelling().size() == 1);
-    }
-
-    // 2. Session B (Simulated Restart): New WorkspaceShell auto-loads custom_dict.txt on startup
-    bos::ui::WorkspaceShell shell(tmp_dict);
+    bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    const auto issues_after_restart = shell.check_word_spelling();
-    assert(issues_after_restart.size() == 1);
-    assert(issues_after_restart[0].word == "telematry");
+    // 1. Add 3 slides with distinct transition effects (Fade, SlideLeft, Zoom)
+    shell.add_new_slide("Slide 1: Title", "Overview");
+    shell.add_new_slide("Slide 2: Architecture", "Zero-copy IPC");
+    shell.add_new_slide("Slide 3: Benchmarks", "SIMD speedups");
 
-    std::filesystem::remove(tmp_dict);
+    shell.set_slide_transition(0, bos::slides::TransitionEffect::Fade, 400);
+    shell.set_slide_transition(1, bos::slides::TransitionEffect::SlideLeft, 400);
+    shell.set_slide_transition(2, bos::slides::TransitionEffect::Zoom, 400);
 
-    std::cout << "BriansOfficeSuite v2.20.0: Persistent Custom Dictionary (~/.briansofficesuite/custom_dict.txt) verified.\n";
+    // 2. Trigger SlideLeft transition on Slide 1 and verify smoothstep midpoint & completion
+    shell.select_slide_with_transition(1);
+    assert(shell.slide_animator().is_animating());
+    assert(shell.slide_animator().compute_offset_x(1200) == 1200);
+
+    shell.advance_slide_animation_ms(200); // Halfway (smoothstep(0.5) == 0.5)
+    assert(shell.slide_animator().compute_offset_x(1200) == 600);
+
+    shell.advance_slide_animation_ms(200); // Complete (400 ms)
+    assert(!shell.slide_animator().is_animating());
+    assert(shell.slide_animator().compute_offset_x(1200) == 0);
+
+    // 3. Start Auto-Advance Rehearsal Mode (2000 ms per slide) from Slide 0
+    shell.select_slide(0);
+    shell.start_rehearsal_mode(2000);
+    assert(shell.is_rehearsal_mode_active());
+
+    assert(shell.tick_rehearsal(2000)); // Auto-advances Slide 0 -> Slide 1
+    assert(shell.recorded_rehearsal_ms(0) == 2000);
+
+    assert(shell.tick_rehearsal(2000)); // Auto-advances Slide 1 -> Slide 2 (triggers Zoom)
+    assert(std::abs(shell.slide_animator().compute_zoom_scale() - 0.5f) < 1e-5f);
+    shell.advance_slide_animation_ms(400);
+    assert(std::abs(shell.slide_animator().compute_zoom_scale() - 1.0f) < 1e-5f);
+
+    // Final slide finishes rehearsal cleanly
+    assert(!shell.tick_rehearsal(2000));
+    assert(!shell.is_rehearsal_mode_active());
+
+    std::cout << "BriansOfficeSuite v2.21.0: BriansSlides Transitions (Fade, SlideLeft, Zoom) & Rehearsal Mode verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

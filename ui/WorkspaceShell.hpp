@@ -1,3 +1,4 @@
+#include "SlideTransitions.hpp"
 #include "MailAttachmentVault.hpp"
 #include <chrono>
 #include "SpellChecker.hpp"
@@ -238,6 +239,72 @@ public:
 
     bool open_mail_attachments_bos(const std::filesystem::path& filepath) {
         return read_doc_bos(filepath, mail_attachments_);
+    }
+
+    // --- BriansSlides Transition Effects (Fade, SlideLeft, Zoom) & Auto-Advance Rehearsal ---
+    void set_slide_transition(size_t slide_idx, bos::slides::TransitionEffect effect, uint32_t duration_ms = 400) {
+        slide_transitions_[slide_idx] = {effect, duration_ms};
+    }
+
+    [[nodiscard]] bos::slides::SlideTransitionSpec get_slide_transition(size_t slide_idx) const {
+        auto it = slide_transitions_.find(slide_idx);
+        return (it != slide_transitions_.end()) ? it->second : bos::slides::SlideTransitionSpec{};
+    }
+
+    void select_slide_with_transition(size_t index) {
+        select_slide(index);
+        slide_animator_.trigger(get_slide_transition(active_slide_idx_));
+    }
+
+    void advance_slide_animation_ms(uint32_t dt_ms) noexcept {
+        slide_animator_.advance_ms(dt_ms);
+    }
+
+    [[nodiscard]] const bos::slides::SlideTransitionAnimator& slide_animator() const noexcept {
+        return slide_animator_;
+    }
+
+    void start_rehearsal_mode(uint32_t auto_advance_interval_ms = 3000) noexcept {
+        rehearsal_mode_active_ = true;
+        rehearsal_interval_ms_ = std::max<uint32_t>(100, auto_advance_interval_ms);
+        rehearsal_accum_ms_ = 0;
+        rehearsal_recorded_ms_.clear();
+        start_presenter_timer();
+    }
+
+    void stop_rehearsal_mode() noexcept {
+        rehearsal_mode_active_ = false;
+        pause_presenter_timer();
+    }
+
+    [[nodiscard]] bool is_rehearsal_mode_active() const noexcept {
+        return rehearsal_mode_active_;
+    }
+
+    // Advances rehearsal clock by dt_ms; auto-advances slides when interval elapses
+    bool tick_rehearsal(uint32_t dt_ms) {
+        slide_animator_.advance_ms(dt_ms);
+        if (!rehearsal_mode_active_ || !models_.slide_deck) return false;
+
+        rehearsal_accum_ms_ += dt_ms;
+        advance_presenter_timer_seconds(dt_ms / 1000ULL);
+        if (rehearsal_accum_ms_ >= rehearsal_interval_ms_) {
+            rehearsal_recorded_ms_[active_slide_idx_] = rehearsal_accum_ms_;
+            rehearsal_accum_ms_ = 0;
+            const size_t total = models_.slide_deck->slides().size();
+            if (active_slide_idx_ + 1 < total) {
+                select_slide_with_transition(active_slide_idx_ + 1);
+                return true;
+            } else {
+                stop_rehearsal_mode();
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] uint32_t recorded_rehearsal_ms(size_t slide_idx) const {
+        auto it = rehearsal_recorded_ms_.find(slide_idx);
+        return (it != rehearsal_recorded_ms_.end()) ? it->second : 0U;
     }
 
     // --- BriansSlides Speaker Notes & Presenter Timer View ---
@@ -1505,6 +1572,25 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            if (ImGui::SmallButton("Fade")) {
+                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::Fade, 400);
+                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("SlideLeft")) {
+                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::SlideLeft, 400);
+                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Zoom")) {
+                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::Zoom, 400);
+                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton(rehearsal_mode_active_ ? "Stop Rehearsal" : "Rehearse Auto-Advance")) {
+                if (rehearsal_mode_active_) stop_rehearsal_mode();
+                else start_rehearsal_mode(3000);
+            }
             if (ImGui::Button(presenter_view_open_ ? "Exit Presenter View" : "Presenter View", ImVec2(150, 0))) {
                 set_presenter_view(!presenter_view_open_);
             }
