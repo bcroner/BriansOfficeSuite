@@ -1,8 +1,10 @@
 #pragma once
 #include "ColumnStore.hpp"
 #include "../../core/DocumentBase.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -11,11 +13,12 @@
 
 namespace bos::sheets {
 
-// DocumentBase wrapper around WorkbookStore + formula map for IGDC (.bos) persistence
 class WorkbookDocument : public bos::core::DocumentBase {
 public:
     explicit WorkbookDocument(std::string title = "Untitled Workbook")
-        : bos::core::DocumentBase(bos::core::DocumentType::Sheets, std::move(title)) {}
+        : bos::core::DocumentBase(bos::core::DocumentType::Sheets) {
+        set_title(std::move(title));
+    }
 
     WorkbookStore& workbook() noexcept { return workbook_; }
     [[nodiscard]] const WorkbookStore& workbook() const noexcept { return workbook_; }
@@ -23,7 +26,7 @@ public:
     std::unordered_map<std::string, std::string>& formulas() noexcept { return formulas_; }
     [[nodiscard]] const std::unordered_map<std::string, std::string>& formulas() const noexcept { return formulas_; }
 
-    [[nodiscard]] std::vector<uint8_t> serialize() const override {
+    [[nodiscard]] std::vector<uint8_t> serialize_raw() const override {
         std::vector<uint8_t> out;
         out.insert(out.end(), {'B', 'O', 'S', '_', 'W', 'B', '0', '1'});
 
@@ -33,23 +36,28 @@ public:
         for (const auto& tab : workbook_.sheets()) {
             write_str(out, tab.name);
             const auto& st = tab.store;
-            const uint32_t cols = static_cast<uint32_t>(st.column_count());
-            write_u32(out, cols);
 
-            for (uint32_t c = 0; c < cols; ++c) {
-                const size_t rows = st.row_count(c);
-                write_u32(out, static_cast<uint32_t>(rows));
-                for (size_t r = 0; r < rows; ++r) {
+            struct CellEntry { uint32_t c; uint32_t r; CellValue v; };
+            std::vector<CellEntry> populated;
+            for (uint32_t c = 0; c < 64; ++c) {
+                for (uint32_t r = 0; r < 1024; ++r) {
                     const auto cell = st.get_cell(c, r);
-                    if (std::holds_alternative<double>(cell)) {
-                        out.push_back(1);
-                        write_f64(out, std::get<double>(cell));
-                    } else if (std::holds_alternative<std::string>(cell)) {
-                        out.push_back(2);
-                        write_str(out, std::get<std::string>(cell));
-                    } else {
-                        out.push_back(0);
+                    if (!std::holds_alternative<std::monostate>(cell)) {
+                        populated.push_back({c, r, cell});
                     }
+                }
+            }
+
+            write_u32(out, static_cast<uint32_t>(populated.size()));
+            for (const auto& e : populated) {
+                write_u32(out, e.c);
+                write_u32(out, e.r);
+                if (std::holds_alternative<double>(e.v)) {
+                    out.push_back(1);
+                    write_f64(out, std::get<double>(e.v));
+                } else {
+                    out.push_back(2);
+                    write_str(out, std::get<std::string>(e.v));
                 }
             }
         }
@@ -62,7 +70,7 @@ public:
         return out;
     }
 
-    bool deserialize(const std::vector<uint8_t>& data) override {
+    bool deserialize_raw(std::span<const uint8_t> data) override {
         if (data.size() < 16 || std::memcmp(data.data(), "BOS_WB01", 8) != 0) return false;
         size_t off = 8;
 
@@ -81,25 +89,23 @@ public:
                 (void)loaded_wb.add_sheet(std::move(name));
             }
 
-            uint32_t cols = 0;
-            if (!read_u32(data, off, cols) || cols > 4096) return false;
+            uint32_t cell_cnt = 0;
+            if (!read_u32(data, off, cell_cnt) || cell_cnt > 1000000) return false;
             auto& st = loaded_wb.active_sheet().store;
 
-            for (uint32_t c = 0; c < cols; ++c) {
-                uint32_t rows = 0;
-                if (!read_u32(data, off, rows) || rows > 1000000) return false;
-                for (uint32_t r = 0; r < rows; ++r) {
-                    if (off >= data.size()) return false;
-                    const uint8_t tag = data[off++];
-                    if (tag == 1) {
-                        double d = 0.0;
-                        if (!read_f64(data, off, d)) return false;
-                        st.set_number(c, r, d);
-                    } else if (tag == 2) {
-                        std::string sv;
-                        if (!read_str(data, off, sv)) return false;
-                        st.set_string(c, r, std::move(sv));
-                    }
+            for (uint32_t i = 0; i < cell_cnt; ++i) {
+                uint32_t c = 0;
+                uint32_t r = 0;
+                if (!read_u32(data, off, c) || !read_u32(data, off, r) || off >= data.size()) return false;
+                const uint8_t tag = data[off++];
+                if (tag == 1) {
+                    double d = 0.0;
+                    if (!read_f64(data, off, d)) return false;
+                    st.set_number(c, r, d);
+                } else if (tag == 2) {
+                    std::string sv;
+                    if (!read_str(data, off, sv)) return false;
+                    st.set_string(c, r, std::move(sv));
                 }
             }
         }
@@ -137,21 +143,21 @@ private:
         buf.insert(buf.end(), sv.begin(), sv.end());
     }
 
-    static bool read_u32(const std::vector<uint8_t>& buf, size_t& off, uint32_t& out) {
+    static bool read_u32(std::span<const uint8_t> buf, size_t& off, uint32_t& out) {
         if (off + 4 > buf.size()) return false;
         std::memcpy(&out, buf.data() + off, 4);
         off += 4;
         return true;
     }
 
-    static bool read_f64(const std::vector<uint8_t>& buf, size_t& off, double& out) {
+    static bool read_f64(std::span<const uint8_t> buf, size_t& off, double& out) {
         if (off + 8 > buf.size()) return false;
         std::memcpy(&out, buf.data() + off, 8);
         off += 8;
         return true;
     }
 
-    static bool read_str(const std::vector<uint8_t>& buf, size_t& off, std::string& out) {
+    static bool read_str(std::span<const uint8_t> buf, size_t& off, std::string& out) {
         uint32_t len = 0;
         if (!read_u32(buf, off, len) || off + len > buf.size()) return false;
         out.assign(reinterpret_cast<const char*>(buf.data() + off), len);
