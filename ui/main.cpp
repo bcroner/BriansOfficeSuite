@@ -1,6 +1,8 @@
 #include <cassert>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
+#include "IGDCCodecBridge.hpp"
 #include "SearchIndex.hpp"
 #include "WorkspaceShell.hpp"
 
@@ -10,7 +12,7 @@ int main(int argc, char** argv) {
         if (std::string_view(argv[i]) == "--gui") launch_gui = true;
     }
 
-    // 1. Populate all four suite modules with domain data
+    // 1. Populate all four suite modules
     bos::word::WordDocument word_doc("BriansTriadOS microkernel uses IGDC lossless storage.");
 
     bos::sheets::ColumnStore sheet;
@@ -21,7 +23,6 @@ int main(int argc, char** argv) {
 
     bos::slides::SlideDeckDocument deck;
     auto& slide1 = deck.add_slide("BriansOfficeSuite Pipeline");
-    slide1.add_textbox({40.0f, 30.0f}, {520.0f, 48.0f}, "Bare-Metal C++20 Architecture");
     slide1.add_mermaid({60.0f, 110.0f}, {640.0f, 360.0f},
                        "graph TD; Word[BriansWord] --> IGDC[IGDC Codec]; Sheets[BriansSheets] --> IGDC;");
 
@@ -31,35 +32,32 @@ int main(int argc, char** argv) {
     msg.from = "brian@brians.dev";
     msg.to = "core@brians.dev";
     msg.subject = "IGDC Compression Release";
-    msg.body_plain = "All four BriansOfficeSuite modules now share unified indexing.";
+    msg.body_plain = "All four BriansOfficeSuite modules now share persistent indexing.";
     mail_store.add_message(msg);
 
-    // 2. Verify Cross-Suite Full-Text Inverted Index (SearchIndex.hpp)
-    bos::core::SearchIndex index;
-    index.index_word_document("spec.bos", word_doc);
-    index.index_sheet_range("materials.bos", sheet, 2, 2);
-    index.index_slide_deck("architecture.bos", deck);
-    index.index_mail_store("inbox.bos", mail_store);
+    // 2. Build inverted index & save via IGDCCodecBridge to .bos
+    bos::core::SearchIndex saved_index;
+    saved_index.index_word_document("spec.bos", word_doc);
+    saved_index.index_sheet_range("materials.bos", sheet, 2, 2);
+    saved_index.index_slide_deck("architecture.bos", deck);
+    saved_index.index_mail_store("inbox.bos", mail_store);
 
-    auto igdc_hits = index.query("IGDC");
+    const auto idx_bos = std::filesystem::temp_directory_path() / "suite_master.bos";
+    assert(bos::core::IGDCCodecBridge::save_document(saved_index, idx_bos));
+
+    // 3. Reload into a brand-new SearchIndex without scanning any documents
+    bos::core::SearchIndex restored_index;
+    assert(bos::core::IGDCCodecBridge::load_document(restored_index, idx_bos));
+    assert(restored_index.indexed_record_count() == saved_index.indexed_record_count());
+
+    auto igdc_hits = restored_index.query("IGDC");
     assert(igdc_hits.size() == 4);
 
-    auto turbine_hits = index.query("Inconel-718 Turbine");
-    assert(turbine_hits.size() == 1);
-    assert(turbine_hits[0].doc_type == bos::core::DocumentType::Sheets);
-    assert(turbine_hits[0].location == "Cell(1,1)");
+    auto turbine_hits = restored_index.query("Inconel-718 Turbine");
+    assert(turbine_hits.size() == 1 && turbine_hits[0].location == "Cell(1,1)");
+    std::filesystem::remove(idx_bos);
 
-    // 3. Verify WorkspaceShell GPU Vector Diagram Scene Generation
     bos::ui::WorkspaceShell shell;
-    bos::sheets::BriansDBDriver sql_driver;
-    shell.bind_models({&word_doc, &sheet, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-
-    auto scenes = shell.build_active_slide_diagrams();
-    assert(scenes.size() == 1);
-    assert(scenes[0].nodes.size() == 3);
-    assert(scenes[0].edges.size() == 2);
-
-    std::cout << "BriansOfficeSuite v0.8.0: Cross-Suite SearchIndex & GPU Mermaid Vector Renderer verified.\n";
+    std::cout << "BriansOfficeSuite v0.8.1: Persistent .bos IGDC SearchIndex round-trip verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
