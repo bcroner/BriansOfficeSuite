@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
     assert(deck.slides().size() == 2);
 
     shell.select_slide_with_transition(0);
-    shell.set_slide_speaker_notes(0, "Opening briefing notes");
+    shell.set_active_slide_notes("Opening briefing notes");
 
     // 2. Duplicate Slide 0 -> inserts copy at index 1 with matching title & speaker notes
     assert(shell.duplicate_active_slide());
