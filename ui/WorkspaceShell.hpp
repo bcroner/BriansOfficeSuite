@@ -777,6 +777,10 @@ public:
 
     // Processes a single TriadOS pointer click or keyboard event via TriadHitTester
     void handle_triados_event(const TriadWindowEvent& ev) {
+        if (ev.kind == TriadEventKind::WindowResize) {
+            (void)triados_backend_.resize_window(ev.new_width, ev.new_height);
+            return;
+        }
         if (ev.kind == TriadEventKind::SwitchApp && ev.app_index < 4) {
             switch_workspace(static_cast<ActiveApp>(ev.app_index));
             return;
@@ -950,7 +954,9 @@ public:
             }
             if (!msgs.empty()) {
                 const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
-                fb.stroke_rect(600, 84, 650, 680, 0xFF78350FU);
+                const int32_t pane_w = std::max<int32_t>(220, static_cast<int32_t>(fb.width()) - 630);
+                const int32_t pane_h = std::max<int32_t>(180, static_cast<int32_t>(fb.height()) - 120);
+                fb.stroke_rect(600, 84, pane_w, pane_h, 0xFF78350FU);
                 const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body);
                 for (size_t l = 0; l < std::min<size_t>(lines.size(), 24); ++l) {
                     const uint32_t col = (lines[l].kind == bos::mail::PreviewLineKind::Heading)

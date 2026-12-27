@@ -1,5 +1,10 @@
 #pragma once
 #include <algorithm>
+#include <atomic>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -37,7 +42,8 @@ enum class TriadEventKind : uint8_t {
     CursorUp      = 11,
     CursorDown    = 12,
     PointerMove   = 13,
-    PointerUp     = 14
+    PointerUp     = 14,
+    WindowResize  = 15
 };
 
 struct TriadWindowEvent {
@@ -46,6 +52,8 @@ struct TriadWindowEvent {
     int32_t pointer_x{0};
     int32_t pointer_y{0};
     char ascii_char{0};
+    uint32_t new_width{0};
+    uint32_t new_height{0};
 };
 
 class TriadHitTester {
@@ -308,11 +316,110 @@ private:
     std::vector<uint32_t> pixels_;
 };
 
+
+struct alignas(64) TriadShmHeader {
+    char magic[8];           // "BOS_SHM1"
+    uint32_t width;
+    uint32_t height;
+    uint32_t stride_bytes;
+    uint32_t dirty_flag;
+    uint64_t frame_seq;
+};
+
+class TriadSharedMemoryChannel {
+public:
+    ~TriadSharedMemoryChannel() { close(); }
+
+    bool open_or_resize(std::string_view channel_name, uint32_t width, uint32_t height) {
+        close();
+        if (width == 0 || height == 0) return false;
+
+        name_ = channel_name.starts_with('/') ? std::string(channel_name) : ("/" + std::string(channel_name));
+        width_ = width;
+        height_ = height;
+        mapped_bytes_ = sizeof(TriadShmHeader) + static_cast<size_t>(width_) * height_ * sizeof(uint32_t);
+
+        fd_ = ::shm_open(name_.c_str(), O_CREAT | O_RDWR, 0600);
+        if (fd_ < 0) return false;
+
+        if (::ftruncate(fd_, static_cast<off_t>(mapped_bytes_)) != 0) {
+            close();
+            return false;
+        }
+
+        void* ptr = ::mmap(nullptr, mapped_bytes_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
+        if (ptr == MAP_FAILED) {
+            close();
+            return false;
+        }
+
+        mapped_ptr_ = ptr;
+        auto* hdr = header();
+        std::memcpy(hdr->magic, "BOS_SHM1", 8);
+        hdr->width = width_;
+        hdr->height = height_;
+        hdr->stride_bytes = width_ * static_cast<uint32_t>(sizeof(uint32_t));
+        hdr->dirty_flag = 0;
+        hdr->frame_seq = 0;
+        return true;
+    }
+
+    void publish_frame(const TriadFramebufferSurface& surface) noexcept {
+        if (!mapped_ptr_ || surface.width() != width_ || surface.height() != height_) return;
+        auto* hdr = header();
+        uint32_t* dst_pixels = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(mapped_ptr_) + sizeof(TriadShmHeader));
+        std::memcpy(dst_pixels, surface.data(), static_cast<size_t>(width_) * height_ * sizeof(uint32_t));
+        hdr->dirty_flag = 1;
+        ++hdr->frame_seq;
+    }
+
+    void close() noexcept {
+        if (mapped_ptr_ != nullptr) {
+            ::munmap(mapped_ptr_, mapped_bytes_);
+            mapped_ptr_ = nullptr;
+        }
+        if (fd_ >= 0) {
+            ::close(fd_);
+            fd_ = -1;
+        }
+        if (!name_.empty()) {
+            ::shm_unlink(name_.c_str());
+            name_.clear();
+        }
+        mapped_bytes_ = 0;
+    }
+
+    [[nodiscard]] bool is_mapped() const noexcept { return mapped_ptr_ != nullptr; }
+    [[nodiscard]] const TriadShmHeader* header() const noexcept {
+        return reinterpret_cast<const TriadShmHeader*>(mapped_ptr_);
+    }
+    [[nodiscard]] TriadShmHeader* header() noexcept {
+        return reinterpret_cast<TriadShmHeader*>(mapped_ptr_);
+    }
+    [[nodiscard]] const uint32_t* pixel_buffer() const noexcept {
+        if (!mapped_ptr_) return nullptr;
+        return reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(mapped_ptr_) + sizeof(TriadShmHeader));
+    }
+
+private:
+    std::string name_;
+    int fd_{-1};
+    void* mapped_ptr_{nullptr};
+    size_t mapped_bytes_{0};
+    uint32_t width_{0};
+    uint32_t height_{0};
+};
+
 class TriadOSWindowBackend {
 public:
-    bool create_window(std::string_view title, uint32_t width = 1280, uint32_t height = 800) {
+    bool create_window(std::string_view title,
+                       uint32_t width = 1280,
+                       uint32_t height = 800,
+                       std::string_view shm_channel = "bos_triad_fb0") {
         (void)title;
+        shm_name_ = std::string(shm_channel);
         surface_.resize(width, height);
+        (void)shm_.open_or_resize(shm_name_, width, height);
 #if defined(BOS_TRIADOS_SYS_HEADERS)
         window_handle_ = triados_compositor_create_surface(title.data(), width, height);
         return window_handle_ != 0;
@@ -320,6 +427,20 @@ public:
         window_handle_ = 1;
         return true;
 #endif
+    }
+
+    bool resize_window(uint32_t width, uint32_t height) {
+        if (width == 0 || height == 0) return false;
+        surface_.resize(width, height);
+        if (!shm_name_.empty()) {
+            (void)shm_.open_or_resize(shm_name_, width, height);
+        }
+#if defined(BOS_TRIADOS_SYS_HEADERS)
+        if (window_handle_ != 0) {
+            triados_compositor_resize_surface(window_handle_, width, height);
+        }
+#endif
+        return true;
     }
 
     void push_synthetic_event(TriadWindowEvent ev) {
@@ -358,6 +479,9 @@ public:
     }
 
     void present_frame() {
+        if (shm_.is_mapped()) {
+            shm_.publish_frame(surface_);
+        }
 #if defined(BOS_TRIADOS_SYS_HEADERS)
         if (window_handle_ != 0) {
             triados_compositor_blit_argb8888(window_handle_, surface_.data(), surface_.width(), surface_.height());
@@ -366,6 +490,7 @@ public:
     }
 
     void destroy_window() {
+        shm_.close();
 #if defined(BOS_TRIADOS_SYS_HEADERS)
         if (window_handle_ != 0) {
             triados_compositor_destroy_surface(window_handle_);
@@ -374,12 +499,17 @@ public:
         window_handle_ = 0;
     }
 
+    TriadSharedMemoryChannel& shared_memory() noexcept { return shm_; }
+    [[nodiscard]] const TriadSharedMemoryChannel& shared_memory() const noexcept { return shm_; }
+
     TriadFramebufferSurface& surface() noexcept { return surface_; }
     [[nodiscard]] const TriadFramebufferSurface& surface() const noexcept { return surface_; }
 
 private:
     uint64_t window_handle_{0};
     TriadFramebufferSurface surface_;
+    std::string shm_name_{"bos_triad_fb0"};
+    TriadSharedMemoryChannel shm_;
     std::queue<TriadWindowEvent> injected_events_;
 };
 

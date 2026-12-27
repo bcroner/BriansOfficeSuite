@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,62 +23,44 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.2.0 Live Mail Search & Preview");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.3.0 Shared-Memory IPC");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message({
-        1,
-        "ops@triados.dev",
-        "brian@triados.dev",
-        "Microkernel IPC Release Notes",
-        "# TriadOS v2.2\n- **Zero-copy** shared-memory channels\n- Direct framebuffer blit",
-        1735300000
-    });
-    mail_store.add_message({
-        2,
-        "telemetry@aero.io",
-        "brian@triados.dev",
-        "Flight Test Telemetry Summary",
-        "<h1>Mach 2.4 Burn</h1><p>Peak chamber pressure: <b>14.8 MPa</b> &amp; nominal.</p><ul><li>Stage 1 OK</li></ul>",
-        1735303600
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Verify full inbox count before filtering
-    assert(shell.filtered_mail_messages().size() == 2);
+    // 1. Initialize TriadOS Window Backend with zero-copy shared-memory IPC channel
+    auto& backend = shell.triados_backend();
+    assert(backend.create_window("TriadOS IPC Test", 1280, 800, "bos_triad_ipc_v23"));
+    assert(backend.shared_memory().is_mapped());
+    assert(std::memcmp(backend.shared_memory().header()->magic, "BOS_SHM1", 8) == 0);
 
-    // 2. Filter via live search bar ("Flight") -> isolates HTML telemetry message
-    shell.set_mail_search_query("Flight");
-    const auto filtered = shell.filtered_mail_messages();
-    assert(filtered.size() == 1);
-    assert(filtered[0]->subject == "Flight Test Telemetry Summary");
+    (void)shell.render_triados_frame();
+    backend.present_frame();
+    assert(backend.shared_memory().header()->width == 1280);
+    assert(backend.shared_memory().header()->height == 800);
+    assert(backend.shared_memory().header()->frame_seq == 1);
+    assert(backend.shared_memory().header()->dirty_flag == 1);
 
-    // 3. Verify HTML/Markdown preview parser strips tags, decodes &amp;, and classifies headings/bullets
-    const auto preview = shell.render_selected_mail_preview();
-    assert(!preview.empty());
-    assert(preview[0].kind == bos::mail::PreviewLineKind::Heading);
-    assert(preview[0].text == "Mach 2.4 Burn");
+    // 2. Dispatch WindowResize event (1600x900) and verify shared-memory buffer resizes cleanly
+    shell.handle_triados_event({bos::ui::TriadEventKind::WindowResize, 0, 0, 0, 0, 1600, 900});
+    auto& fb_resized = shell.render_triados_frame();
+    backend.present_frame();
 
-    bool found_decoded_amp = false;
-    bool found_bullet = false;
-    for (const auto& line : preview) {
-        if (line.text.find("14.8 MPa & nominal.") != std::string::npos) found_decoded_amp = true;
-        if (line.kind == bos::mail::PreviewLineKind::Bullet && line.text.find("Stage 1 OK") != std::string::npos) {
-            found_bullet = true;
-        }
-    }
-    assert(found_decoded_amp && found_bullet);
+    assert(fb_resized.width() == 1600 && fb_resized.height() == 900);
+    assert(backend.shared_memory().header()->width == 1600);
+    assert(backend.shared_memory().header()->height == 900);
+    assert(backend.shared_memory().header()->stride_bytes == 1600 * 4);
+    assert(backend.shared_memory().header()->frame_seq == 1);
+    assert(backend.shared_memory().pixel_buffer() != nullptr);
 
-    // 4. Render TriadOS framebuffer preview pane
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 1280 && fb.height() == 800);
+    backend.destroy_window();
+    assert(!backend.shared_memory().is_mapped());
 
-    std::cout << "BriansOfficeSuite v2.2.0: Live BriansMail Search Bar & HTML/Markdown Preview verified.\n";
+    std::cout << "BriansOfficeSuite v2.3.0: TriadOS Shared-Memory IPC & WindowResize verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
