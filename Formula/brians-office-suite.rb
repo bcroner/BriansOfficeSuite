@@ -2,7 +2,7 @@ class BriansOfficeSuite < Formula
   desc "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression"
   homepage "https://github.com/bcroner/BriansOfficeSuite"
   url "https://github.com/bcroner/BriansOfficeSuite/archive/refs/tags/v1.2.0.tar.gz"
-  sha256 "PLACEHOLDER_SHA256"
+  sha256 "37072e9181fcdf481ae901ab04b98dd4e0a90067f0f29d515b2f134daf64e72f"
   license "GPL-3.0-or-later"
   head "https://github.com/bcroner/BriansOfficeSuite.git", branch: "main"
 
