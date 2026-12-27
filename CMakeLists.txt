@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 0.5.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 0.9.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BOS_USE_SYSTEM_BRIANSDB "Link against sibling/installed BriansDB" ON)
+option(BOS_BUILD_MACOS_BUNDLE "Build native macOS .app bundle on Apple platforms" ON)
 
 if(MSVC)
     add_compile_options(/W4 /O2 /arch:AVX2)
@@ -60,7 +61,20 @@ if(OpenSSL_FOUND)
     target_link_libraries(bos_mail PUBLIC OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
-add_executable(BriansOfficeSuite ui/main.cpp)
+if(APPLE AND BOS_BUILD_MACOS_BUNDLE)
+    add_executable(BriansOfficeSuite MACOSX_BUNDLE ui/main.cpp)
+    set_target_properties(BriansOfficeSuite PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "BriansOfficeSuite"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "dev.brians.BriansOfficeSuite"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in"
+    )
+else()
+    add_executable(BriansOfficeSuite ui/main.cpp)
+endif()
+
 target_include_directories(BriansOfficeSuite PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 target_link_libraries(BriansOfficeSuite PRIVATE bos_word bos_sheets bos_slides bos_mail)
 
