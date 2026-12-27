@@ -2,11 +2,13 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
-#include <fcntl.h>
 #include <string>
 #include <string_view>
-#include <sys/mman.h>
-#include <unistd.h>
+#if !defined(_WIN32)
+  #include <fcntl.h>
+  #include <sys/mman.h>
+  #include <unistd.h>
+#endif
 
 namespace bos::core {
 
@@ -39,6 +41,10 @@ public:
     }
 
     static void write_shm_clipboard(std::string_view text) noexcept {
+#if defined(_WIN32)
+        win_clip_fallback_ = std::string(text);
+        return;
+#else
         const size_t len = std::min(text.size(), kMaxShmBytes - sizeof(uint32_t));
         int fd = ::shm_open("/bos_triad_clip0", O_CREAT | O_RDWR, 0600);
         if (fd < 0) return;
@@ -54,9 +60,13 @@ public:
             }
         }
         ::close(fd);
+#endif
     }
 
     [[nodiscard]] static std::string read_shm_clipboard() {
+#if defined(_WIN32)
+        return win_clip_fallback_;
+#else
         int fd = ::shm_open("/bos_triad_clip0", O_RDONLY, 0600);
         if (fd < 0) return {};
         std::string out;
@@ -71,9 +81,13 @@ public:
         }
         ::close(fd);
         return out;
+#endif
     }
 
 private:
+#if defined(_WIN32)
+    static inline std::string win_clip_fallback_;
+#endif
     static bool run_pipe_write(const char* cmd, std::string_view data) {
         FILE* p = popen(cmd, "w");
         if (!p) return false;

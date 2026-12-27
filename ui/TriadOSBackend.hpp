@@ -1,10 +1,14 @@
 #pragma once
 #include <algorithm>
 #include <atomic>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#if !defined(_WIN32)
+  #include <fcntl.h>
+  #include <sys/mman.h>
+  #include <sys/stat.h>
+  #include <unistd.h>
+#else
+  #include <vector>
+#endif
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -339,6 +343,10 @@ public:
         height_ = height;
         mapped_bytes_ = sizeof(TriadShmHeader) + static_cast<size_t>(width_) * height_ * sizeof(uint32_t);
 
+#if defined(_WIN32)
+        win_backing_.assign(mapped_bytes_, 0);
+        void* ptr = win_backing_.data();
+#else
         fd_ = ::shm_open(name_.c_str(), O_CREAT | O_RDWR, 0600);
         if (fd_ < 0) return false;
 
@@ -352,6 +360,7 @@ public:
             close();
             return false;
         }
+#endif
 
         mapped_ptr_ = ptr;
         auto* hdr = header();
@@ -374,6 +383,11 @@ public:
     }
 
     void close() noexcept {
+#if defined(_WIN32)
+        win_backing_.clear();
+        mapped_ptr_ = nullptr;
+        name_.clear();
+#else
         if (mapped_ptr_ != nullptr) {
             ::munmap(mapped_ptr_, mapped_bytes_);
             mapped_ptr_ = nullptr;
@@ -386,6 +400,7 @@ public:
             ::shm_unlink(name_.c_str());
             name_.clear();
         }
+#endif
         mapped_bytes_ = 0;
     }
 
@@ -404,6 +419,9 @@ public:
 private:
     std::string name_;
     int fd_{-1};
+#if defined(_WIN32)
+    std::vector<uint8_t> win_backing_;
+#endif
     void* mapped_ptr_{nullptr};
     size_t mapped_bytes_{0};
     uint32_t width_{0};

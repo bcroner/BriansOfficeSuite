@@ -127,8 +127,48 @@ jobs:
           name: linux-release
           path: dist/BriansOfficeSuite-*-Linux-x86_64.tar.gz
 
+  build-windows-zip:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout BriansOfficeSuite
+        uses: actions/checkout@v4
+
+      - name: Extract Version Tag
+        id: meta
+        shell: pwsh
+        run: echo "VERSION=$($env:GITHUB_REF_NAME -replace '^v','')" >> $env:GITHUB_OUTPUT
+
+      - name: Configure & Build Windows x64 Release
+        shell: pwsh
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DBOS_USE_SYSTEM_BRIANSDB=OFF
+          cmake --build build --config Release --parallel
+
+      - name: Verify Windows x64 Binaries
+        shell: pwsh
+        run: |
+          .\build\Release\BriansOfficeSuite.exe --headless
+          .\build\Release\bos-cli.exe --help
+
+      - name: Package Windows x64 .zip Archive
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.VERSION }}"
+          $stage = "dist\BriansOfficeSuite-$ver-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "build\Release\BriansOfficeSuite.exe" $stage
+          Copy-Item "build\Release\bos-cli.exe" $stage
+          Copy-Item "README.md" $stage
+          Compress-Archive -Path $stage -DestinationPath "dist\BriansOfficeSuite-$ver-Windows-x64.zip" -Force
+
+      - name: Upload Windows x64 .zip Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/BriansOfficeSuite-*-Windows-x64.zip
+
   publish-github-release:
-    needs: [build-macos-dmg, build-macos-bottle, build-linux-tarball]
+    needs: [build-macos-dmg, build-macos-bottle, build-linux-tarball, build-windows-zip]
     runs-on: ubuntu-latest
     steps:
       - name: Download Built Artifacts
@@ -142,13 +182,14 @@ jobs:
           cd release-assets
           sha256sum * > SHA256SUMS.txt
 
-      - name: Create GitHub Release & Attach Binaries & Bottle
+      - name: Create GitHub Release & Attach All Platform Binaries
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             release-assets/BriansOfficeSuite-*-macOS.dmg
             release-assets/BriansOfficeSuite-*-Linux-x86_64.tar.gz
+            release-assets/BriansOfficeSuite-*-Windows-x64.zip
             release-assets/*.bottle.tar.gz
             release-assets/SHA256SUMS.txt
 
