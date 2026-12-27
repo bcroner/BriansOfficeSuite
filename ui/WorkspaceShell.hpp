@@ -1,14 +1,19 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <variant>
 #include <vector>
+#include "EditCommands.hpp"
+#include "PDFExporter.hpp"
 #include "WordEngine.hpp"
 #include "ColumnStore.hpp"
 #include "DependencyGraph.hpp"
@@ -69,11 +74,16 @@ public:
             {"BriansMail - Inbox & Thread Viewer",     ActiveApp::Mail,   0.0f,  48.0f, 1280.0f, 752.0f, false}
         };
         formula_bar_buf_.fill('\0');
+        word_editor_buf_.fill('\0');
+        slide_title_buf_.fill('\0');
+        mermaid_editor_buf_.fill('\0');
     }
 
     void bind_models(WorkspaceModels models) noexcept {
         models_ = models;
         sync_formula_bar_from_selection();
+        sync_word_buffer_from_model();
+        sync_slide_buffers_from_model();
     }
 
     void switch_workspace(ActiveApp target) {
@@ -81,12 +91,84 @@ public:
         for (size_t i = 1; i < panels_.size(); ++i) {
             panels_[i].visible = (panels_[i].app == target);
         }
+        if (target == ActiveApp::Word) sync_word_buffer_from_model();
+        else if (target == ActiveApp::Sheets) sync_formula_bar_from_selection();
+        else if (target == ActiveApp::Slides) sync_slide_buffers_from_model();
     }
 
     [[nodiscard]] ActiveApp active_workspace() const noexcept { return active_app_; }
     [[nodiscard]] const std::vector<DockPanel>& panels() const noexcept { return panels_; }
 
-    // Selects a spreadsheet cell (e.g., col 0, row 5 -> "A6") and loads its raw formula or value into the formula bar
+    // --- Live BriansWord Interactive Editor API ---
+    void commit_word_editor_text(std::string_view updated_text) {
+        if (!models_.word_doc) return;
+        const size_t current_len = models_.word_doc->buffer().length();
+        if (current_len > 0) {
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, 0, current_len)
+            );
+        }
+        if (!updated_text.empty()) {
+            models_.word_doc->history().push_and_execute(
+                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, 0, std::string(updated_text))
+            );
+        }
+        sync_word_buffer_from_model();
+    }
+
+    bool word_undo() {
+        if (!models_.word_doc || !models_.word_doc->history().undo()) return false;
+        sync_word_buffer_from_model();
+        return true;
+    }
+
+    bool word_redo() {
+        if (!models_.word_doc || !models_.word_doc->history().redo()) return false;
+        sync_word_buffer_from_model();
+        return true;
+    }
+
+    // --- Live BriansSlides Interactive Editor API ---
+    size_t add_new_slide(std::string title, std::string initial_mermaid = "") {
+        if (!models_.slide_deck) return 0;
+        auto& slide = models_.slide_deck->add_slide(std::move(title));
+        if (!initial_mermaid.empty()) {
+            slide.add_mermaid({60.0f, 180.0f}, {700.0f, 420.0f}, std::move(initial_mermaid));
+        }
+        active_slide_idx_ = models_.slide_deck->slides().size() - 1;
+        sync_slide_buffers_from_model();
+        return active_slide_idx_;
+    }
+
+    void select_slide(size_t index) {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
+        active_slide_idx_ = std::min(index, models_.slide_deck->slides().size() - 1);
+        sync_slide_buffers_from_model();
+    }
+
+    void update_active_slide(std::string_view new_title, std::string_view new_mermaid) {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
+        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slide = slides[active_slide_idx_];
+        slide.title = std::string(new_title);
+
+        bool updated_existing = false;
+        for (auto& el : slide.elements) {
+            if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
+                el.content = std::string(new_mermaid);
+                updated_existing = true;
+                break;
+            }
+        }
+        if (!updated_existing && !new_mermaid.empty()) {
+            slide.add_mermaid({60.0f, 180.0f}, {700.0f, 420.0f}, std::string(new_mermaid));
+        }
+        sync_slide_buffers_from_model();
+    }
+
+    [[nodiscard]] size_t active_slide_index() const noexcept { return active_slide_idx_; }
+
+    // --- Live BriansSheets Interactive Formula Bar API ---
     void select_sheet_cell(uint32_t col, size_t row) {
         selected_col_ = col;
         selected_row_ = row;
@@ -104,7 +186,6 @@ public:
         return col_str + std::to_string(selected_row_ + 1);
     }
 
-    // Commits the current formula bar text into the selected cell and triggers topological DependencyGraph recalculation
     bool commit_formula_bar(std::string_view input) {
         if (!models_.sheet_store) return false;
 
@@ -137,7 +218,6 @@ public:
             );
         }
 
-        // Literal numeric or string input
         raw_formulas_.erase(pack_coord(selected_col_, selected_row_));
         char* end_ptr = nullptr;
         const double num = std::strtod(text.c_str(), &end_ptr);
@@ -200,7 +280,23 @@ public:
             ImGui::EndMenuBar();
         }
 
-        if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            if (ImGui::Button("Undo", ImVec2(80, 0))) word_undo();
+            ImGui::SameLine();
+            if (ImGui::Button("Redo", ImVec2(80, 0))) word_redo();
+            ImGui::SameLine();
+            if (ImGui::Button("Export PDF-A", ImVec2(120, 0))) {
+                bos::core::PDFExporter::export_pdfa(*models_.word_doc, "BriansWord_Export.pdf");
+            }
+            ImGui::SameLine();
+            const auto eqs = models_.word_doc->buffer().extract_latex_blocks();
+            ImGui::Text("Chars: %zu | LaTeX Equations: %zu", models_.word_doc->buffer().length(), eqs.size());
+
+            if (ImGui::InputTextMultiline("##PieceTableEditor", word_editor_buf_.data(), word_editor_buf_.size(),
+                                          ImVec2(-1.0f, -1.0f))) {
+                commit_word_editor_text(word_editor_buf_.data());
+            }
+        } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
             const std::string cell_ref = selected_cell_label();
             ImGui::Text("[%s] fx:", cell_ref.c_str());
             ImGui::SameLine();
@@ -248,6 +344,32 @@ public:
                 }
                 ImGui::EndTable();
             }
+        } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            if (ImGui::Button("+ Add Slide", ImVec2(110, 0))) {
+                add_new_slide("New Slide", "graph TD; A[Start] --> B[End];");
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("< Prev", ImVec2(75, 0)) && active_slide_idx_ > 0) {
+                select_slide(active_slide_idx_ - 1);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Next >", ImVec2(75, 0)) &&
+                active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
+                select_slide(active_slide_idx_ + 1);
+            }
+            ImGui::SameLine();
+            ImGui::Text("Slide %zu / %zu",
+                        models_.slide_deck->slides().empty() ? 0 : (active_slide_idx_ + 1),
+                        models_.slide_deck->slides().size());
+
+            if (!models_.slide_deck->slides().empty()) {
+                bool changed = false;
+                changed |= ImGui::InputText("Slide Title", slide_title_buf_.data(), slide_title_buf_.size());
+                changed |= ImGui::InputText("Mermaid Graph", mermaid_editor_buf_.data(), mermaid_editor_buf_.size());
+                if (changed) {
+                    update_active_slide(slide_title_buf_.data(), mermaid_editor_buf_.data());
+                }
+            }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             ImGui::Columns(2, "MailSplit");
             auto hits = models_.mail_store->search("");
@@ -264,11 +386,6 @@ public:
                 ImGui::TextWrapped("%s", hits[selected_mail_idx_]->body_plain.c_str());
             }
             ImGui::Columns(1);
-        } else if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            std::string body = models_.word_doc->buffer().str();
-            ImGui::TextWrapped("%s", body.c_str());
-        } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            ImGui::Text("Slide %zu / %zu", active_slide_idx_ + 1, models_.slide_deck->slides().size());
         }
 
         ImGui::End();
@@ -286,7 +403,7 @@ public:
 
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");
         SDL_Window* window = SDL_CreateWindow(
-            "BriansOfficeSuite v0.8.2 [Word | Sheets | Slides | Mail]",
+            "BriansOfficeSuite v1.1.0 [Word | Sheets | Slides | Mail]",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
             1280, 800,
             SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
@@ -312,11 +429,11 @@ public:
                         case SDLK_4: switch_workspace(ActiveApp::Mail); break;
                         case SDLK_RIGHT:
                             if (models_.slide_deck && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
-                                ++active_slide_idx_;
+                                select_slide(active_slide_idx_ + 1);
                             }
                             break;
                         case SDLK_LEFT:
-                            if (active_slide_idx_ > 0) --active_slide_idx_;
+                            if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
@@ -356,6 +473,33 @@ public:
 private:
     [[nodiscard]] static uint64_t pack_coord(uint32_t col, size_t row) noexcept {
         return (static_cast<uint64_t>(col) << 32) ^ static_cast<uint64_t>(row);
+    }
+
+    void sync_word_buffer_from_model() {
+        word_editor_buf_.fill('\0');
+        if (!models_.word_doc) return;
+        const std::string text = models_.word_doc->buffer().str();
+        const size_t n = std::min(text.size(), word_editor_buf_.size() - 1);
+        std::copy_n(text.data(), n, word_editor_buf_.data());
+    }
+
+    void sync_slide_buffers_from_model() {
+        slide_title_buf_.fill('\0');
+        mermaid_editor_buf_.fill('\0');
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
+        active_slide_idx_ = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        const auto& slide = models_.slide_deck->slides()[active_slide_idx_];
+
+        const size_t t_len = std::min(slide.title.size(), slide_title_buf_.size() - 1);
+        std::copy_n(slide.title.data(), t_len, slide_title_buf_.data());
+
+        for (const auto& el : slide.elements) {
+            if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
+                const size_t m_len = std::min(el.content.size(), mermaid_editor_buf_.size() - 1);
+                std::copy_n(el.content.data(), m_len, mermaid_editor_buf_.data());
+                break;
+            }
+        }
     }
 
     void sync_formula_bar_from_selection() {
@@ -431,6 +575,9 @@ private:
     std::vector<DockPanel> panels_;
     WorkspaceModels models_{};
     std::array<char, 512> formula_bar_buf_{};
+    std::array<char, 16384> word_editor_buf_{};
+    std::array<char, 256> slide_title_buf_{};
+    std::array<char, 1024> mermaid_editor_buf_{};
     std::unordered_map<uint64_t, std::string> raw_formulas_;
     uint32_t selected_col_{0};
     size_t selected_row_{0};
