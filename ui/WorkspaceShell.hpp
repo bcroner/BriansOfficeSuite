@@ -1,3 +1,4 @@
+#include "WorkbookDocument.hpp"
 #include "CrossSheetEvaluator.hpp"
 #include "SystemClipboard.hpp"
 #pragma once
@@ -299,6 +300,12 @@ public:
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
             return write_doc_bos(*target, *models_.word_doc);
         }
+        if (active_app_ == ActiveApp::Sheets) {
+            bos::sheets::WorkbookDocument wb_doc("BriansSheets Workbook");
+            wb_doc.workbook() = workbook_;
+            wb_doc.formulas() = workbook_formulas_;
+            return write_doc_bos(*target, wb_doc);
+        }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
             return write_doc_bos(*target, *models_.slide_deck);
         }
@@ -315,6 +322,15 @@ public:
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
             if (!read_doc_bos(*target, *models_.word_doc)) return false;
             sync_word_buffer_from_model();
+            return true;
+        }
+        if (active_app_ == ActiveApp::Sheets) {
+            bos::sheets::WorkbookDocument wb_doc;
+            if (!read_doc_bos(*target, wb_doc)) return false;
+            workbook_ = std::move(wb_doc.workbook());
+            workbook_formulas_ = std::move(wb_doc.formulas());
+            models_.sheet_store = &workbook_.active_sheet().store;
+            recalculate_cross_sheet_cascade();
             return true;
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {

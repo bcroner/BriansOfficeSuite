@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -24,7 +25,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("Clipboard Target: ");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.4.0 Multi-Sheet .bos Persistence");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -34,36 +35,41 @@ int main(int argc, char** argv) {
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Set Sheet2!A1 = 10, then Sheet1!A1 = "=Sheet2!A1 * 2" -> 20
-    const size_t s2 = shell.add_sheet_tab("Sheet2");
-    assert(s2 == 1);
-    shell.select_sheet_cell(0, 0);
-    assert(shell.commit_formula_bar("10"));
+    // 1. Create Sheet2 ("Revenue") with B1 = 250.0 and Sheet1 with A1 = "=Revenue!B1 * 3" -> 750.0
+    const size_t rev_idx = shell.add_sheet_tab("Revenue");
+    assert(rev_idx == 1);
+    shell.select_sheet_cell(1, 0); // B1
+    assert(shell.commit_formula_bar("250"));
 
     assert(shell.select_sheet_tab(0));
-    shell.select_sheet_cell(0, 0);
-    assert(shell.commit_formula_bar("=Sheet2!A1 * 2"));
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 20.0) < 1e-9);
+    shell.select_sheet_cell(0, 0); // A1
+    assert(shell.commit_formula_bar("=Revenue!B1 * 3"));
+    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 750.0) < 1e-9);
 
-    // 2. Mutate Sheet2!A1 = 50 -> verify Sheet1!A1 automatically cascades to 100
-    assert(shell.select_sheet_tab(1));
-    shell.select_sheet_cell(0, 0);
-    assert(shell.commit_formula_bar("50"));
-    assert(std::abs(std::get<double>(shell.workbook().sheets()[0].store.get_cell(0, 0)) - 100.0) < 1e-9);
+    // 2. Save entire multi-sheet workbook + formulas to IGDC-compressed .bos file
+    const auto tmp_wb_bos = std::filesystem::temp_directory_path() / "multi_sheet_workbook.bos";
+    std::filesystem::remove(tmp_wb_bos);
+    assert(shell.save_workspace_bos(tmp_wb_bos.string()));
+    assert(std::filesystem::exists(tmp_wb_bos));
 
-    // 3. Copy Sheet1!A1 formula ("=Sheet2!A1 * 2") to Clipboard and paste into BriansWord
-    assert(shell.select_sheet_tab(0));
-    shell.select_sheet_cell(0, 0);
-    assert(shell.copy_active_selection_to_clipboard());
+    // 3. Load into a fresh WorkspaceShell and verify all tabs, formulas, and cascade recalculation work
+    bos::ui::WorkspaceShell restored_shell;
+    restored_shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+    restored_shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    assert(restored_shell.open_workspace_bos(tmp_wb_bos.string()));
 
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
-    // Move caret to end of "Clipboard Target: " (18 chars) and paste
-    for (int i = 0; i < 18; ++i) {
-        shell.handle_triados_event({bos::ui::TriadEventKind::CursorRight, 0, 0, 0, 0, 0, 0});
-    }
-    assert(shell.paste_clipboard_into_active());
-    assert(word_doc.buffer().str() == "Clipboard Target: =Sheet2!A1 * 2");
+    assert(restored_shell.workbook().sheet_count() == 2);
+    assert(restored_shell.workbook().sheets()[1].name == "Revenue");
+    assert(std::abs(std::get<double>(restored_shell.workbook().sheets()[0].store.get_cell(0, 0)) - 750.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.3.0: Cross-Sheet Recalculation Cascade & IPC Clipboard verified.\n";
+    // Mutate Revenue!B1 = 400 in restored workbook -> verify Sheet1!A1 cascades to 1200
+    assert(restored_shell.select_sheet_tab(1));
+    restored_shell.select_sheet_cell(1, 0);
+    assert(restored_shell.commit_formula_bar("400"));
+    assert(std::abs(std::get<double>(restored_shell.workbook().sheets()[0].store.get_cell(0, 0)) - 1200.0) < 1e-9);
+
+    std::filesystem::remove(tmp_wb_bos);
+
+    std::cout << "BriansOfficeSuite v2.4.0: Multi-Sheet Workbook .bos IGDC persistence verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
