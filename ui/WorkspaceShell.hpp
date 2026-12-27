@@ -213,7 +213,7 @@ public:
             ok |= recovery_daemon_.write_slot_with("word", [&](const auto& p) { return write_doc_bos(p, *models_.word_doc); });
         }
         ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) {
-            return export_active_sheet_csv(p);
+            return export_active_sheet_csv(p.string());
         });
         if (models_.slide_deck) {
             ok |= recovery_daemon_.write_slot_with("slides", [&](const auto& p) { return write_doc_bos(p, *models_.slide_deck); });
@@ -240,7 +240,7 @@ public:
             }
         }
         if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) {
-            return import_active_sheet_csv(p);
+            return import_active_sheet_csv(p.string());
         })) {
             models_.sheet_store = &workbook_.active_sheet().store;
             recalculate_cross_sheet_cascade();
