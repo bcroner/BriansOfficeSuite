@@ -337,7 +337,7 @@ public:
                 );
             }
         }
-        word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().size());
+        word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
         sync_word_buffer_from_model();
         return positions.size();
     }
@@ -486,6 +486,8 @@ public:
     };
 
     // --- BriansMail Signature Auto-Append in Compose Mode ---
+    [[nodiscard]] const char* mail_body_buffer() const noexcept { return mail_body_buf_.data(); }
+
     void set_mail_signature(std::string sig) {
         mail_signature_ = std::move(sig);
     }
