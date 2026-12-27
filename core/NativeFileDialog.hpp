@@ -65,6 +65,35 @@ public:
 #endif
     }
 
+    [[nodiscard]] static std::optional<std::filesystem::path> save_csv_dialog(
+        std::string_view default_name = "Sheet1.csv",
+        std::string_view headless_override = "") {
+        if (!headless_override.empty()) return std::filesystem::path(headless_override);
+#if defined(__APPLE__)
+        std::string cmd = "osascript -e 'POSIX path of (choose file name with prompt \"Export CSV/TSV\" default name \"" +
+                          std::string(default_name) + "\")' 2>/dev/null";
+        return run_pipe_capture(cmd);
+#elif defined(__linux__)
+        std::string cmd = "zenity --file-selection --save --confirm-overwrite --filename=\"" +
+                          std::string(default_name) + "\" 2>/dev/null";
+        return run_pipe_capture(cmd);
+#else
+        return std::filesystem::path(default_name);
+#endif
+    }
+
+    [[nodiscard]] static std::optional<std::filesystem::path> open_csv_dialog(
+        std::string_view headless_override = "") {
+        if (!headless_override.empty()) return std::filesystem::path(headless_override);
+#if defined(__APPLE__)
+        return run_pipe_capture("osascript -e 'POSIX path of (choose file with prompt \"Import CSV/TSV\")' 2>/dev/null");
+#elif defined(__linux__)
+        return run_pipe_capture("zenity --file-selection --file-filter=\"*.csv *.tsv\" 2>/dev/null");
+#else
+        return std::nullopt;
+#endif
+    }
+
 private:
     [[nodiscard]] static std::optional<std::filesystem::path> run_pipe_capture(const std::string& cmd) {
         FILE* pipe = popen(cmd.c_str(), "r");

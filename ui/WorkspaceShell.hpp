@@ -1,3 +1,4 @@
+#include "CsvCodec.hpp"
 #include "FindReplaceEngine.hpp"
 #include "WorkbookDocument.hpp"
 #include "CrossSheetEvaluator.hpp"
@@ -183,6 +184,49 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansSheets CSV / TSV Export & Import ---
+    bool export_active_sheet_csv(std::string_view path_override = "", char delimiter = 0) const {
+        if (!models_.sheet_store) return false;
+        const std::string default_fn = workbook_.active_sheet().name + ".csv";
+        auto target = bos::core::NativeFileDialog::save_csv_dialog(default_fn, path_override);
+        if (!target) return false;
+
+        char delim = delimiter;
+        if (delim == 0) {
+            const std::string ext = target->extension().string();
+            delim = (ext == ".tsv" || ext == ".TSV") ? '\t' : ',';
+        }
+        return bos::sheets::CsvCodec::write_file(*target, *models_.sheet_store, delim);
+    }
+
+    bool import_active_sheet_csv(std::string_view path_override = "", char delimiter = 0) {
+        if (!models_.sheet_store) return false;
+        auto target = bos::core::NativeFileDialog::open_csv_dialog(path_override);
+        if (!target) return false;
+
+        char delim = delimiter;
+        if (delim == 0) {
+            const std::string ext = target->extension().string();
+            delim = (ext == ".tsv" || ext == ".TSV") ? '\t' : ',';
+        }
+
+        std::vector<std::vector<std::string>> grid;
+        if (!bos::sheets::CsvCodec::read_file_grid(*target, grid, delim)) return false;
+
+        const uint32_t orig_col = selected_col_;
+        const size_t orig_row = selected_row_;
+
+        for (size_t r = 0; r < grid.size(); ++r) {
+            for (uint32_t c = 0; c < grid[r].size(); ++c) {
+                if (grid[r][c].empty()) continue;
+                select_sheet_cell(c, r);
+                (void)commit_formula_bar(grid[r][c]);
+            }
+        }
+        select_sheet_cell(orig_col, orig_row);
+        return true;
     }
 
     // --- Find & Replace Engine (Cmd+F / Cmd+H) across BriansWord & BriansSheets ---
@@ -773,6 +817,14 @@ public:
             ImGui::SameLine();
             if (ImGui::Button("+ Add Sheet", ImVec2(105, 0))) {
                 add_sheet_tab();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Export CSV", ImVec2(95, 0))) {
+                (void)export_active_sheet_csv();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Import CSV", ImVec2(95, 0))) {
+                (void)import_active_sheet_csv();
             }
             ImGui::Separator();
 
