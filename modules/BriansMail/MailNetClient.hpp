@@ -14,13 +14,26 @@
   #define BOS_HAS_POSIX_SOCKETS 1
 #endif
 
+#if __has_include(<openssl/ssl.h>) && __has_include(<openssl/err.h>)
+  #include <openssl/ssl.h>
+  #include <openssl/err.h>
+  #define BOS_HAS_OPENSSL 1
+#endif
+
 namespace bos::mail {
+
+enum class SecurityMode : uint8_t {
+    Plaintext   = 0,
+    ImplicitTLS = 1, // Port 993 (IMAPS) or 465 (SMTPS)
+    StartTLS    = 2  // Port 143 (IMAP) or 587 (SMTP)
+};
 
 struct ServerEndpoint {
     std::string host;
-    uint16_t port{143};
+    uint16_t port{993};
     std::string username;
     std::string password;
+    SecurityMode security{SecurityMode::ImplicitTLS};
 };
 
 class BareMetalSocket {
@@ -30,6 +43,7 @@ public:
     bool connect_tcp(const std::string& host, uint16_t port) {
 #if defined(BOS_HAS_POSIX_SOCKETS)
         close_socket();
+        host_ = host;
         struct addrinfo hints{};
         hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_STREAM;
@@ -55,11 +69,57 @@ public:
         return false;
     }
 
+    // Upgrades an active TCP socket to encrypted TLS 1.2/1.3 with SNI
+    bool upgrade_to_tls() {
+#if defined(BOS_HAS_POSIX_SOCKETS) && defined(BOS_HAS_OPENSSL)
+        if (fd_ < 0) return false;
+        if (tls_active_) return true;
+
+        SSL_library_init();
+        SSL_load_error_strings();
+        ctx_ = SSL_CTX_new(TLS_client_method());
+        if (!ctx_) return false;
+
+        SSL_CTX_set_min_proto_version(ctx_, TLS1_2_VERSION);
+        ssl_ = SSL_new(ctx_);
+        if (!ssl_) {
+            SSL_CTX_free(ctx_);
+            ctx_ = nullptr;
+            return false;
+        }
+
+        if (!host_.empty()) {
+            SSL_set_tlsext_host_name(ssl_, host_.c_str());
+        }
+        SSL_set_fd(ssl_, fd_);
+        if (SSL_connect(ssl_) <= 0) {
+            SSL_free(ssl_);
+            SSL_CTX_free(ctx_);
+            ssl_ = nullptr;
+            ctx_ = nullptr;
+            return false;
+        }
+        tls_active_ = true;
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    [[nodiscard]] bool is_tls_encrypted() const noexcept { return tls_active_; }
+
     bool send_line(std::string_view line) {
 #if defined(BOS_HAS_POSIX_SOCKETS)
         if (fd_ < 0) return false;
         std::string payload(line);
         if (!payload.ends_with("\r\n")) payload += "\r\n";
+
+#if defined(BOS_HAS_OPENSSL)
+        if (tls_active_ && ssl_) {
+            const int written = SSL_write(ssl_, payload.data(), static_cast<int>(payload.size()));
+            return written == static_cast<int>(payload.size());
+        }
+#endif
         const ssize_t sent = ::send(fd_, payload.data(), payload.size(), 0);
         return sent == static_cast<ssize_t>(payload.size());
 #else
@@ -72,6 +132,15 @@ public:
 #if defined(BOS_HAS_POSIX_SOCKETS)
         if (fd_ < 0) return {};
         std::string buf(max_bytes, '\0');
+
+#if defined(BOS_HAS_OPENSSL)
+        if (tls_active_ && ssl_) {
+            const int n = SSL_read(ssl_, buf.data(), static_cast<int>(buf.size()));
+            if (n <= 0) return {};
+            buf.resize(static_cast<size_t>(n));
+            return buf;
+        }
+#endif
         const ssize_t n = ::recv(fd_, buf.data(), buf.size(), 0);
         if (n <= 0) return {};
         buf.resize(static_cast<size_t>(n));
@@ -83,6 +152,18 @@ public:
     }
 
     void close_socket() {
+#if defined(BOS_HAS_OPENSSL)
+        if (ssl_) {
+            SSL_shutdown(ssl_);
+            SSL_free(ssl_);
+            ssl_ = nullptr;
+        }
+        if (ctx_) {
+            SSL_CTX_free(ctx_);
+            ctx_ = nullptr;
+        }
+#endif
+        tls_active_ = false;
 #if defined(BOS_HAS_POSIX_SOCKETS)
         if (fd_ >= 0) {
             ::close(fd_);
@@ -93,6 +174,12 @@ public:
 
 private:
     int fd_{-1};
+    std::string host_;
+    bool tls_active_{false};
+#if defined(BOS_HAS_OPENSSL)
+    SSL_CTX* ctx_{nullptr};
+    SSL* ssl_{nullptr};
+#endif
 };
 
 class IMAPClient {
@@ -111,7 +198,18 @@ public:
 
     bool sync_inbox(const ServerEndpoint& ep, MailStoreDocument& store, uint32_t max_messages = 25) {
         if (!sock_.connect_tcp(ep.host, ep.port)) return false;
-        (void)sock_.recv_chunk();
+
+        if (ep.security == SecurityMode::ImplicitTLS) {
+            if (!sock_.upgrade_to_tls()) return false;
+        }
+
+        (void)sock_.recv_chunk(); // Server greeting
+
+        if (ep.security == SecurityMode::StartTLS) {
+            if (!sock_.send_line("A0 STARTTLS\r\n")) return false;
+            if (sock_.recv_chunk().find("A0 OK") == std::string::npos) return false;
+            if (!sock_.upgrade_to_tls()) return false;
+        }
 
         if (!sock_.send_line(format_login_cmd(1, ep.username, ep.password))) return false;
         if (sock_.recv_chunk().find("A1 OK") == std::string::npos) return false;
@@ -158,10 +256,23 @@ public:
 
     bool send_message(const ServerEndpoint& ep, const MailMessage& msg) {
         if (!sock_.connect_tcp(ep.host, ep.port)) return false;
+
+        if (ep.security == SecurityMode::ImplicitTLS) {
+            if (!sock_.upgrade_to_tls()) return false;
+        }
+
         if (sock_.recv_chunk().find("220") == std::string::npos) return false;
 
         if (!sock_.send_line("EHLO briansofficesuite.local\r\n")) return false;
         if (sock_.recv_chunk().find("250") == std::string::npos) return false;
+
+        if (ep.security == SecurityMode::StartTLS) {
+            if (!sock_.send_line("STARTTLS\r\n")) return false;
+            if (sock_.recv_chunk().find("220") == std::string::npos) return false;
+            if (!sock_.upgrade_to_tls()) return false;
+            if (!sock_.send_line("EHLO briansofficesuite.local\r\n")) return false;
+            if (sock_.recv_chunk().find("250") == std::string::npos) return false;
+        }
 
         if (!sock_.send_line("MAIL FROM:<" + msg.from + ">\r\n")) return false;
         if (sock_.recv_chunk().find("250") == std::string::npos) return false;

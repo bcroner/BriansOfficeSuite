@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 0.4.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,7 @@ if(BOS_USE_SYSTEM_BRIANSDB)
 endif()
 
 find_package(ZLIB QUIET)
+find_package(OpenSSL QUIET)
 find_package(SDL2 QUIET)
 find_package(imgui QUIET)
 
@@ -55,6 +56,9 @@ target_link_libraries(bos_slides PUBLIC bos_core)
 add_library(bos_mail STATIC modules/BriansMail/MailEngine.cpp)
 target_include_directories(bos_mail PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/BriansMail")
 target_link_libraries(bos_mail PUBLIC bos_core)
+if(OpenSSL_FOUND)
+    target_link_libraries(bos_mail PUBLIC OpenSSL::SSL OpenSSL::Crypto)
+endif()
 
 add_executable(BriansOfficeSuite ui/main.cpp)
 target_include_directories(BriansOfficeSuite PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
