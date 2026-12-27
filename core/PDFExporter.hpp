@@ -1,4 +1,13 @@
 #pragma once
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <string_view>
+#include <vector>
+#include "SlideDeck.hpp"
+#include "MermaidLayout.hpp"
 #include "DocumentBase.hpp"
 #include <filesystem>
 
@@ -12,8 +21,8 @@ public:
         std::ofstream out(filepath, std::ios::binary);
         if (!out) return false;
 
-        const auto& slides = deck.slides();
-        const size_t page_count = std::max<size_t>(1, slides.size());
+        const auto& deck_slides = deck.slides();
+        const size_t page_count = std::max<size_t>(1, deck_slides.size());
 
         std::vector<size_t> offsets;
         auto write_obj = [&](size_t id, const std::string& body) {
@@ -40,8 +49,8 @@ public:
             const size_t stream_obj_id = 5 + i * 2;
 
             std::string stream;
-            if (i < slides.size()) {
-                const auto& slide = slides[i];
+            if (i < deck_slides.size()) {
+                const auto& slide = deck_slides[i];
                 stream += "BT /F1 20 Tf 48 540 Td (" + escape_pdf_str(slide.title) + ") Tj ET\n";
                 for (const auto& el : slide.elements) {
                     const float px = 48.0f + el.position.x * 0.55f;
