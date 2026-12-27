@@ -844,14 +844,9 @@ public:
             const bool is_arch = (archived_mail_indices_.count(i) > 0);
             if (active_mail_folder_ == MailFolder::Archive) {
                 if (!is_arch) continue;
-                const MailPriority p = mail_priority(i);
-                if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
-                if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
-                if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
-                out.push_back(m);
+            } else if (is_arch) {
                 continue;
             }
-            if (is_arch) continue;
             if (folder == MailFolder::Starred && !is_mail_starred(i)) continue;
             if (folder == MailFolder::Sent && !is_sent) continue;
             if (folder == MailFolder::Inbox && is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
