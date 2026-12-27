@@ -1788,6 +1788,22 @@ private:
     size_t selected_bdb_idx_{0};
     size_t selected_bdb_table_idx_{0};
     bos::sheets::QueryBuilderSpec query_spec_{};
+
+private:
+    [[nodiscard]] static std::string format_cell_coord(uint32_t col, size_t row) {
+        std::string col_str;
+        uint32_t c = col + 1;
+        while (c > 0) {
+            const uint32_t rem = (c - 1) % 26;
+            col_str.insert(col_str.begin(), static_cast<char>('A' + rem));
+            c = (c - 1) / 26;
+        }
+        return col_str + std::to_string(row + 1);
+    }
+
+    uint32_t selection_anchor_col_{0};
+    size_t selection_anchor_row_{0};
+    bool dragging_sheet_range_{false};
 };
 
 } // namespace bos::ui
