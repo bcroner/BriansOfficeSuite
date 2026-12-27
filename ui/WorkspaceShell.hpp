@@ -176,6 +176,103 @@ public:
         return std::string(mail_status_buf_.data());
     }
 
+    // --- Native .bos Container Save / Open Dialogs (Cmd+S / Cmd+O) ---
+    bool save_workspace_bos(std::string_view path_override = "") {
+        auto target = bos::core::NativeFileDialog::save_bos_dialog("Workspace.bos", path_override);
+        if (!target) return false;
+        last_bos_path_ = target->string();
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            return models_.word_doc->save_to_bos(*target);
+        }
+        if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            return models_.slide_deck->save_to_bos(*target);
+        }
+        if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            return models_.mail_store->save_to_bos(*target);
+        }
+        return false;
+    }
+
+    bool open_workspace_bos(std::string_view path_override = "") {
+        auto target = bos::core::NativeFileDialog::open_bos_dialog(path_override);
+        if (!target) return false;
+        last_bos_path_ = target->string();
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            if (!models_.word_doc->load_from_bos(*target)) return false;
+            sync_word_buffer_from_model();
+            return true;
+        }
+        if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            if (!models_.slide_deck->load_from_bos(*target)) return false;
+            active_slide_idx_ = 0;
+            sync_slide_buffers_from_model();
+            return true;
+        }
+        if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            return models_.mail_store->load_from_bos(*target);
+        }
+        return false;
+    }
+
+    [[nodiscard]] const std::string& last_bos_file_path() const noexcept { return last_bos_path_; }
+
+    // --- Interactive Slide Drag-and-Drop & Element Inspector API ---
+    std::optional<size_t> select_slide_element_at(float px, float py) {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return std::nullopt;
+        const size_t s_idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        const auto& slide = models_.slide_deck->slides()[s_idx];
+        auto hit = TriadHitTester::hit_slide_element(slide, px, py);
+        selected_slide_element_ = hit;
+        if (hit) {
+            dragging_slide_element_ = true;
+            drag_offset_x_ = px - slide.elements[*hit].position.x;
+            drag_offset_y_ = py - slide.elements[*hit].position.y;
+        }
+        return hit;
+    }
+
+    bool drag_selected_element_to(float px, float py) {
+        if (!dragging_slide_element_ || !selected_slide_element_ ||
+            !models_.slide_deck || models_.slide_deck->slides().empty()) {
+            return false;
+        }
+        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slide = slides[std::min(active_slide_idx_, slides.size() - 1)];
+        if (*selected_slide_element_ >= slide.elements.size()) return false;
+
+        auto& el = slide.elements[*selected_slide_element_];
+        el.position.x = std::max(0.0f, px - drag_offset_x_);
+        el.position.y = std::max(48.0f, py - drag_offset_y_);
+        return true;
+    }
+
+    void end_element_drag() noexcept {
+        dragging_slide_element_ = false;
+    }
+
+    bool update_selected_element_geometry(float x, float y, float w, float h) {
+        if (!selected_slide_element_ || !models_.slide_deck || models_.slide_deck->slides().empty()) return false;
+        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slide = slides[std::min(active_slide_idx_, slides.size() - 1)];
+        if (*selected_slide_element_ >= slide.elements.size()) return false;
+        slide.elements[*selected_slide_element_].position = {x, y};
+        slide.elements[*selected_slide_element_].size = {w, h};
+        return true;
+    }
+
+    [[nodiscard]] std::optional<size_t> selected_slide_element() const noexcept { return selected_slide_element_; }
+
+    // --- Live BriansSheets Chart & Sparkline API ---
+    void set_active_sheet_chart(bos::sheets::SheetChartSpec spec) {
+        active_chart_spec_ = std::move(spec);
+        has_active_chart_ = true;
+    }
+
+    [[nodiscard]] std::vector<bos::sheets::ChartPoint> compute_active_chart_points() const {
+        if (!models_.sheet_store || !has_active_chart_) return {};
+        return bos::sheets::SheetChartEngine::extract_series(*models_.sheet_store, active_chart_spec_);
+    }
+
     void commit_word_editor_text(std::string_view updated_text) {
         if (!models_.word_doc) return;
         const size_t current_len = models_.word_doc->buffer().length();
