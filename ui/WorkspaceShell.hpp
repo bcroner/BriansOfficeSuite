@@ -1,3 +1,4 @@
+#include <chrono>
 #include "SpellChecker.hpp"
 #include "CellNumberFormat.hpp"
 #include "MarkdownTable.hpp"
@@ -189,6 +190,72 @@ public:
 
     [[nodiscard]] std::string mail_status_message() const {
         return std::string(mail_status_buf_.data());
+    }
+
+    // --- BriansSlides Speaker Notes & Presenter Timer View ---
+    void set_presenter_view(bool enabled) noexcept {
+        presenter_view_open_ = enabled;
+        sync_slide_notes_buffer();
+    }
+
+    [[nodiscard]] bool is_presenter_view_open() const noexcept {
+        return presenter_view_open_;
+    }
+
+    void set_active_slide_notes(std::string_view notes) {
+        slide_speaker_notes_[active_slide_idx_] = std::string(notes);
+        copy_to_buf(slide_notes_buf_, notes);
+    }
+
+    [[nodiscard]] std::string active_slide_notes() const {
+        auto it = slide_speaker_notes_.find(active_slide_idx_);
+        return (it != slide_speaker_notes_.end()) ? it->second : std::string{};
+    }
+
+    void start_presenter_timer() noexcept {
+        if (!presenter_timer_running_) {
+            presenter_timer_running_ = true;
+            presenter_timer_start_ = std::chrono::steady_clock::now();
+        }
+    }
+
+    void pause_presenter_timer() noexcept {
+        if (presenter_timer_running_) {
+            const auto now = std::chrono::steady_clock::now();
+            presenter_elapsed_ms_ += static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - presenter_timer_start_).count());
+            presenter_timer_running_ = false;
+        }
+    }
+
+    void reset_presenter_timer() noexcept {
+        presenter_timer_running_ = false;
+        presenter_elapsed_ms_ = 0;
+    }
+
+    void advance_presenter_timer_seconds(uint64_t seconds) noexcept {
+        presenter_elapsed_ms_ += seconds * 1000ULL;
+    }
+
+    [[nodiscard]] uint64_t presenter_elapsed_seconds() const noexcept {
+        uint64_t total_ms = presenter_elapsed_ms_;
+        if (presenter_timer_running_) {
+            const auto now = std::chrono::steady_clock::now();
+            total_ms += static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - presenter_timer_start_).count());
+        }
+        return total_ms / 1000ULL;
+    }
+
+    [[nodiscard]] std::string formatted_presenter_clock() const {
+        const uint64_t total_sec = presenter_elapsed_seconds();
+        const uint64_t mins = total_sec / 60ULL;
+        const uint64_t secs = total_sec % 60ULL;
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%02llu:%02llu",
+                      static_cast<unsigned long long>(mins),
+                      static_cast<unsigned long long>(secs));
+        return std::string(buf);
     }
 
     // --- BriansWord Spellcheck & Custom Dictionary ---
@@ -917,11 +984,16 @@ public:
         sync_slide_buffers_from_model();
         return active_slide_idx_;
     }
+    void sync_slide_notes_buffer() {
+        copy_to_buf(slide_notes_buf_, active_slide_notes());
+    }
+
 
     void select_slide(size_t index) {
         if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
         active_slide_idx_ = std::min(index, models_.slide_deck->slides().size() - 1);
         sync_slide_buffers_from_model();
+        sync_slide_notes_buffer();
     }
 
     void update_active_slide(std::string_view new_title, std::string_view new_mermaid) {
@@ -1382,6 +1454,24 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            if (ImGui::Button(presenter_view_open_ ? "Exit Presenter View" : "Presenter View", ImVec2(150, 0))) {
+                set_presenter_view(!presenter_view_open_);
+            }
+            if (presenter_view_open_) {
+                ImGui::SameLine();
+                ImGui::Text("Timer: %s", formatted_presenter_clock().c_str());
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Start")) start_presenter_timer();
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Pause")) pause_presenter_timer();
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Reset")) reset_presenter_timer();
+
+                if (ImGui::InputTextMultiline("##SlideSpeakerNotes", slide_notes_buf_.data(), slide_notes_buf_.size(),
+                                              ImVec2(-1.0f, 84.0f))) {
+                    slide_speaker_notes_[active_slide_idx_] = std::string(slide_notes_buf_.data());
+                }
+            }
             if (ImGui::Button("+ Add Slide", ImVec2(110, 0))) {
                 add_new_slide("New Slide", "graph TD; A[Start] --> B[End];");
             }
@@ -1691,6 +1781,14 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (presenter_view_open_) {
+                const int32_t py = static_cast<int32_t>(fb.height()) - 170;
+                fb.fill_rect(28, py, static_cast<int32_t>(fb.width()) - 56, 140, 0xFF311042U);
+                fb.stroke_rect(28, py, static_cast<int32_t>(fb.width()) - 56, 140, 0xFFC084FCU);
+                fb.draw_text(40, py + 10, "PRESENTER VIEW | Timer: " + formatted_presenter_clock(), 0xFFF3E8FFU, 1);
+                const std::string notes = active_slide_notes();
+                fb.draw_text(40, py + 34, notes.empty() ? "(No speaker notes)" : notes, 0xFFE9D5FFU, 1);
+            }
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
             const auto& slide = models_.slide_deck->slides()[idx];
             fb.draw_text(28, 64, slide.title, 0xFFFFFFFFU, 2);

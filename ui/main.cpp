@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("The microkernal telematry for HyperionX is ready.");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.18.0 Presenter View");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,32 +30,39 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    // 1. Initially flags "microkernal", "telematry", and custom codename "HyperionX"
-    auto initial_issues = shell.check_word_spelling();
-    assert(initial_issues.size() == 3);
-    assert(initial_issues[0].word == "microkernal");
-    assert(!initial_issues[0].suggestions.empty() && initial_issues[0].suggestions[0] == "microkernel");
+    // 1. Add two slides and attach distinct speaker notes to each slide
+    shell.add_new_slide("Mission Overview", "Zero-telemetry C++20 office architecture");
+    shell.select_slide(0);
+    shell.set_active_slide_notes("Emphasize 60 FPS GPU rendering and IGDC storage.");
+    assert(shell.active_slide_notes() == "Emphasize 60 FPS GPU rendering and IGDC storage.");
 
-    // 2. Add "HyperionX" to custom dictionary -> only 2 typos remain
-    shell.add_word_to_custom_dictionary("HyperionX");
-    auto after_dict = shell.check_word_spelling();
-    assert(after_dict.size() == 2);
+    shell.add_new_slide("Propulsion Architecture", "SIMD formulas & BriansDB live queries");
+    shell.select_slide(1);
+    shell.set_active_slide_notes("Demo live =SQL(...) table refresh on Slide 2.");
+    assert(shell.active_slide_notes() == "Demo live =SQL(...) table refresh on Slide 2.");
 
-    // 3. Render TriadOS framebuffer and verify crimson spellcheck underline (0xFFEF4444) at y = 86
+    // Switch back to Slide 0 and confirm its speaker notes are preserved
+    shell.select_slide(0);
+    assert(shell.active_slide_notes() == "Emphasize 60 FPS GPU rendering and IGDC storage.");
+
+    // 2. Enable Presenter View & verify Presenter Timer (02:05 after 125 seconds)
+    shell.set_presenter_view(true);
+    assert(shell.is_presenter_view_open());
+    shell.start_presenter_timer();
+    shell.advance_presenter_timer_seconds(125);
+    shell.pause_presenter_timer();
+    assert(shell.formatted_presenter_clock() == "02:05");
+
+    // 3. Render TriadOS framebuffer and verify purple Presenter Notes panel (0xFF311042)
     auto& fb = shell.render_triados_frame();
-    assert(fb.data()[86 * fb.width() + 62] == 0xFFEF4444U);
+    const int32_t py = static_cast<int32_t>(fb.height()) - 150;
+    assert(fb.data()[py * fb.width() + 40] == 0xFF311042U);
 
-    // 4. Apply spelling corrections for "microkernal" -> "microkernel" and "telematry" -> "telemetry"
-    assert(shell.apply_spelling_correction(after_dict[0], "microkernel"));
-    auto remaining = shell.check_word_spelling();
-    assert(remaining.size() == 1 && remaining[0].word == "telematry");
-    assert(shell.apply_spelling_correction(remaining[0], "telemetry"));
+    shell.reset_presenter_timer();
+    assert(shell.formatted_presenter_clock() == "00:00");
 
-    assert(shell.check_word_spelling().empty());
-    assert(word_doc.buffer().str() == "The microkernel telemetry for HyperionX is ready.");
-
-    std::cout << "BriansOfficeSuite v2.17.0: BriansWord Spellcheck & Custom Dictionary verified.\n";
+    std::cout << "BriansOfficeSuite v2.18.0: BriansSlides Speaker Notes & Presenter Timer View verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
