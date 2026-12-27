@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 0.1.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,7 @@ add_library(bos_core STATIC
 target_include_directories(bos_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/core")
 
 add_library(bos_word STATIC modules/BriansWord/WordEngine.cpp)
+target_include_directories(bos_word PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/BriansWord")
 target_link_libraries(bos_word PUBLIC bos_core)
 
 add_library(bos_sheets STATIC modules/BriansSheets/SheetEngine.cpp)
@@ -41,9 +42,11 @@ target_include_directories(bos_sheets PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/module
 target_link_libraries(bos_sheets PUBLIC bos_core)
 
 add_library(bos_slides STATIC modules/BriansSlides/SlideEngine.cpp)
+target_include_directories(bos_slides PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/BriansSlides")
 target_link_libraries(bos_slides PUBLIC bos_core)
 
 add_library(bos_mail STATIC modules/BriansMail/MailEngine.cpp)
+target_include_directories(bos_mail PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/BriansMail")
 target_link_libraries(bos_mail PUBLIC bos_core)
 
 add_executable(BriansOfficeSuite ui/main.cpp)
