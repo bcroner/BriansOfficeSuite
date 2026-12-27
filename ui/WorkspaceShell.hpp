@@ -467,7 +467,7 @@ public:
 
         bos::slides::SlideElement el{};
         el.content = std::move(payload);
-        models_.slide_deck->slides()[target_idx].elements.push_back(std::move(el));
+        models_.slide_deck->add_element(target_idx, std::move(el));
         exported_slide_charts_[target_idx] = live_chart_;
 
         switch_workspace(ActiveApp::Slides);

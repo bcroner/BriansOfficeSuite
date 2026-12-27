@@ -55,6 +55,7 @@ public:
     SlideDeckDocument();
 
     Slide& add_slide(std::string title);
+    void add_element(size_t slide_idx, SlideElement el) { if (slide_idx < slides_.size()) slides_[slide_idx].elements.push_back(std::move(el)); }
     [[nodiscard]] const std::vector<Slide>& slides() const noexcept { return slides_; }
 
     [[nodiscard]] std::vector<uint8_t> serialize_raw() const override;
