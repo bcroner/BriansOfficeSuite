@@ -1,3 +1,4 @@
+#include "StatFormulaFunctions.hpp"
 #include "WordPageLayout.hpp"
 #include "RtfExporter.hpp"
 #include "SlideHtmlExporter.hpp"
@@ -2134,6 +2135,13 @@ public:
         }
         if (models_.sheet_store && !input.empty() && input.front() == '=') {
             const auto resolver = make_workbook_sheet_resolver();
+            if (const auto stat_res = bos::sheets::StatFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
+                stat_res.has_value()) {
+                models_.sheet_store->set_number(selected_col_, selected_row_, *stat_res);
+                recalculate_cross_sheet_cascade();
+                sync_formula_bar_from_selection();
+                return true;
+            }
             if (const auto date_res = bos::sheets::DateFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 date_res.has_value()) {
                 if (std::holds_alternative<std::string>(*date_res)) {
