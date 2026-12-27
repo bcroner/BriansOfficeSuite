@@ -273,13 +273,17 @@ public:
                 auto nit = slide_speaker_notes_.find(i);
                 if (nit != slide_speaker_notes_.end()) notes_txt = nit->second;
 
-                const std::string combined = slides[i].title + " " + slides[i].body + " " + notes_txt;
+                std::string elem_txt;
+                for (const auto& el : slides[i].elements) {
+                    if (!el.text.empty()) elem_txt += el.text + " ";
+                }
+                const std::string combined = slides[i].title + " " + elem_txt + " " + notes_txt;
                 if (to_lower_copy(combined).find(q_low) != std::string::npos) {
                     hits.push_back({
                         ActiveApp::Slides,
                         "SLIDES",
                         "Slide " + std::to_string(i + 1) + ": " + slides[i].title,
-                        slides[i].body.empty() ? notes_txt : slides[i].body,
+                        !elem_txt.empty() ? elem_txt : notes_txt,
                         i, 0, 0
                     });
                 }
@@ -287,18 +291,15 @@ public:
         }
 
         if (models_.mail_store) {
-            const auto& msgs = models_.mail_store->messages();
+            const auto msgs = models_.mail_store->search(query);
             for (size_t i = 0; i < msgs.size() && hits.size() < max_hits; ++i) {
-                const std::string combined = msgs[i].from + " " + msgs[i].subject + " " + msgs[i].body_plain;
-                if (to_lower_copy(combined).find(q_low) != std::string::npos) {
-                    hits.push_back({
-                        ActiveApp::Mail,
-                        "MAIL",
-                        msgs[i].subject,
-                        msgs[i].from + " - " + msgs[i].body_plain.substr(0, 40),
-                        i, 0, 0
-                    });
-                }
+                hits.push_back({
+                    ActiveApp::Mail,
+                    "MAIL",
+                    msgs[i]->subject,
+                    msgs[i]->from + " - " + msgs[i]->body_plain.substr(0, 40),
+                    i, 0, 0
+                });
             }
         }
 
