@@ -1400,11 +1400,13 @@ public:
                         case SDLK_3: switch_workspace(ActiveApp::Slides); break;
                         case SDLK_4: switch_workspace(ActiveApp::Mail); break;
                         case SDLK_RIGHT:
+                            if (active_app_ == ActiveApp::Sheets) { move_sheet_selection(1, 0); break; }
                             if (models_.slide_deck && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
                                 select_slide(active_slide_idx_ + 1);
                             }
                             break;
                         case SDLK_LEFT:
+                            if (active_app_ == ActiveApp::Sheets) { move_sheet_selection(-1, 0); break; }
                             if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
                             break;
                         case SDLK_f:
@@ -1425,21 +1427,15 @@ public:
                         case SDLK_o:
                             if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_workspace_bos();
                             break;
-                        case SDLK_LEFT:
-                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(-1, 0);
-                            break;
-                        case SDLK_RIGHT:
-                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(1, 0);
-                            break;
                         case SDLK_UP:
-                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(0, -1);
+                            if (active_app_ == ActiveApp::Sheets) move_sheet_selection(0, -1);
                             break;
                         case SDLK_DOWN:
-                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) move_sheet_selection(0, 1);
+                            if (active_app_ == ActiveApp::Sheets) move_sheet_selection(0, 1);
                             break;
                         case SDLK_RETURN:
                         case SDLK_KP_ENTER:
-                            if (active_app_ == ActiveApp::Sheets && !io.WantCaptureKeyboard) (void)commit_formula_bar_and_advance();
+                            if (active_app_ == ActiveApp::Sheets) (void)commit_formula_bar_and_advance();
                             break;
                         case SDLK_ESCAPE: running = false; break;
                         default: break;
