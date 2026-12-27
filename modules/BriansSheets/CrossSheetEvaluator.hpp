@@ -112,7 +112,7 @@ public:
         std::string expanded = expand_cross_ranges(wb, formula);
         expanded = substitute_cross_refs(wb, active_sheet_idx, expanded);
         return FormulaEvaluator::evaluate_into_cell(
-            wb.sheets()[active_sheet_idx].store, target_col, target_row, "=" + expanded);
+            wb.active_sheet().store, target_col, target_row, "=" + expanded);
     }
 
 private:
@@ -204,7 +204,7 @@ private:
                 if (tok.find('!') != std::string_view::npos) {
                     if (auto coord = parse_cross_ref(tok)) {
                         const ColumnStore* st = coord->sheet_name.empty()
-                            ? &wb.sheets()[active_sheet_idx].store
+                            ? &wb.active_sheet().store
                             : find_sheet_store(wb, coord->sheet_name);
                         const double v = st ? read_numeric(*st, coord->col, coord->row) : 0.0;
                         out += std::to_string(v);
