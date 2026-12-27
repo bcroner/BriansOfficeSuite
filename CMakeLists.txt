@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 1.0.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 1.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,13 +61,28 @@ if(OpenSSL_FOUND)
     target_link_libraries(bos_mail PUBLIC OpenSSL::SSL OpenSSL::Crypto)
 endif()
 
-# Command-line batch converter (bos-cli)
 add_executable(bos-cli cli/bos_cli.cpp)
 target_link_libraries(bos-cli PRIVATE bos_word bos_sheets bos_slides bos_mail)
 
-# GUI / Suite Executable
 if(APPLE AND BOS_BUILD_MACOS_BUNDLE)
-    add_executable(BriansOfficeSuite MACOSX_BUNDLE ui/main.cpp)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    set(MACOS_ICON_PATH "${CMAKE_CURRENT_BINARY_DIR}/BriansOfficeSuite.icns")
+
+    if(Python3_FOUND)
+        add_custom_command(
+            OUTPUT "${MACOS_ICON_PATH}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/macos/generate_icns.py" "${MACOS_ICON_PATH}"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/macos/generate_icns.py"
+            COMMENT "Generating Retina macOS .icns application icon"
+            VERBATIM
+        )
+        set_source_files_properties("${MACOS_ICON_PATH}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+        add_executable(BriansOfficeSuite MACOSX_BUNDLE ui/main.cpp "${MACOS_ICON_PATH}")
+        set_target_properties(BriansOfficeSuite PROPERTIES MACOSX_BUNDLE_ICON_FILE "BriansOfficeSuite.icns")
+    else()
+        add_executable(BriansOfficeSuite MACOSX_BUNDLE ui/main.cpp)
+    endif()
+
     set_target_properties(BriansOfficeSuite PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_BUNDLE_NAME "BriansOfficeSuite"
