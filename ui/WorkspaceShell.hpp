@@ -533,14 +533,46 @@ public:
         }
         fb.clear(bg);
 
-        // Top 48px Ribbon Bar + Active Tab Highlight
+        // Top 48px Ribbon Bar + Active Tab Highlight + Crisp Bitmap Labels
         fb.fill_rect(0, 0, static_cast<int32_t>(fb.width()), 48, 0xFF1A2234U);
         const int32_t tab_x = static_cast<int32_t>(active_app_) * 140 + 8;
         fb.fill_rect(tab_x, 6, 132, 36, 0xFF2A76F6U);
 
-        if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+        const char* tab_names[] = {"BriansWord", "BriansSheets", "BriansSlides", "BriansMail"};
+        for (int t = 0; t < 4; ++t) {
+            fb.draw_text(t * 140 + 24, 16, tab_names[t], (static_cast<int>(active_app_) == t) ? 0xFFFFFFFFU : 0xFF9AA8C7U, 1);
+        }
+
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
+            fb.draw_text(28, 72, models_.word_doc->buffer().str(), 0xFFE8EEF8U, 1);
+        } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
+            fb.draw_text(28, 64, "Formula: " + std::string(formula_bar_buf_.data()), 0xFF6EE7B7U, 1);
+            for (int r = 0; r < 10; ++r) {
+                for (int c = 0; c < 6; ++c) {
+                    const int32_t cx = 28 + c * 150;
+                    const int32_t cy = 96 + r * 28;
+                    fb.stroke_rect(cx, cy, 148, 26, 0xFF2B4C3FU);
+                    auto val = models_.sheet_store->get_cell(static_cast<uint32_t>(c), static_cast<size_t>(r));
+                    if (std::holds_alternative<double>(val)) {
+                        std::array<char, 64> num_buf{};
+                        std::snprintf(num_buf.data(), num_buf.size(), "%.4g", std::get<double>(val));
+                        fb.draw_text(cx + 8, cy + 5, num_buf.data(), 0xFFFFFFFFU, 1);
+                    } else if (std::holds_alternative<std::string>(val)) {
+                        fb.draw_text(cx + 8, cy + 5, std::get<std::string>(val), 0xFFD1FAE5U, 1);
+                    }
+                }
+            }
+        } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
-            fb.render_slide_vectors(models_.slide_deck->slides()[idx]);
+            const auto& slide = models_.slide_deck->slides()[idx];
+            fb.draw_text(28, 64, slide.title, 0xFFFFFFFFU, 2);
+            fb.render_slide_vectors(slide);
+        } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            auto msgs = models_.mail_store->search("");
+            for (size_t i = 0; i < std::min<size_t>(msgs.size(), 12); ++i) {
+                fb.draw_text(28, 72 + static_cast<int32_t>(i) * 28,
+                             msgs[i]->from + " - " + msgs[i]->subject, 0xFFFDE68AU, 1);
+            }
         }
         return fb;
     }

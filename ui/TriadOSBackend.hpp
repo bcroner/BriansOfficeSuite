@@ -7,6 +7,7 @@
 #include <vector>
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
+#include "TriadFont8x16.hpp"
 
 #if defined(__TRIADOS__)
   #if __has_include(<triados/compositor.h>)
@@ -95,6 +96,12 @@ public:
         }
     }
 
+    void draw_text(int32_t x, int32_t y, std::string_view text, uint32_t argb, int32_t scale = 1) noexcept {
+        TriadFont8x16::draw_text(x, y, text, argb, [this](int32_t px, int32_t py, uint32_t color) {
+            put_pixel(px, py, color);
+        }, scale);
+    }
+
     void render_slide_vectors(const bos::slides::Slide& slide) noexcept {
         for (const auto& el : slide.elements) {
             if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBox) {
@@ -104,6 +111,7 @@ public:
                 const int32_t h = static_cast<int32_t>(el.size.y);
                 fill_rect(x, y, w, h, 0xFF303E5CU);
                 stroke_rect(x, y, w, h, 0xFF6EB4FFU);
+                draw_text(x + 10, y + 10, el.content, 0xFFFFFFFFU, 1);
             } else if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
                 const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(el.content, el.position);
                 for (const auto& edge : scene.edges) {
@@ -135,6 +143,7 @@ public:
                     const int32_t nh = static_cast<int32_t>(node.size.y);
                     fill_rect(nx, ny, nw, nh, 0xFF1A2C44U);
                     stroke_rect(nx, ny, nw, nh, 0xFF00E5FFU);
+                    draw_text(nx + 12, ny + 18, node.label, 0xFFE6F7FFU, 1);
                 }
             }
         }
