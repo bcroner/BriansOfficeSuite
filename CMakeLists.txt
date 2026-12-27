@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(BriansOfficeSuite VERSION 0.2.0 LANGUAGES CXX)
+project(BriansOfficeSuite VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,6 +26,8 @@ if(BOS_USE_SYSTEM_BRIANSDB)
     endif()
 endif()
 
+find_package(SDL2 QUIET)
+
 add_library(bos_core STATIC
     core/DocumentBase.cpp
     core/IGDCCodecBridge.cpp
@@ -50,4 +52,10 @@ target_include_directories(bos_mail PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/modules/
 target_link_libraries(bos_mail PUBLIC bos_core)
 
 add_executable(BriansOfficeSuite ui/main.cpp)
+target_include_directories(BriansOfficeSuite PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ui")
 target_link_libraries(BriansOfficeSuite PRIVATE bos_word bos_sheets bos_slides bos_mail)
+
+if(SDL2_FOUND)
+    target_include_directories(BriansOfficeSuite PRIVATE ${SDL2_INCLUDE_DIRS})
+    target_link_libraries(BriansOfficeSuite PRIVATE ${SDL2_LIBRARIES})
+endif()
