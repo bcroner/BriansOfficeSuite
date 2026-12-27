@@ -43,6 +43,9 @@ public:
 
         if (fn_name == "IF")      return eval_if(args, default_store, resolver);
         if (fn_name == "IFERROR") return eval_iferror(args, default_store, resolver);
+        if (fn_name == "AND" || fn_name == "OR" || fn_name == "NOT") {
+            return eval_condition(expr, default_store, resolver) ? std::string("TRUE") : std::string("FALSE");
+        }
         return std::nullopt;
     }
 
@@ -87,9 +90,33 @@ private:
                                              const ColumnStore& default_store,
                                              const SheetResolver& resolver) {
         cond_expr = trim(cond_expr);
+        if (!cond_expr.empty() && cond_expr.front() == '=') {
+            cond_expr = trim(cond_expr.substr(1));
+        }
         const std::string up = to_upper(cond_expr);
         if (up == "TRUE") return true;
         if (up == "FALSE") return false;
+
+        if (const size_t open_p = cond_expr.find('('); open_p != std::string_view::npos && cond_expr.back() == ')') {
+            const std::string fn = to_upper(trim(cond_expr.substr(0, open_p)));
+            const std::string_view inner = cond_expr.substr(open_p + 1, cond_expr.size() - open_p - 2);
+            const auto sub_args = split_args(inner);
+            if (fn == "AND" && !sub_args.empty()) {
+                for (const auto& sa : sub_args) {
+                    if (!eval_condition(sa, default_store, resolver)) return false;
+                }
+                return true;
+            }
+            if (fn == "OR" && !sub_args.empty()) {
+                for (const auto& sa : sub_args) {
+                    if (eval_condition(sa, default_store, resolver)) return true;
+                }
+                return false;
+            }
+            if (fn == "NOT" && sub_args.size() == 1) {
+                return !eval_condition(sub_args[0], default_store, resolver);
+            }
+        }
 
         bool in_quotes = false;
         int depth = 0;
