@@ -135,6 +135,66 @@ public:
             }
         }
 
+        if (fn == "NPER" && (args.size() >= 3 && args.size() <= 5)) {
+            const auto rate_opt = resolve_scalar_number(args[0], default_store, resolver);
+            const auto pmt_opt  = resolve_scalar_number(args[1], default_store, resolver);
+            const auto pv_opt   = resolve_scalar_number(args[2], default_store, resolver);
+            if (!rate_opt.has_value() || !pmt_opt.has_value() || !pv_opt.has_value()) return std::nullopt;
+
+            const double rate = *rate_opt;
+            const double pmt  = *pmt_opt;
+            const double pv   = *pv_opt;
+            const double fv   = (args.size() >= 4) ? resolve_scalar_number(args[3], default_store, resolver).value_or(0.0) : 0.0;
+            const double type = (args.size() == 5 && std::abs(resolve_scalar_number(args[4], default_store, resolver).value_or(0.0)) >= 1e-9) ? 1.0 : 0.0;
+
+            if (std::abs(rate) < 1e-12) {
+                if (std::abs(pmt) < 1e-12) return std::nullopt;
+                return -(pv + fv) / pmt;
+            }
+            const double pmt_adj = pmt * (1.0 + rate * type);
+            const double num = pmt_adj - fv * rate;
+            const double den = pv * rate + pmt_adj;
+            if (std::abs(den) < 1e-15 || (num / den) <= 0.0) return std::nullopt;
+            return std::log(num / den) / std::log(1.0 + rate);
+        }
+
+        if (fn == "RATE" && (args.size() >= 3 && args.size() <= 6)) {
+            const auto nper_opt = resolve_scalar_number(args[0], default_store, resolver);
+            const auto pmt_opt  = resolve_scalar_number(args[1], default_store, resolver);
+            const auto pv_opt   = resolve_scalar_number(args[2], default_store, resolver);
+            if (!nper_opt.has_value() || !pmt_opt.has_value() || !pv_opt.has_value()) return std::nullopt;
+
+            const double nper = *nper_opt;
+            const double pmt  = *pmt_opt;
+            const double pv   = *pv_opt;
+            const double fv   = (args.size() >= 4) ? resolve_scalar_number(args[3], default_store, resolver).value_or(0.0) : 0.0;
+            const double type = (args.size() >= 5 && std::abs(resolve_scalar_number(args[4], default_store, resolver).value_or(0.0)) >= 1e-9) ? 1.0 : 0.0;
+            double r = (args.size() == 6) ? resolve_scalar_number(args[5], default_store, resolver).value_or(0.1) : 0.1;
+            if (nper <= 0.0) return std::nullopt;
+            if (r <= -0.9999) r = 0.05;
+
+            for (int iter = 0; iter < 150; ++iter) {
+                if (std::abs(r) < 1e-10) {
+                    const double f0 = pv + pmt * nper + fv;
+                    if (std::abs(f0) < 1e-10) return 0.0;
+                    r = 1e-5;
+                }
+                const double pvif = std::pow(1.0 + r, nper);
+                const double dpvif = nper * std::pow(1.0 + r, nper - 1.0);
+                const double term = (1.0 + r * type) * (pvif - 1.0) / r;
+                const double dterm = (type * (pvif - 1.0) + (1.0 + r * type) * dpvif) / r
+                                   - (1.0 + r * type) * (pvif - 1.0) / (r * r);
+                const double f = pv * pvif + pmt * term + fv;
+                const double df = pv * dpvif + pmt * dterm;
+                if (std::abs(f) < 1e-10) return r;
+                if (std::abs(df) < 1e-14) break;
+                double step = std::clamp(f / df, -0.25, 0.25);
+                r -= step;
+                if (r <= -0.9999) r = -0.95;
+            }
+            return r;
+        }
+
         return std::nullopt;
     }
 

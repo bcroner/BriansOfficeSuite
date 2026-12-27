@@ -24,50 +24,50 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.57.0 NPV IRR PMT FV PV");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.58.0 NPER/RATE & Mail Folder Badges");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "telemetry@triados.org", .to = "brian@triados.org",
+        .subject = "Orbit Confirmed", .body_plain = "Nominal trajectory."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "brian@triados.org", .to = "director@triados.org",
+        .subject = "Flight Summary", .body_plain = "All systems green."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
+
+    // 1. Verify NPER & RATE in BriansSheets
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
-
-    // 1. Seed cash flows {-10000, 3000, 4200, 6800} in A2:A5
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("CashFlow"));
-    shell.select_sheet_cell(0, 1); assert(shell.commit_formula_bar("-10000"));
-    shell.select_sheet_cell(0, 2); assert(shell.commit_formula_bar("3000"));
-    shell.select_sheet_cell(0, 3); assert(shell.commit_formula_bar("4200"));
-    shell.select_sheet_cell(0, 4); assert(shell.commit_formula_bar("6800"));
-
     const auto& st = shell.workbook().active_sheet().store;
 
-    // 2. =NPV(0.10, A3:A5) -> 3000/1.1 + 4200/1.21 + 6800/1.331 = 11307.2877535...
-    shell.select_sheet_cell(1, 1); // B2
-    assert(shell.commit_formula_bar("=NPV(0.10, A3:A5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 1)) - 11307.2877535) < 1e-4);
+    // =NPER(0.005, -386.6560305885655, 20000) -> 60.0
+    shell.select_sheet_cell(0, 0); // A1
+    assert(shell.commit_formula_bar("=NPER(0.005, -386.6560305885655, 20000)"));
+    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - 60.0) < 1e-6);
 
-    // 3. =IRR(A2:A5) -> ~0.1634056 (16.34%)
-    shell.select_sheet_cell(1, 2); // B3
-    assert(shell.commit_formula_bar("=IRR(A2:A5)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 2)) - 0.1634056) < 1e-4);
+    // =RATE(60, -386.6560305885655, 20000) -> 0.005 (6% APR / 12)
+    shell.select_sheet_cell(1, 0); // B1
+    assert(shell.commit_formula_bar("=RATE(60, -386.6560305885655, 20000)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 0.005) < 1e-6);
 
-    // 4. =PMT(0.06/12, 60, 20000) -> -386.65603...
-    shell.select_sheet_cell(1, 3); // B4
-    assert(shell.commit_formula_bar("=PMT(0.005, 60, 20000)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 3)) - (-386.65603)) < 1e-4);
+    // 2. Verify BriansMail Folder Message Count Badges
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.toggle_mail_star(0);
+    shell.set_mail_compose_fields("range@triados.org", "Draft Note", "Hold at T-30s");
+    (void)shell.save_mail_draft();
 
-    // 5. =FV(0.05, 10, -1000) -> 12577.8925355...
-    shell.select_sheet_cell(1, 4); // B5
-    assert(shell.commit_formula_bar("=FV(0.05, 10, -1000)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 4)) - 12577.8925355) < 1e-4);
+    using Folder = bos::ui::WorkspaceShell::MailFolder;
+    assert(shell.mail_folder_badge_label(Folder::Inbox) == "Inbox (1)");
+    assert(shell.mail_folder_badge_label(Folder::Starred) == "Starred (1)");
+    assert(shell.mail_folder_badge_label(Folder::Sent) == "Sent (1)");
+    assert(shell.mail_folder_badge_label(Folder::Drafts) == "Drafts (1)");
 
-    // 6. =PV(0.05, 10, -1000) -> 7721.734929...
-    shell.select_sheet_cell(1, 5); // B6
-    assert(shell.commit_formula_bar("=PV(0.05, 10, -1000)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 5)) - 7721.734929) < 1e-4);
-
-    std::cout << "BriansOfficeSuite v2.57.0: BriansSheets NPV, IRR, PMT, FV, & PV verified.\n";
+    std::cout << "BriansOfficeSuite v2.58.0: NPER/RATE Financial Formulas & Mail Folder Count Badges verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

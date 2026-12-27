@@ -51,6 +51,7 @@
 ## 3. BriansSheets (SIMD Formulas, Multi-Sheet Lookups, Live Charts, & BriansDB SQL)
 
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
+* **Financial & Cash-Flow Functions:** `=NPV(rate, range)`, `=IRR(range, [guess])`, `=PMT(rate, nper, pv, [fv], [type])`, `=FV(...)`, `=PV(...)`, `=NPER(...)`, and `=RATE(...)`.
 * **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=INTERCEPT(y_range, x_range)`, `=RSQ(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
@@ -88,6 +89,7 @@
 
 ## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
 
+* **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
 * **Folders & Unread Badge Counters:** Filter messages across **`Inbox`**, **`Starred`**, **`Sent`**, and **`Drafts`**, auto-save and resume drafts (`save_mail_draft()`, `load_mail_draft()`), toggle star/flag status, toggle read/unread per message, or click **Mark All Read** with live unread badge counts per folder.
 * **Message Priority Flags & Priority Filter:** Tag messages as **`High`**, **`Normal`**, or **`Low`** priority (`set_mail_priority()`) and filter folders by priority (`set_mail_priority_filter()`).
 * **Reply & Forward Thread Pre-Fill:** Click **Reply** or **Forward** (`reply_to_selected_mail()`, `forward_selected_mail()`) to pre-populate recipients, `Re:`/`Fwd:` subjects, and quoted thread context.

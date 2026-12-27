@@ -456,6 +456,32 @@ public:
         Drafts  = 3
     };
 
+    // --- BriansMail Folder Message Count Badges (Inbox (N), Starred (N), Sent (N), Drafts (N)) ---
+    [[nodiscard]] size_t mail_folder_count(MailFolder folder) const {
+        if (folder == MailFolder::Drafts) {
+            return mail_drafts_.size();
+        }
+        if (!models_.mail_store) return 0;
+        const auto all_msgs = models_.mail_store->search("");
+        size_t cnt = 0;
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            const auto* m = all_msgs[i];
+            if (!m) continue;
+            const bool is_sent = (m->from == "brian@triados.org");
+            if (folder == MailFolder::Inbox && !is_sent) ++cnt;
+            else if (folder == MailFolder::Starred && starred_mail_indices_.count(i) > 0) ++cnt;
+            else if (folder == MailFolder::Sent && is_sent) ++cnt;
+        }
+        return cnt;
+    }
+
+    [[nodiscard]] std::string mail_folder_badge_label(MailFolder folder) const {
+        const char* base = (folder == MailFolder::Inbox) ? "Inbox"
+                         : (folder == MailFolder::Starred) ? "Starred"
+                         : (folder == MailFolder::Sent) ? "Sent" : "Drafts";
+        return std::string(base) + " (" + std::to_string(mail_folder_count(folder)) + ")";
+    }
+
     // --- BriansMail Message Priority Flag (High / Normal / Low) & Priority Filter ---
     enum class MailPriority : uint8_t {
         Normal = 0,
@@ -2981,13 +3007,13 @@ public:
                 }
             }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            if (ImGui::SmallButton("Inbox")) set_mail_folder(MailFolder::Inbox);
+            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Inbox) + "##fld_in").c_str())) set_mail_folder(MailFolder::Inbox);
             ImGui::SameLine();
-            if (ImGui::SmallButton("Starred")) set_mail_folder(MailFolder::Starred);
+            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Starred) + "##fld_st").c_str())) set_mail_folder(MailFolder::Starred);
             ImGui::SameLine();
-            if (ImGui::SmallButton("Sent")) set_mail_folder(MailFolder::Sent);
+            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Sent) + "##fld_se").c_str())) set_mail_folder(MailFolder::Sent);
             ImGui::SameLine();
-            if (ImGui::SmallButton("Drafts")) set_mail_folder(MailFolder::Drafts);
+            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Drafts) + "##fld_dr").c_str())) set_mail_folder(MailFolder::Drafts);
             ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
             ImGui::SameLine();
