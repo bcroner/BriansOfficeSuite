@@ -1,3 +1,4 @@
+#include "CrossSheetEvaluator.hpp"
 #include "SystemClipboard.hpp"
 #pragma once
 #include <algorithm>
@@ -1173,7 +1174,7 @@ private:
                 workbook_.select_sheet(s_idx);
                 const double new_val = (formula_expr.find('!') != std::string::npos)
                     ? bos::sheets::CrossSheetEvaluator::evaluate_in_workbook(workbook_, s_idx, formula_expr)
-                    : bos::sheets::FormulaEvaluator::evaluate(workbook_.active_sheet().store, formula_expr);
+                    : bos::sheets::FormulaEvaluator::evaluate_into_cell(workbook_.active_sheet().store, formula_expr);
 
                 auto old_cell = workbook_.active_sheet().store.get_cell(col, row);
                 const double old_val = std::holds_alternative<double>(old_cell) ? std::get<double>(old_cell) : 0.0;

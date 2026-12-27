@@ -109,7 +109,7 @@ public:
         if (!formula.empty() && formula.front() == '=') formula.remove_prefix(1);
         std::string expanded = expand_cross_ranges(wb, formula);
         expanded = substitute_cross_refs(wb, active_sheet_idx, expanded);
-        return FormulaEvaluator::evaluate(wb.active_sheet().store, "=" + expanded);
+        return FormulaEvaluator::evaluate_into_cell(wb.active_sheet().store, "=" + expanded);
     }
 
 private:
