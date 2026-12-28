@@ -682,6 +682,29 @@ public:
         }
     }
 
+    // --- BriansMail Message Read-Time / Word Count Estimate Badge (selected_mail_stats()) ---
+    struct MailMessageStats {
+        size_t word_count{0};
+        size_t char_count{0};
+        size_t reading_time_seconds{0};
+        size_t reading_time_minutes{0};
+    };
+
+    [[nodiscard]] MailMessageStats selected_mail_stats() const {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return {};
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return {};
+        const auto ws_res = bos::word::WordLayoutEngine::compute_stats(m->body_plain);
+        return MailMessageStats{
+            ws_res.word_count,
+            ws_res.char_count,
+            ws_res.reading_time_seconds,
+            ws_res.reading_time_minutes
+        };
+    }
+
     // --- BriansMail Message Export to Plain Text & Markdown ---
     [[nodiscard]] std::string render_selected_mail_markdown() const {
         const auto msgs = filtered_mail_messages();
@@ -3629,6 +3652,12 @@ public:
             if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
                 ImGui::Text("Follow-Up Reminder: %s", snz->c_str());
             }
+            {
+                const auto mstats = selected_mail_stats();
+                ImGui::Text("Message Stats: %zu words | %zu chars | Read: ~%zu min (%zus)",
+                            mstats.word_count, mstats.char_count,
+                            mstats.reading_time_minutes, mstats.reading_time_seconds);
+            }
             ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
             ImGui::SameLine();
@@ -4056,6 +4085,11 @@ public:
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            const auto mstats = selected_mail_stats();
+            fb.draw_text(64, 548,
+                         "MSG WORDS: " + std::to_string(mstats.word_count) +
+                         "  READ: ~" + std::to_string(mstats.reading_time_minutes) + " MIN",
+                         0xFF38BDF8U, 1);
             if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
                 fb.draw_text(480, 128, "SNOOZED: " + snz->substr(0, 18), 0xFFF59E0BU, 1);
             }

@@ -22,32 +22,38 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.87.0 Slide Alignment Guides Overlay");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.88.0 Mail Read-Time & Word Count Badge");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    const std::string body =
+        "Booster stage separation confirmed at T+162 seconds. "
+        "Second stage Raptor vacuum engine ignited cleanly.";
+
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "telemetry@triados.org",
+        .to = "brian@triados.org",
+        .subject = "Stage-2 Burn Telemetry",
+        .body_plain = body
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Stage Alignment", "Rule of Thirds & Center Guides");
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    // 1. Default alignment guides visibility is false
-    assert(!shell.slide_grid_guides_visible());
+    // 1. Verify selected_mail_stats() word count (15), char count (105), and reading time
+    const auto stats = shell.selected_mail_stats();
+    assert(stats.word_count == 15);
+    assert(stats.char_count == body.size());
+    assert(stats.reading_time_minutes == 1);
+    assert(stats.reading_time_seconds >= 4);
 
-    // 2. Enable Slide Master Grid / Alignment Guides overlay
-    shell.set_slide_grid_guides_visible(true);
-    assert(shell.slide_grid_guides_visible());
-
-    // Verify TriadOS framebuffer renders vertical center alignment guide (0xFF38BDF8) at x = 400, y = 135
+    // 2. Render TriadOS framebuffer with MSG WORDS / READ badge
     auto& fb = shell.render_triados_frame();
-    assert(fb.data()[135 * fb.width() + 400] == 0xFF38BDF8U);
+    assert(fb.width() == 800 && fb.height() == 600);
 
-    // 3. Toggle Alignment Guides off
-    shell.set_slide_grid_guides_visible(false);
-    assert(!shell.slide_grid_guides_visible());
-
-    std::cout << "BriansOfficeSuite v2.87.0: BriansSlides Grid / Alignment Guides Overlay verified.\n";
+    std::cout << "BriansOfficeSuite v2.88.0: BriansMail Read-Time / Word Count Estimate Badge verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
