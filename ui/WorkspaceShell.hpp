@@ -643,6 +643,47 @@ public:
         }
     }
 
+    // --- BriansMail Message Quick-Reply Templates (apply_mail_quick_reply()) ---
+    enum class MailQuickReplyPreset : uint8_t {
+        AcknowledgedGo  = 0,
+        HoldReview      = 1,
+        ApprovedSignOff = 2,
+        Custom          = 3
+    };
+
+    void set_custom_mail_quick_reply(std::string template_text) {
+        custom_mail_quick_reply_ = std::move(template_text);
+    }
+
+    [[nodiscard]] const std::string& custom_mail_quick_reply() const noexcept {
+        return custom_mail_quick_reply_;
+    }
+
+    bool apply_mail_quick_reply(MailQuickReplyPreset preset) {
+        std::string snippet;
+        if (preset == MailQuickReplyPreset::AcknowledgedGo) {
+            snippet = "Copy that — telemetry verified GO. Proceeding with nominal timeline.";
+        } else if (preset == MailQuickReplyPreset::HoldReview) {
+            snippet = "Requesting a brief hold to review latest telemetry before proceeding.";
+        } else if (preset == MailQuickReplyPreset::ApprovedSignOff) {
+            snippet = "Approved and signed off. Ready for next phase.";
+        } else {
+            snippet = custom_mail_quick_reply_;
+        }
+        if (snippet.empty()) return false;
+
+        if (!reply_to_selected_mail()) {
+            const std::string existing(mail_body_buf_.data());
+            copy_to_buf(mail_body_buf_, existing.empty() ? snippet : (snippet + "\n\n" + existing));
+            apply_mail_signature_to_compose();
+            return true;
+        }
+
+        const std::string thread_body(mail_body_buf_.data());
+        copy_to_buf(mail_body_buf_, snippet + "\n\n" + thread_body);
+        return true;
+    }
+
     // --- BriansMail Message Snooze / Follow-Up Reminder Tag ---
     void snooze_mail_message(size_t store_msg_index, std::string reminder_label = "Tomorrow 09:00") {
         snoozed_mail_reminders_[store_msg_index] = std::move(reminder_label);
@@ -3424,6 +3465,12 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton("Reply")) (void)reply_to_selected_mail();
             ImGui::SameLine();
+            if (ImGui::SmallButton("Quick: GO")) (void)apply_mail_quick_reply(MailQuickReplyPreset::AcknowledgedGo);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Quick: Hold")) (void)apply_mail_quick_reply(MailQuickReplyPreset::HoldReview);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Quick: Approved")) (void)apply_mail_quick_reply(MailQuickReplyPreset::ApprovedSignOff);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Forward")) (void)forward_selected_mail();
             ImGui::SameLine();
             if (ImGui::SmallButton("Priority: High")) set_mail_priority(selected_mail_idx_, MailPriority::High);
@@ -4456,6 +4503,9 @@ private:
 
 private:
     SlideAspectRatio slide_aspect_ratio_{SlideAspectRatio::Widescreen16x9};
+
+private:
+    std::string custom_mail_quick_reply_;
 };
 
 } // namespace bos::ui
