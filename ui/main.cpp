@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,46 +24,40 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.95.0 Mail Sender Domain Filter");
+    const std::string doc_md =
+        "## Synopsis\n"
+        "> Run **bos-cli** with `--headless` to verify telemetry.\n"
+        "1. Initialize `bos_core`\n"
+        "2. Launch rendering loop\n"
+        "```sh\n"
+        "bos-cli --version\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Pad 39A Weather Go", .body_plain = "Upper winds within limits."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "vendor@orbitalparts.com", .to = "brian@triados.org",
-        .subject = "Cryo Valve Shipment", .body_plain = "Tracking number enclosed."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "propulsion@triados.org", .to = "brian@triados.org",
-        .subject = "Raptor Static Fire", .body_plain = "Full duration burn nominal."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Default unfiltered Inbox lists all 3 messages
-    assert(shell.mail_sender_domain_filter().empty());
-    assert(shell.filtered_mail_messages().size() == 3);
+    const auto man_path = std::filesystem::temp_directory_path() / "bos-cli.1";
+    std::filesystem::remove(man_path);
+    assert(shell.export_word_manpage(man_path, "bos-cli", "1"));
 
-    // 2. Filter by "TriadOS.org" -> normalizes to "@triados.org" and returns 2 matching messages
-    shell.set_mail_sender_domain_filter("TriadOS.org");
-    assert(shell.mail_sender_domain_filter() == "@triados.org");
-    const auto filtered = shell.filtered_mail_messages();
-    assert(filtered.size() == 2);
-    assert(filtered[0]->from == "range@triados.org");
-    assert(filtered[1]->from == "propulsion@triados.org");
+    {
+        std::ifstream f_man(man_path);
+        std::string man((std::istreambuf_iterator<char>(f_man)), std::istreambuf_iterator<char>());
+        assert(man.starts_with(".TH \"BOS-CLI\" \"1\" \"2026\" \"BriansOfficeSuite\" \"User Manuals\"\n"));
+        assert(man.find(".SH SYNOPSIS\n") != std::string::npos);
+        assert(man.find(".RS 4\nRun \\fBbos-cli\\fR with \\fC--headless\\fR to verify telemetry.\n.RE\n") != std::string::npos);
+        assert(man.find(".IP \"1.\" 4\nInitialize \\fCbos_core\\fR\n.IP \"2.\" 4\nLaunch rendering loop\n") != std::string::npos);
+        assert(man.find(".PP\n.nf\nbos-cli --version\n.fi\n") != std::string::npos);
+    }
+    std::filesystem::remove(man_path);
 
-    // 3. Clearing domain filter restores all 3 messages
-    shell.clear_mail_sender_domain_filter();
-    assert(shell.mail_sender_domain_filter().empty());
-    assert(shell.filtered_mail_messages().size() == 3);
-
-    std::cout << "BriansOfficeSuite v2.95.0: BriansMail Message Sender Domain Filter verified.\n";
+    std::cout << "BriansOfficeSuite v2.96.0: BriansWord Export to UNIX Man Page Troff Markup (.1) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
