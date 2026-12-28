@@ -801,6 +801,47 @@ public:
         }
     }
 
+    // --- BriansMail Message Body Find-and-Highlight Counter (count_selected_mail_matches()) ---
+    void set_mail_body_find_query(std::string_view query) {
+        mail_body_find_query_ = std::string(query);
+        copy_to_buf(mail_body_find_buf_, mail_body_find_query_);
+    }
+
+    void clear_mail_body_find_query() noexcept {
+        mail_body_find_query_.clear();
+        mail_body_find_buf_[0] = '\0';
+    }
+
+    [[nodiscard]] const std::string& mail_body_find_query() const noexcept {
+        return mail_body_find_query_;
+    }
+
+    [[nodiscard]] size_t count_selected_mail_matches() const {
+        if (mail_body_find_query_.empty()) return 0;
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return 0;
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return 0;
+
+        auto to_low = [](std::string_view sv) {
+            std::string out(sv);
+            std::transform(out.begin(), out.end(), out.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            return out;
+        };
+
+        const std::string needle = to_low(mail_body_find_query_);
+        const std::string hay = to_low(m->subject) + "\n" + to_low(m->body_plain);
+        size_t count = 0;
+        size_t pos = 0;
+        while ((pos = hay.find(needle, pos)) != std::string::npos) {
+            ++count;
+            pos += needle.size();
+        }
+        return count;
+    }
+
     // --- BriansMail Message Read-Time / Word Count Estimate Badge (selected_mail_stats()) ---
     struct MailMessageStats {
         size_t word_count{0};
@@ -4053,6 +4094,16 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 ImGui::Text("Message Stats: %zu words | %zu chars | Read: ~%zu min (%zus)",
                             mstats.word_count, mstats.char_count,
                             mstats.reading_time_minutes, mstats.reading_time_seconds);
+                ImGui::SetNextItemWidth(180.0f);
+                if (ImGui::InputText("Find in Message", mail_body_find_buf_.data(), mail_body_find_buf_.size())) {
+                    mail_body_find_query_ = std::string(mail_body_find_buf_.data());
+                }
+                if (!mail_body_find_query_.empty()) {
+                    ImGui::SameLine();
+                    ImGui::Text("Matches: %zu", count_selected_mail_matches());
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Clear Find")) clear_mail_body_find_query();
+                }
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
@@ -4499,6 +4550,11 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            if (!mail_body_find_query_.empty()) {
+                fb.draw_text(340, 548,
+                             "FIND MATCHES: " + std::to_string(count_selected_mail_matches()),
+                             0xFFF59E0BU, 1);
+            }
             const auto mstats = selected_mail_stats();
             fb.draw_text(64, 548,
                          "MSG WORDS: " + std::to_string(mstats.word_count) +
@@ -5175,6 +5231,8 @@ private:
 
 private:
     std::string mail_sender_domain_filter_;
+    std::string mail_body_find_query_;
+    std::array<char, 128> mail_body_find_buf_{};
 
 private:
     bool slide_frame_visible_{true};

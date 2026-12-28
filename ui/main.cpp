@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,39 +22,39 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "# Mission Overview\n"
-        "> Full-Flow Staged Combustion Architecture.\n"
-        "---\n"
-        "## Ascent Telemetry\n"
-        "1. Liftoff at **T+0.0s**\n"
-        "2. MECO at `T+162.0s`\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.7.0 Mail Body Find-and-Highlight Counter");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "propulsion@triados.org",
+        .to = "brian@triados.org",
+        .subject = "LOX Manifold Chilldown Status",
+        .body_plain = "Main lox valve opened at T-35m. Secondary LOX bleed line nominal."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    const auto rev_path = std::filesystem::temp_directory_path() / "bos_reveal_deck.html";
-    std::filesystem::remove(rev_path);
-    assert(shell.export_word_reveal_html(rev_path, "TriadOS Flight Deck"));
+    // 1. Empty find query returns 0 matches
+    assert(shell.mail_body_find_query().empty());
+    assert(shell.count_selected_mail_matches() == 0);
 
-    {
-        std::ifstream f_rv(rev_path);
-        std::string rv((std::istreambuf_iterator<char>(f_rv)), std::istreambuf_iterator<char>());
-        assert(rv.starts_with("<!DOCTYPE html>\n<html lang=\"en\">"));
-        assert(rv.find("<div class=\"reveal\"><div class=\"slides\">") != std::string::npos);
-        assert(rv.find("<section class=\"present\">\n<h1>Mission Overview</h1>") != std::string::npos);
-        assert(rv.find("<section>\n<h2>Ascent Telemetry</h2>") != std::string::npos);
-        assert(rv.find("1 / 2</div>") != std::string::npos);
-    }
-    std::filesystem::remove(rev_path);
+    // 2. Case-insensitive query "LOX" matches 3 times across subject + body
+    shell.set_mail_body_find_query("LOX");
+    assert(shell.mail_body_find_query() == "LOX");
+    assert(shell.count_selected_mail_matches() == 3);
 
-    std::cout << "BriansOfficeSuite v3.6.0: BriansWord Export to Static HTML5 Slide Deck verified.\n";
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 800 && fb.height() == 600);
+
+    // 3. Clearing query resets match counter to 0
+    shell.clear_mail_body_find_query();
+    assert(shell.count_selected_mail_matches() == 0);
+
+    std::cout << "BriansOfficeSuite v3.7.0: BriansMail Body Find-and-Highlight Counter verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
