@@ -1,3 +1,4 @@
+#include "IpynbExporter.hpp"
 #include "GemtextExporter.hpp"
 #include "ReaderHtmlExporter.hpp"
 #include "TypstExporter.hpp"
@@ -461,6 +462,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to Jupyter Notebook JSON (.ipynb) ---
+    [[nodiscard]] std::string render_word_ipynb(std::string_view kernel_name = "python3") const {
+        if (!models_.word_doc) return {};
+        return bos::word::IpynbExporter::to_ipynb(models_.word_doc->buffer().str(), kernel_name);
+    }
+
+    bool export_word_ipynb(const std::filesystem::path& output_path,
+                           std::string_view kernel_name = "python3") const {
+        if (!models_.word_doc) return false;
+        return bos::word::IpynbExporter::export_file(output_path, models_.word_doc->buffer().str(), kernel_name);
     }
 
     // --- BriansWord Export to Gemini Protocol Gemtext (.gmi) ---
@@ -1840,6 +1853,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_typst", "BriansWord: Export Typst Markup (.typ)", "BriansWord"},
             {"word.export_reader_html", "BriansWord: Export Single-File HTML5 Reader (.html)", "BriansWord"},
             {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
+            {"word.export_ipynb", "BriansWord: Export Jupyter Notebook (.ipynb)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"mail.mark_all_read", "BriansMail: Mark All Filtered Messages Read", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
@@ -1901,6 +1915,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst("briansword_export.typ"); }
         if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
         if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
+        if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb("briansword_notebook.ipynb"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "mail.mark_all_read") { switch_workspace(ActiveApp::Mail); (void)mark_all_filtered_mail_read(); return true; }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }

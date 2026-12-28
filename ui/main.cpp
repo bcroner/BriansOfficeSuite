@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,46 +24,42 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v3.3.0 Mail Batch Mark-All-As-Read");
+    const std::string doc_md =
+        "# Propellant Burn Analysis\n"
+        "Verify specific impulse across throttle points.\n"
+        "```python\n"
+        "isp_vac = 350.0\n"
+        "print(f\"Isp = {isp_vac} s\")\n"
+        "```\n"
+        "## Conclusion\n"
+        "Stage performance nominal.\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Pad 39A Weather Briefing", .body_plain = "Upper-level winds nominal."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "propulsion@triados.org", .to = "brian@triados.org",
-        .subject = "Raptor Static Fire Data", .body_plain = "Chamber pressure 350 bar."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "vendor@orbitalparts.com", .to = "brian@triados.org",
-        .subject = "Valve Telemetry Log", .body_plain = "Calibration report attached."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. All 3 Inbox messages start unread
-    assert(shell.mail_unread_count() == 3);
+    const auto nb_path = std::filesystem::temp_directory_path() / "bos_propellant_burn.ipynb";
+    std::filesystem::remove(nb_path);
+    assert(shell.export_word_ipynb(nb_path, "python3"));
 
-    // 2. Filter to @triados.org (2 messages) and mark all filtered messages read -> 1 unread remains
-    shell.set_mail_sender_domain_filter("@triados.org");
-    const size_t marked_triados = shell.mark_all_filtered_mail_read();
-    assert(marked_triados == 2);
-    assert(!shell.is_mail_unread(0));
-    assert(!shell.is_mail_unread(1));
-    assert(shell.is_mail_unread(2));
-    assert(shell.mail_unread_count() == 1);
+    {
+        std::ifstream f_nb(nb_path);
+        std::string nb((std::istreambuf_iterator<char>(f_nb)), std::istreambuf_iterator<char>());
+        assert(nb.find("\"nbformat\": 4,") != std::string::npos);
+        assert(nb.find("\"cell_type\": \"markdown\",") != std::string::npos);
+        assert(nb.find("\"cell_type\": \"code\",") != std::string::npos);
+        assert(nb.find("isp_vac = 350.0\\n") != std::string::npos);
+        assert(nb.find("print(f\\\"Isp = {isp_vac} s\\\")") != std::string::npos);
+        assert(nb.find("## Conclusion\\n") != std::string::npos);
+    }
+    std::filesystem::remove(nb_path);
 
-    // 3. Clear domain filter and mark remaining message read -> 0 unread
-    shell.clear_mail_sender_domain_filter();
-    assert(shell.mark_all_filtered_mail_read() == 1);
-    assert(shell.mail_unread_count() == 0);
-
-    std::cout << "BriansOfficeSuite v3.3.0: BriansMail Batch Mark-All-As-Read verified.\n";
+    std::cout << "BriansOfficeSuite v3.4.0: BriansWord Export to Jupyter Notebook JSON (.ipynb) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
