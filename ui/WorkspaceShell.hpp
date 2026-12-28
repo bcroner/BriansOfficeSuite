@@ -1,3 +1,4 @@
+#include "GemtextExporter.hpp"
 #include "ReaderHtmlExporter.hpp"
 #include "TypstExporter.hpp"
 #include "ManPageExporter.hpp"
@@ -460,6 +461,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to Gemini Protocol Gemtext (.gmi) ---
+    [[nodiscard]] std::string render_word_gemtext(std::string_view doc_title = "BriansWord Capsule") const {
+        if (!models_.word_doc) return {};
+        return bos::word::GemtextExporter::to_gemtext(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_gemtext(const std::filesystem::path& output_path,
+                             std::string_view doc_title = "BriansWord Capsule") const {
+        if (!models_.word_doc) return false;
+        return bos::word::GemtextExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Export to Single-File HTML5 Reader (.html) ---
@@ -1807,6 +1820,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_man", "BriansWord: Export UNIX Man Page (.1)", "BriansWord"},
             {"word.export_typst", "BriansWord: Export Typst Markup (.typ)", "BriansWord"},
             {"word.export_reader_html", "BriansWord: Export Single-File HTML5 Reader (.html)", "BriansWord"},
+            {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -1866,6 +1880,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_man") { switch_workspace(ActiveApp::Word); return export_word_manpage("briansword.1"); }
         if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst("briansword_export.typ"); }
         if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
+        if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }

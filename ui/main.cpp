@@ -27,11 +27,11 @@ int main(int argc, char** argv) {
     }
 
     const std::string doc_md =
-        "# TriadOS v3.0.0 Release Notes\n"
-        "## Propulsion Telemetry\n"
-        "> Chamber pressure **nominal** (`350 bar`).\n"
-        "1. Chilldown main LOX manifold\n"
-        "2. Ignite full-flow preburners\n";
+        "## Telemetry Capsule\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n"
+        "[Flight Log Archive](gemini://triados.org/logs/flight-01.gmi)\n";
 
     bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
@@ -42,38 +42,42 @@ int main(int argc, char** argv) {
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
 
-    // 1. Verify BriansWord Export to Single-File HTML5 Reader (.html)
+    // 1. Verify BriansWord Export to Gemini Protocol Gemtext (.gmi)
     shell.switch_workspace(bos::ui::ActiveApp::Word);
-    const auto html_path = std::filesystem::temp_directory_path() / "bos_v3_reader.html";
-    std::filesystem::remove(html_path);
-    assert(shell.export_word_reader_html(html_path, "TriadOS v3.0.0 Reader"));
+    const auto gmi_path = std::filesystem::temp_directory_path() / "bos_telemetry_capsule.gmi";
+    std::filesystem::remove(gmi_path);
+    assert(shell.export_word_gemtext(gmi_path, "TriadOS Gemini Capsule"));
 
     {
-        std::ifstream f_ht(html_path);
-        std::string ht((std::istreambuf_iterator<char>(f_ht)), std::istreambuf_iterator<char>());
-        assert(ht.starts_with("<!DOCTYPE html>\n<html lang=\"en\" data-theme=\"dark\">"));
-        assert(ht.find("href=\"#sec-1\">TriadOS v3.0.0 Release Notes</a>") != std::string::npos);
-        assert(ht.find("<h2 id=\"sec-2\">Propulsion Telemetry</h2>") != std::string::npos);
-        assert(ht.find("id=\"theme-btn\"") != std::string::npos);
+        std::ifstream f_gm(gmi_path);
+        std::string gm((std::istreambuf_iterator<char>(f_gm)), std::istreambuf_iterator<char>());
+        assert(gm.starts_with("# TriadOS Gemini Capsule\n\n"));
+        assert(gm.find("## Telemetry Capsule\n") != std::string::npos);
+        assert(gm.find("> Booster attitude nominal (0.01 deg/s).\n") != std::string::npos);
+        assert(gm.find("* Pressurize LOX tank\n* Ignite engines\n") != std::string::npos);
+        assert(gm.find("=> gemini://triados.org/logs/flight-01.gmi Flight Log Archive\n") != std::string::npos);
     }
-    std::filesystem::remove(html_path);
+    std::filesystem::remove(gmi_path);
 
-    // 2. Verify BriansSheets BASE & DECIMAL Radix Conversion Functions
+    // 2. Verify BriansSheets BITAND, BITOR, BITXOR, BITLSHIFT, & BITRSHIFT
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
     const auto& st = shell.workbook().active_sheet().store;
 
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=BASE(255, 16, 4)"));
-    assert(std::get<std::string>(st.get_cell(0, 0)) == "00FF");
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=BITAND(13, 10)"));
+    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - 8.0) < 1e-9);
 
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=BASE(42, 2, 8)"));
-    assert(std::get<std::string>(st.get_cell(1, 0)) == "00101010");
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=BITOR(12, 10)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 14.0) < 1e-9);
 
-    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=DECIMAL(A1, 16)"));
-    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 255.0) < 1e-9);
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=BITXOR(13, 10)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 7.0) < 1e-9);
 
-    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=DECIMAL(B1, 2)"));
-    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 42.0) < 1e-9);
+    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=BITLSHIFT(3, 4)"));
+    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 48.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v3.0.0: Single-File HTML5 Reader & BASE/DECIMAL Radix Functions verified.\n";
+    shell.select_sheet_cell(4, 0); assert(shell.commit_formula_bar("=BITRSHIFT(48, 3)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 0)) - 6.0) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v3.1.0: Gemini Gemtext Export & Bitwise Functions verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

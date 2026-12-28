@@ -367,6 +367,32 @@ public:
             return std::trunc((*num) / (*den));
         }
 
+        if ((fn == "BITAND" || fn == "BITOR" || fn == "BITXOR" || fn == "BITLSHIFT" || fn == "BITRSHIFT") && args.size() == 2) {
+            const auto a_opt = resolve_scalar_number(args[0], default_store, resolver);
+            const auto b_opt = resolve_scalar_number(args[1], default_store, resolver);
+            if (!a_opt.has_value() || !b_opt.has_value()) return std::nullopt;
+
+            constexpr uint64_t kMax48 = 281474976710655ULL;
+            if (*a_opt < 0.0 || *a_opt > static_cast<double>(kMax48)) return std::nullopt;
+            const uint64_t a = static_cast<uint64_t>(std::trunc(*a_opt));
+
+            if (fn == "BITLSHIFT" || fn == "BITRSHIFT") {
+                const int shift = static_cast<int>(std::trunc(*b_opt));
+                if (shift < -53 || shift > 53) return std::nullopt;
+                const bool left = (fn == "BITLSHIFT") ? (shift >= 0) : (shift < 0);
+                const unsigned int mag = static_cast<unsigned int>(std::abs(shift));
+                const uint64_t res = left ? (a << mag) : (a >> mag);
+                if (res > kMax48) return std::nullopt;
+                return static_cast<double>(res);
+            }
+
+            if (*b_opt < 0.0 || *b_opt > static_cast<double>(kMax48)) return std::nullopt;
+            const uint64_t b = static_cast<uint64_t>(std::trunc(*b_opt));
+            if (fn == "BITAND") return static_cast<double>(a & b);
+            if (fn == "BITOR")  return static_cast<double>(a | b);
+            return static_cast<double>(a ^ b);
+        }
+
         return std::nullopt;
     }
 
