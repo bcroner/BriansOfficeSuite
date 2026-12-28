@@ -55,10 +55,83 @@ public:
         if (fn_name == "PROPER") return eval_proper(args, default_store, resolver);
         if (fn_name == "EXACT")   return eval_exact(args, default_store, resolver);
         if (fn_name == "REPT")     return eval_rept(args, default_store, resolver);
+        if (fn_name == "ROMAN")  return eval_roman(args, default_store, resolver);
+        if (fn_name == "ARABIC") return eval_arabic(args, default_store, resolver);
         return std::nullopt;
     }
 
 private:
+    [[nodiscard]] static std::optional<std::string> eval_roman(const std::vector<std::string_view>& args,
+                                                               const ColumnStore& default_store,
+                                                               const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        const std::string raw = resolve_single_text(args[0], default_store, resolver);
+        char* endp = nullptr;
+        const long val = std::strtol(raw.c_str(), &endp, 10);
+        if (endp == raw.c_str() || val < 0 || val > 3999) return std::nullopt;
+        if (val == 0) return std::string{};
+
+        static constexpr int kVals[] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+        static constexpr const char* kSyms[] = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+        int n = static_cast<int>(val);
+        std::string out;
+        for (size_t i = 0; i < 13; ++i) {
+            while (n >= kVals[i]) {
+                out += kSyms[i];
+                n -= kVals[i];
+            }
+        }
+        return out;
+    }
+
+    [[nodiscard]] static std::optional<std::string> eval_arabic(const std::vector<std::string_view>& args,
+                                                                const ColumnStore& default_store,
+                                                                const SheetResolver& resolver) {
+        if (args.size() != 1) return std::nullopt;
+        std::string s = resolve_single_text(args[0], default_store, resolver);
+        size_t l = 0;
+        while (l < s.size() && std::isspace(static_cast<unsigned char>(s[l]))) ++l;
+        size_t r = s.size();
+        while (r > l && std::isspace(static_cast<unsigned char>(s[r - 1]))) --r;
+        s = s.substr(l, r - l);
+        if (s.empty()) return std::string("0");
+
+        int sign = 1;
+        size_t idx = 0;
+        if (s[0] == '-') {
+            sign = -1;
+            idx = 1;
+        }
+        auto val_of = [](char c) -> int {
+            switch (static_cast<char>(std::toupper(static_cast<unsigned char>(c)))) {
+                case 'I': return 1;
+                case 'V': return 5;
+                case 'X': return 10;
+                case 'L': return 50;
+                case 'C': return 100;
+                case 'D': return 500;
+                case 'M': return 1000;
+                default:  return 0;
+            }
+        };
+
+        int total = 0;
+        for (size_t i = idx; i < s.size(); ++i) {
+            const int v1 = val_of(s[i]);
+            if (v1 == 0) return std::nullopt;
+            if (i + 1 < s.size()) {
+                const int v2 = val_of(s[i + 1]);
+                if (v2 > v1) {
+                    total += (v2 - v1);
+                    ++i;
+                    continue;
+                }
+            }
+            total += v1;
+        }
+        return std::to_string(sign * total);
+    }
+
     [[nodiscard]] static std::optional<std::string> eval_proper(const std::vector<std::string_view>& args,
                                                                 const ColumnStore& default_store,
                                                                 const SheetResolver& resolver) {

@@ -820,6 +820,49 @@ public:
         return out.good();
     }
 
+    // --- BriansMail Message Subject Prefix Tagging (prefix_selected_mail_subject()) ---
+    bool prefix_selected_mail_subject(std::string_view tag_label) {
+        while (!tag_label.empty() && std::isspace(static_cast<unsigned char>(tag_label.front()))) tag_label.remove_prefix(1);
+        while (!tag_label.empty() && std::isspace(static_cast<unsigned char>(tag_label.back()))) tag_label.remove_suffix(1);
+        if (tag_label.empty()) return false;
+
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return false;
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        auto* m = const_cast<bos::mail::MailMessage*>(msgs[idx]);
+        if (!m) return false;
+
+        std::string bracketed;
+        if (tag_label.front() == '[' && tag_label.back() == ']') {
+            bracketed = std::string(tag_label);
+        } else {
+            bracketed = "[" + std::string(tag_label) + "]";
+        }
+
+        if (!m->subject.starts_with(bracketed)) {
+            m->subject = bracketed + " " + m->subject;
+        }
+        return true;
+    }
+
+    bool strip_selected_mail_subject_prefixes() {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return false;
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        auto* m = const_cast<bos::mail::MailMessage*>(msgs[idx]);
+        if (!m) return false;
+
+        std::string_view sv(m->subject);
+        while (!sv.empty() && sv.front() == '[') {
+            const size_t close_b = sv.find(']');
+            if (close_b == std::string_view::npos) break;
+            sv.remove_prefix(close_b + 1);
+            while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) sv.remove_prefix(1);
+        }
+        m->subject = std::string(sv);
+        return true;
+    }
+
     // --- BriansMail Message Sender Domain Filter (set_mail_sender_domain_filter()) ---
     void set_mail_sender_domain_filter(std::string_view domain) {
         while (!domain.empty() && std::isspace(static_cast<unsigned char>(domain.front()))) domain.remove_prefix(1);
@@ -3180,7 +3223,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
                 const std::string low_in = to_lower_copy(input);
-                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(")) {
+                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(") || low_in.starts_with("=arabic(")) {
                     models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
                 } else {
                     models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
@@ -3870,6 +3913,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             if (ImGui::SmallButton("Snooze (Tomorrow 9 AM)")) snooze_mail_message(selected_mail_idx_, "Tomorrow 09:00");
             ImGui::SameLine();
             if (ImGui::SmallButton("Clear Snooze")) unsnooze_mail_message(selected_mail_idx_);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Tag: [ACTION]")) (void)prefix_selected_mail_subject("ACTION");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Tag: [APPROVED]")) (void)prefix_selected_mail_subject("APPROVED");
             if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
                 ImGui::Text("Follow-Up Reminder: %s", snz->c_str());
             }

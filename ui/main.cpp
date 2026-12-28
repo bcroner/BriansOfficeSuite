@@ -1,9 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -24,42 +24,48 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Flight Telemetry\n"
-        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
-        "1. Pressurize LOX tank\n"
-        "2. Ignite engines\n"
-        "---\n"
-        "```rust\n"
-        "let thrust_kn: u32 = 7600;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.99.0 Subject Prefix Tagging & ROMAN/ARABIC");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org",
+        .to = "brian@triados.org",
+        .subject = "Pad 39A Cryo Load Readiness",
+        .body_plain = "Verify LOX chilldown sign-off."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    const auto typ_path = std::filesystem::temp_directory_path() / "bos_flight_telemetry.typ";
-    std::filesystem::remove(typ_path);
-    assert(shell.export_word_typst(typ_path, "TriadOS Typst Report"));
+    // 1. Verify BriansMail Message Subject Prefix Tagging & Stripping
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    assert(shell.prefix_selected_mail_subject("ACTION"));
+    assert(shell.filtered_mail_messages()[0]->subject == "[ACTION] Pad 39A Cryo Load Readiness");
 
-    {
-        std::ifstream f_typ(typ_path);
-        std::string typ((std::istreambuf_iterator<char>(f_typ)), std::istreambuf_iterator<char>());
-        assert(typ.starts_with("#set document(title: \"TriadOS Typst Report\")\n"));
-        assert(typ.find("== Flight Telemetry\n") != std::string::npos);
-        assert(typ.find("#quote(block: true)[Booster attitude *nominal* (`0.01 deg/s`).]\n") != std::string::npos);
-        assert(typ.find("+ Pressurize LOX tank\n+ Ignite engines\n") != std::string::npos);
-        assert(typ.find("#pagebreak()\n") != std::string::npos);
-        assert(typ.find("```rust\nlet thrust_kn: u32 = 7600;\n```\n") != std::string::npos);
-    }
-    std::filesystem::remove(typ_path);
+    // Idempotent duplicate tag check
+    assert(shell.prefix_selected_mail_subject("[ACTION]"));
+    assert(shell.filtered_mail_messages()[0]->subject == "[ACTION] Pad 39A Cryo Load Readiness");
 
-    std::cout << "BriansOfficeSuite v2.98.0: BriansWord Export to Typst Markup (.typ) verified.\n";
+    assert(shell.strip_selected_mail_subject_prefixes());
+    assert(shell.filtered_mail_messages()[0]->subject == "Pad 39A Cryo Load Readiness");
+
+    // 2. Verify BriansSheets ROMAN & ARABIC
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    const auto& st = shell.workbook().active_sheet().store;
+
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("2026")); // A1 = 2026
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=ROMAN(A1)"));
+    assert(std::get<std::string>(st.get_cell(1, 0)) == "MMXXVI");
+
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=ARABIC(B1)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 2026.0) < 1e-9);
+
+    shell.select_sheet_cell(2, 1); assert(shell.commit_formula_bar("=ARABIC(\"MCMXCIV\")"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 1)) - 1994.0) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.99.0: Mail Subject Prefix Tagging & ROMAN/ARABIC verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
