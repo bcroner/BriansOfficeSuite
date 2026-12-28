@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,14 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Flight Telemetry Log\n"
-        "> Chamber pressure **nominal** (`350 bar`).\n"
-        "```cpp\n"
-        "double chamber_bar = 350.0;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.12.0 Slide Header Font Scale Slider");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -39,21 +30,34 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Stage Telemetry", "Custom Header Font Scale");
 
-    const auto jek_path = std::filesystem::temp_directory_path() / "2026-12-27-flight-telemetry.md";
-    std::filesystem::remove(jek_path);
-    assert(shell.export_word_jekyll(jek_path, "Flight Telemetry Log", "post", "2026-12-27 16:37:00 -0800"));
+    using Align = bos::ui::WorkspaceShell::SlideTitleAlignment;
+    shell.set_slide_title_alignment(Align::Center);
 
-    {
-        std::ifstream f_jk(jek_path);
-        std::string jk((std::istreambuf_iterator<char>(f_jk)), std::istreambuf_iterator<char>());
-        assert(jk.starts_with("---\nlayout: post\ntitle: \"Flight Telemetry Log\"\ndate: 2026-12-27 16:37:00 -0800\n---\n\n"));
-        assert(jk.find("## Flight Telemetry Log\n") != std::string::npos);
-        assert(jk.find("{% highlight cpp %}\ndouble chamber_bar = 350.0;\n{% endhighlight %}\n") != std::string::npos);
-    }
-    std::filesystem::remove(jek_path);
+    // 1. Default title scale is 2
+    assert(shell.slide_title_scale() == 2);
+    const int32_t x_scale2 = shell.slide_title_x_offset("Stage Telemetry");
 
-    std::cout << "BriansOfficeSuite v3.11.0: BriansWord Export to Static Jekyll Markdown (.md) verified.\n";
+    // 2. Increase title scale to 3 -> wider glyph footprint shifts centered start X further left
+    shell.set_slide_title_scale(3);
+    assert(shell.slide_title_scale() == 3);
+    const int32_t x_scale3 = shell.slide_title_x_offset("Stage Telemetry");
+    assert(x_scale3 < x_scale2);
+
+    // 3. Verify clamping at [1, 4]
+    shell.set_slide_title_scale(0);
+    assert(shell.slide_title_scale() == 1);
+    shell.set_slide_title_scale(9);
+    assert(shell.slide_title_scale() == 4);
+
+    // Restore default scale 2
+    shell.set_slide_title_scale(2);
+
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 800 && fb.height() == 600);
+
+    std::cout << "BriansOfficeSuite v3.12.0: BriansSlides Custom Header Font Scale Slider verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

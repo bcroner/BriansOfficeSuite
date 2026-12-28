@@ -2065,6 +2065,15 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Header Font Scale Slider ---
+    void set_slide_title_scale(int scale) noexcept {
+        slide_master_typo_.title_font_scale = std::clamp(scale, 1, 4);
+    }
+
+    [[nodiscard]] int slide_title_scale() const noexcept {
+        return slide_master_typo_.title_font_scale;
+    }
+
     // --- BriansSlides Slide Master Custom Slide Bullet Style (Disc, Square, Arrow) ---
     enum class SlideBulletStyle : uint8_t {
         Disc   = 0,
@@ -4057,6 +4066,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             ImGui::SetNextItemWidth(180.0f);
             if (ImGui::SliderInt("Transition (ms)", &dur_ms, 50, 5000)) {
                 set_slide_transition_duration_ms(static_cast<uint32_t>(dur_ms));
+            }
+            ImGui::SameLine();
+            int t_scale = slide_title_scale();
+            ImGui::SetNextItemWidth(110.0f);
+            if (ImGui::SliderInt("Title Scale", &t_scale, 1, 4)) {
+                set_slide_title_scale(t_scale);
             }
             if (slide_overview_mode_ && models_.slide_deck) {
                 const auto& sls = models_.slide_deck->slides();
