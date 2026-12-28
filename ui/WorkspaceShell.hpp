@@ -1,3 +1,4 @@
+#include "EleventyExporter.hpp"
 #include "HugoExporter.hpp"
 #include "JekyllExporter.hpp"
 #include "MdxExporter.hpp"
@@ -496,6 +497,22 @@ public:
                              std::string_view doc_title = "BriansWord Capsule") const {
         if (!models_.word_doc) return false;
         return bos::word::GemtextExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
+    }
+
+    // --- BriansWord Export to Static Eleventy Markdown with YAML Frontmatter (.md) ---
+    [[nodiscard]] std::string render_word_eleventy(std::string_view page_title = "BriansWord Page",
+                                                   std::string_view layout = "layouts/post.njk",
+                                                   std::string_view post_date = "2026-12-27") const {
+        if (!models_.word_doc) return {};
+        return bos::word::EleventyExporter::to_eleventy(models_.word_doc->buffer().str(), page_title, layout, post_date);
+    }
+
+    bool export_word_eleventy(const std::filesystem::path& output_path,
+                              std::string_view page_title = "BriansWord Page",
+                              std::string_view layout = "layouts/post.njk",
+                              std::string_view post_date = "2026-12-27") const {
+        if (!models_.word_doc) return false;
+        return bos::word::EleventyExporter::export_file(output_path, models_.word_doc->buffer().str(), page_title, layout, post_date);
     }
 
     // --- BriansWord Export to Static Hugo Markdown with TOML Frontmatter (.md) ---
@@ -2025,6 +2042,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_mdx", "BriansWord: Export Static Docusaurus MDX (.mdx)", "BriansWord"},
             {"word.export_jekyll", "BriansWord: Export Static Jekyll Markdown (.md)", "BriansWord"},
             {"word.export_hugo", "BriansWord: Export Static Hugo Markdown (.md)", "BriansWord"},
+            {"word.export_eleventy", "BriansWord: Export Static Eleventy Markdown (.md)", "BriansWord"},
             {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
             {"word.export_ipynb", "BriansWord: Export Jupyter Notebook (.ipynb)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
@@ -2092,6 +2110,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_mdx") { switch_workspace(ActiveApp::Word); return export_word_mdx("briansword_docs.mdx"); }
         if (cmd_id == "word.export_jekyll") { switch_workspace(ActiveApp::Word); return export_word_jekyll("2026-12-27-briansword-post.md"); }
         if (cmd_id == "word.export_hugo") { switch_workspace(ActiveApp::Word); return export_word_hugo("briansword_hugo.md"); }
+        if (cmd_id == "word.export_eleventy") { switch_workspace(ActiveApp::Word); return export_word_eleventy("briansword_11ty.md"); }
         if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
         if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb("briansword_notebook.ipynb"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }

@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,7 +24,14 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v3.14.0 Mail Cc / Bcc Recipient Toggle");
+    const std::string doc_md =
+        "## Propulsion Telemetry\n"
+        "> Chamber pressure **nominal** (`350 bar`).\n"
+        "```cpp\n"
+        "double chamber_bar = 350.0;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,28 +39,22 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Default Cc/Bcc visibility is false
-    assert(!shell.mail_cc_bcc_visible());
+    const auto elv_path = std::filesystem::temp_directory_path() / "bos_11ty_post.md";
+    std::filesystem::remove(elv_path);
+    assert(shell.export_word_eleventy(elv_path, "Propulsion Telemetry", "layouts/post.njk", "2026-12-27"));
 
-    // 2. Setting Cc and Bcc recipients auto-reveals the Cc/Bcc fields
-    shell.set_mail_cc_recipient("propulsion@triados.org");
-    shell.set_mail_bcc_recipient("flight-archive@triados.org");
-    assert(shell.mail_cc_bcc_visible());
-    assert(shell.mail_cc_recipient() == "propulsion@triados.org");
-    assert(shell.mail_bcc_recipient() == "flight-archive@triados.org");
+    {
+        std::ifstream f_el(elv_path);
+        std::string el((std::istreambuf_iterator<char>(f_el)), std::istreambuf_iterator<char>());
+        assert(el.starts_with("---\ntitle: \"Propulsion Telemetry\"\nlayout: layouts/post.njk\ndate: 2026-12-27\ntags:\n  - docs\n---\n\n"));
+        assert(el.find("## Propulsion Telemetry\n") != std::string::npos);
+        assert(el.find("{% callout \"info\" %}\nChamber pressure **nominal** (`350 bar`).\n{% endcallout %}\n\n") != std::string::npos);
+        assert(el.find("```cpp\ndouble chamber_bar = 350.0;\n```\n") != std::string::npos);
+    }
+    std::filesystem::remove(elv_path);
 
-    // 3. Sending composed email embeds Cc & Bcc headers and clears buffers
-    assert(shell.send_composed_mail("range@triados.org", "T-0 Go Poll", "All stations GO."));
-    assert(shell.mail_cc_recipient().empty());
-    assert(shell.mail_bcc_recipient().empty());
-
-    const auto msgs = mail_store.search("T-0 Go Poll");
-    assert(msgs.size() == 1);
-    assert(msgs[0]->body_plain.find("Cc: propulsion@triados.org\n") != std::string::npos);
-    assert(msgs[0]->body_plain.find("Bcc: flight-archive@triados.org\n") != std::string::npos);
-
-    std::cout << "BriansOfficeSuite v3.14.0: BriansMail Cc / Bcc Recipient Toggle verified.\n";
+    std::cout << "BriansOfficeSuite v3.15.0: BriansWord Export to Static Eleventy Markdown (.md) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
