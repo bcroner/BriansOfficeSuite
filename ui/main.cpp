@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,7 +24,17 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.90.0 Slide Master Title Alignment");
+    const std::string doc_md =
+        "## Flight Update\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n"
+        "---\n"
+        "```cpp\n"
+        "bool liftoff = true;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,31 +42,24 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Stage Telemetry", "Nominal Flight Profile");
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    using Align = bos::ui::WorkspaceShell::SlideTitleAlignment;
+    const auto cr_path = std::filesystem::temp_directory_path() / "bos_flight_update.creole";
+    std::filesystem::remove(cr_path);
+    assert(shell.export_word_creole(cr_path, "TriadOS Creole Wiki"));
 
-    // 1. Default title alignment is Left (x = 60 + 16 = 76)
-    assert(shell.slide_title_alignment() == Align::Left);
-    const int32_t x_left = shell.slide_title_x_offset("Stage Telemetry");
-    assert(x_left == 76);
+    {
+        std::ifstream f_cr(cr_path);
+        std::string cr((std::istreambuf_iterator<char>(f_cr)), std::istreambuf_iterator<char>());
+        assert(cr.starts_with("= TriadOS Creole Wiki =\n\n"));
+        assert(cr.find("== Flight Update ==\n") != std::string::npos);
+        assert(cr.find("> Booster attitude **nominal** ({{{0.01 deg/s}}}).\n") != std::string::npos);
+        assert(cr.find("# Pressurize LOX tank\n# Ignite engines\n") != std::string::npos);
+        assert(cr.find("----\n") != std::string::npos);
+        assert(cr.find("{{{\nbool liftoff = true;\n}}}\n") != std::string::npos);
+    }
+    std::filesystem::remove(cr_path);
 
-    // 2. Center alignment places title horizontally centered inside stage bounds
-    shell.set_slide_title_alignment(Align::Center);
-    assert(shell.slide_title_alignment() == Align::Center);
-    const int32_t x_center = shell.slide_title_x_offset("Stage Telemetry");
-    assert(x_center > x_left);
-
-    // 3. Right alignment places title flush-right inside stage bounds
-    shell.set_slide_title_alignment(Align::Right);
-    assert(shell.slide_title_alignment() == Align::Right);
-    const int32_t x_right = shell.slide_title_x_offset("Stage Telemetry");
-    assert(x_right > x_center);
-
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
-
-    std::cout << "BriansOfficeSuite v2.90.0: BriansSlides Slide Master Title Alignment verified.\n";
+    std::cout << "BriansOfficeSuite v2.91.0: BriansWord Export to Creole Wiki Markup (.creole) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

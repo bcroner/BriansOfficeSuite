@@ -1,3 +1,4 @@
+#include "CreoleExporter.hpp"
 #include "BbCodeExporter.hpp"
 #include "TextileExporter.hpp"
 #include "OrgModeExporter.hpp"
@@ -455,6 +456,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to Creole Wiki Markup (.creole) ---
+    [[nodiscard]] std::string render_word_creole(std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return {};
+        return bos::word::CreoleExporter::to_creole(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_creole(const std::filesystem::path& output_path,
+                            std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return false;
+        return bos::word::CreoleExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Export to BBCode Forum Markup (.bbcode) ---
@@ -1613,6 +1626,7 @@ public:
             {"word.export_org", "BriansWord: Export Org-Mode (.org)", "BriansWord"},
             {"word.export_textile", "BriansWord: Export Textile Markup (.textile)", "BriansWord"},
             {"word.export_bbcode", "BriansWord: Export BBCode Forum Markup (.bbcode)", "BriansWord"},
+            {"word.export_creole", "BriansWord: Export Creole Wiki Markup (.creole)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -1667,6 +1681,7 @@ public:
         if (cmd_id == "word.export_org") { switch_workspace(ActiveApp::Word); return export_word_org("briansword_export.org"); }
         if (cmd_id == "word.export_textile") { switch_workspace(ActiveApp::Word); return export_word_textile("briansword_export.textile"); }
         if (cmd_id == "word.export_bbcode") { switch_workspace(ActiveApp::Word); return export_word_bbcode("briansword_export.bbcode"); }
+        if (cmd_id == "word.export_creole") { switch_workspace(ActiveApp::Word); return export_word_creole("briansword_export.creole"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
