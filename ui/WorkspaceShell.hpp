@@ -1938,6 +1938,19 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Slide Subtitle Color Override ---
+    void set_slide_subtitle_color(uint32_t argb) noexcept {
+        slide_subtitle_color_override_ = argb;
+    }
+
+    void clear_slide_subtitle_color() noexcept {
+        slide_subtitle_color_override_.reset();
+    }
+
+    [[nodiscard]] uint32_t effective_slide_subtitle_color() const noexcept {
+        return slide_subtitle_color_override_.value_or(slide_master_typo_.body_argb);
+    }
+
     // --- BriansSlides Slide Master Custom Footer Date Stamp Toggle ---
     void set_slide_date_visible(bool visible) noexcept {
         slide_date_visible_ = visible;
@@ -3856,6 +3869,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             ImGui::SameLine();
             bool dt_on = slide_date_visible_;
             if (ImGui::Checkbox("Footer Date", &dt_on)) set_slide_date_visible(dt_on);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Subtitle: Cyan")) set_slide_subtitle_color(0xFF38BDF8U);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Subtitle: Amber")) set_slide_subtitle_color(0xFFF59E0BU);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset Subtitle Color")) clear_slide_subtitle_color();
             if (slide_date_visible_) {
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(120.0f);

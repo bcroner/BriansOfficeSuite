@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,17 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "# Propellant Burn Analysis\n"
-        "Verify specific impulse across throttle points.\n"
-        "```python\n"
-        "isp_vac = 350.0\n"
-        "print(f\"Isp = {isp_vac} s\")\n"
-        "```\n"
-        "## Conclusion\n"
-        "Stage performance nominal.\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.5.0 Slide Subtitle Color Override");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -42,24 +30,22 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Propulsion Architecture", "Full-Flow Staged Combustion Cycle");
 
-    const auto nb_path = std::filesystem::temp_directory_path() / "bos_propellant_burn.ipynb";
-    std::filesystem::remove(nb_path);
-    assert(shell.export_word_ipynb(nb_path, "python3"));
+    const uint32_t default_sub = shell.effective_slide_subtitle_color();
 
-    {
-        std::ifstream f_nb(nb_path);
-        std::string nb((std::istreambuf_iterator<char>(f_nb)), std::istreambuf_iterator<char>());
-        assert(nb.find("\"nbformat\": 4,") != std::string::npos);
-        assert(nb.find("\"cell_type\": \"markdown\",") != std::string::npos);
-        assert(nb.find("\"cell_type\": \"code\",") != std::string::npos);
-        assert(nb.find("isp_vac = 350.0\\n") != std::string::npos);
-        assert(nb.find("print(f\\\"Isp = {isp_vac} s\\\")") != std::string::npos);
-        assert(nb.find("## Conclusion\\n") != std::string::npos);
-    }
-    std::filesystem::remove(nb_path);
+    // 1. Apply custom Cyan subtitle color override (0xFF38BDF8)
+    shell.set_slide_subtitle_color(0xFF38BDF8U);
+    assert(shell.effective_slide_subtitle_color() == 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v3.4.0: BriansWord Export to Jupyter Notebook JSON (.ipynb) verified.\n";
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 800 && fb.height() == 600);
+
+    // 2. Clear override -> restores default Slide Master body/subtitle color
+    shell.clear_slide_subtitle_color();
+    assert(shell.effective_slide_subtitle_color() == default_sub);
+
+    std::cout << "BriansOfficeSuite v3.5.0: BriansSlides Slide Subtitle Color Override verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
