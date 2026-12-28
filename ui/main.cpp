@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
     // 1. Verify BriansSlides Speaker Notes Overlay Toggle
     shell.switch_workspace(bos::ui::ActiveApp::Slides);
     shell.add_new_slide("Stage Separation", "T+162s Nominal");
-    deck.slides()[0].speaker_notes = "Confirm MVac ignition immediately after MECO.";
+    deck.slides()[0].notes = "Confirm MVac ignition immediately after MECO.";
 
     assert(!shell.slide_speaker_notes_visible());
     shell.set_slide_speaker_notes_visible(true);

@@ -3882,7 +3882,7 @@ public:
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
             if (slide_speaker_notes_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
                 const size_t si = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
-                const std::string& notes = models_.slide_deck->slides()[si].speaker_notes;
+                const std::string& notes = models_.slide_deck->slides()[si].notes;
                 fb.fill_rect(68, 462, 664, 34, 0xFF020617U);
                 fb.draw_text(78, 474, "NOTES: " + (notes.empty() ? std::string("(none)") : notes.substr(0, 64)), 0xFF38BDF8U, 1);
             }
