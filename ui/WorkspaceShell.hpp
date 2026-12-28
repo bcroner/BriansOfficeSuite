@@ -208,6 +208,12 @@ public:
             std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Message saved to Sent (.bos)");
         }
 
+        std::string extra_hdrs;
+        if (mail_cc_buf_[0] != '\0') extra_hdrs += "Cc: " + std::string(mail_cc_buf_.data()) + "\n";
+        if (mail_bcc_buf_[0] != '\0') extra_hdrs += "Bcc: " + std::string(mail_bcc_buf_.data()) + "\n";
+        if (!extra_hdrs.empty()) msg.body_plain = extra_hdrs + "\n" + msg.body_plain;
+        mail_cc_buf_[0] = '\0';
+        mail_bcc_buf_[0] = '\0';
         models_.mail_store->add_message(std::move(msg));
         mail_subj_buf_.fill('\0');
         mail_body_buf_.fill('\0');
@@ -993,6 +999,33 @@ public:
         if (!out) return false;
         out.write(txt.data(), static_cast<std::streamsize>(txt.size()));
         return out.good();
+    }
+
+    // --- BriansMail Message Cc / Bcc Recipient Toggle ---
+    void set_mail_cc_bcc_visible(bool visible) noexcept {
+        mail_cc_bcc_visible_ = visible;
+    }
+
+    [[nodiscard]] bool mail_cc_bcc_visible() const noexcept {
+        return mail_cc_bcc_visible_;
+    }
+
+    void set_mail_cc_recipient(std::string_view cc) {
+        copy_to_buf(mail_cc_buf_, cc);
+        if (!cc.empty()) mail_cc_bcc_visible_ = true;
+    }
+
+    [[nodiscard]] std::string_view mail_cc_recipient() const noexcept {
+        return std::string_view(mail_cc_buf_.data());
+    }
+
+    void set_mail_bcc_recipient(std::string_view bcc) {
+        copy_to_buf(mail_bcc_buf_, bcc);
+        if (!bcc.empty()) mail_cc_bcc_visible_ = true;
+    }
+
+    [[nodiscard]] std::string_view mail_bcc_recipient() const noexcept {
+        return std::string_view(mail_bcc_buf_.data());
     }
 
     // --- BriansMail Message Batch Mark-All-As-Read Action (mark_all_filtered_mail_read()) ---
@@ -5365,6 +5398,7 @@ private:
     std::string mail_sender_domain_filter_;
     std::string mail_body_find_query_;
     std::array<char, 128> mail_body_find_buf_{};
+    bool mail_cc_bcc_visible_{false};
 
 private:
     bool slide_frame_visible_{true};
