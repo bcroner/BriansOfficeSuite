@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,37 +22,44 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Propulsion Telemetry\n"
-        "> Chamber pressure **nominal** (`350 bar`).\n"
-        "```cpp\n"
-        "double chamber_bar = 350.0;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.18.0 Mail Priority Color-Coded Badge Pill");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org",
+        .to = "brian@triados.org",
+        .subject = "T-0 Ignition Telemetry",
+        .body_plain = "Chamber pressure nominal at 350 bar."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    const auto astro_path = std::filesystem::temp_directory_path() / "bos_astro_post.md";
-    std::filesystem::remove(astro_path);
-    assert(shell.export_word_astro(astro_path, "Propulsion Telemetry", "Stage-1 Chamber Telemetry", "2026-12-28"));
+    using Prio = bos::ui::WorkspaceShell::MailPriority;
 
-    {
-        std::ifstream f_as(astro_path);
-        std::string as((std::istreambuf_iterator<char>(f_as)), std::istreambuf_iterator<char>());
-        assert(as.starts_with("---\ntitle: \"Propulsion Telemetry\"\ndescription: \"Stage-1 Chamber Telemetry\"\npubDate: 2026-12-28\ndraft: false\n---\n\n"));
-        assert(as.find("## Propulsion Telemetry\n") != std::string::npos);
-        assert(as.find(":::tip\nChamber pressure **nominal** (`350 bar`).\n:::\n\n") != std::string::npos);
-        assert(as.find("```cpp\ndouble chamber_bar = 350.0;\n```\n") != std::string::npos);
-    }
-    std::filesystem::remove(astro_path);
+    // 1. Default Normal priority uses Cyan badge pill (0xFF38BDF8)
+    assert(shell.mail_priority_argb(0) == 0xFF38BDF8U);
+    assert(shell.mail_priority_label(0) == "NORMAL");
+    assert(shell.selected_mail_priority_argb() == 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v3.17.0: BriansWord Export to Static Astro Markdown (.md) verified.\n";
+    // 2. High priority switches badge pill to Red/Coral (0xFFEF4444) and renders in TriadOS framebuffer
+    shell.set_mail_priority(0, Prio::High);
+    assert(shell.mail_priority_argb(0) == 0xFFEF4444U);
+    assert(shell.mail_priority_label(0) == "HIGH");
+    assert(shell.selected_mail_priority_argb() == 0xFFEF4444U);
+
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[135 * fb.width() + 650] == 0xFFEF4444U);
+
+    // 3. Low priority switches badge pill to Slate (0xFF94A3B8)
+    shell.set_mail_priority(0, Prio::Low);
+    assert(shell.mail_priority_argb(0) == 0xFF94A3B8U);
+    assert(shell.mail_priority_label(0) == "LOW");
+
+    std::cout << "BriansOfficeSuite v3.18.0: BriansMail Priority Color-Coded Badge Pill verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

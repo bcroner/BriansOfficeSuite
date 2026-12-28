@@ -1323,6 +1323,33 @@ public:
         return mail_auto_priority_rules_;
     }
 
+    // --- BriansMail Message Priority Color-Coded Badge Pill (mail_priority_argb()) ---
+    [[nodiscard]] uint32_t mail_priority_argb(size_t store_msg_index) const {
+        const auto p = mail_priority(store_msg_index);
+        if (p == MailPriority::High) return 0xFFEF4444U;
+        if (p == MailPriority::Low)  return 0xFF94A3B8U;
+        return 0xFF38BDF8U;
+    }
+
+    [[nodiscard]] std::string_view mail_priority_label(size_t store_msg_index) const {
+        const auto p = mail_priority(store_msg_index);
+        if (p == MailPriority::High) return "HIGH";
+        if (p == MailPriority::Low)  return "LOW";
+        return "NORMAL";
+    }
+
+    [[nodiscard]] uint32_t selected_mail_priority_argb() const {
+        if (!models_.mail_store) return 0xFF38BDF8U;
+        const auto visible = filtered_mail_messages();
+        if (visible.empty()) return 0xFF38BDF8U;
+        const size_t vis_idx = std::min(selected_mail_idx_, visible.size() - 1);
+        const auto all_msgs = models_.mail_store->search("");
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            if (all_msgs[i] == visible[vis_idx]) return mail_priority_argb(i);
+        }
+        return 0xFF38BDF8U;
+    }
+
     size_t apply_mail_auto_priority_rules() {
         if (!models_.mail_store) return 0;
         const auto all_msgs = models_.mail_store->search("");
@@ -4770,6 +4797,11 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
             fb.render_slide_vectors(slide);
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            const uint32_t pill_col = selected_mail_priority_argb();
+            fb.fill_rect(648, 134, 88, 18, pill_col);
+            fb.draw_text(656, 139,
+                         pill_col == 0xFFEF4444U ? "HIGH" : (pill_col == 0xFF94A3B8U ? "LOW" : "NORMAL"),
+                         0xFF020617U, 1);
             if (!mail_body_find_query_.empty()) {
                 fb.draw_text(340, 548,
                              "FIND MATCHES: " + std::to_string(count_selected_mail_matches()),
