@@ -1402,6 +1402,34 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Aspect Ratio Switcher (16:9 Widescreen vs 4:3 Classic) ---
+    enum class SlideAspectRatio : uint8_t {
+        Widescreen16x9 = 0,
+        Classic4x3     = 1
+    };
+
+    struct SlideStageRect {
+        int32_t x{60};
+        int32_t y{129};
+        int32_t w{680};
+        int32_t h{382};
+    };
+
+    void set_slide_aspect_ratio(SlideAspectRatio ratio) noexcept {
+        slide_aspect_ratio_ = ratio;
+    }
+
+    [[nodiscard]] SlideAspectRatio slide_aspect_ratio() const noexcept {
+        return slide_aspect_ratio_;
+    }
+
+    [[nodiscard]] SlideStageRect slide_stage_bounds() const noexcept {
+        if (slide_aspect_ratio_ == SlideAspectRatio::Classic4x3) {
+            return SlideStageRect{123, 112, 554, 416};
+        }
+        return SlideStageRect{60, 129, 680, 382};
+    }
+
     // --- BriansSlides Slide Master Custom Background Watermark / Badge Text ---
     void set_slide_watermark(std::string watermark) {
         slide_watermark_ = std::move(watermark);
@@ -3186,6 +3214,10 @@ public:
             if (ImGui::SmallButton("Watermark: CONFIDENTIAL")) set_slide_watermark("CONFIDENTIAL");
             ImGui::SameLine();
             if (ImGui::SmallButton("Clear Watermark")) clear_slide_watermark();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Aspect: 16:9")) set_slide_aspect_ratio(SlideAspectRatio::Widescreen16x9);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Aspect: 4:3")) set_slide_aspect_ratio(SlideAspectRatio::Classic4x3);
             if (slide_overview_mode_ && models_.slide_deck) {
                 const auto& sls = models_.slide_deck->slides();
                 for (size_t ti = 0; ti < sls.size(); ++ti) {
@@ -3645,6 +3677,11 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            const auto sr = slide_stage_bounds();
+            fb.fill_rect(sr.x, sr.y, sr.w, 2, 0xFF475569U);
+            fb.fill_rect(sr.x, sr.y + sr.h - 2, sr.w, 2, 0xFF475569U);
+            fb.fill_rect(sr.x, sr.y, 2, sr.h, 0xFF475569U);
+            fb.fill_rect(sr.x + sr.w - 2, sr.y, 2, sr.h, 0xFF475569U);
             if (!slide_watermark_.empty()) {
                 fb.fill_rect(510, 120, 218, 22, 0xFF334155U);
                 fb.fill_rect(511, 121, 216, 20, 0xFF1E293BU);
@@ -4348,6 +4385,9 @@ private:
 
 private:
     std::unordered_map<size_t, std::string> snoozed_mail_reminders_;
+
+private:
+    SlideAspectRatio slide_aspect_ratio_{SlideAspectRatio::Widescreen16x9};
 };
 
 } // namespace bos::ui
