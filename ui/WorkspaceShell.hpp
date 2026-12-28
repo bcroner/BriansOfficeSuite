@@ -921,7 +921,6 @@ public:
     }
 
     bool forward_selected_mail() {
-        std::unordered_set<std::string> seen_thread_keys;
         const auto msgs = filtered_mail_messages();
         if (msgs.empty()) return false;
         const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
@@ -1087,6 +1086,7 @@ public:
         const auto all_msgs = models_.mail_store->search(mail_search_buf_.data());
         const std::string self_addr = to_lower_copy(mail_from_buf_.data());
 
+        std::unordered_set<std::string> seen_thread_keys;
         for (size_t i = 0; i < all_msgs.size(); ++i) {
             const auto* m = all_msgs[i];
             if (m == nullptr) continue;
