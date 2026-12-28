@@ -2011,6 +2011,27 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Slide Bullet Style (Disc, Square, Arrow) ---
+    enum class SlideBulletStyle : uint8_t {
+        Disc   = 0,
+        Square = 1,
+        Arrow  = 2
+    };
+
+    void set_slide_bullet_style(SlideBulletStyle style) noexcept {
+        slide_bullet_style_ = style;
+    }
+
+    [[nodiscard]] SlideBulletStyle slide_bullet_style() const noexcept {
+        return slide_bullet_style_;
+    }
+
+    [[nodiscard]] std::string_view slide_bullet_prefix() const noexcept {
+        if (slide_bullet_style_ == SlideBulletStyle::Square) return "[#] ";
+        if (slide_bullet_style_ == SlideBulletStyle::Arrow)  return "=> ";
+        return "* ";
+    }
+
     // --- BriansSlides Slide Master Custom Slide Subtitle Color Override ---
     void set_slide_subtitle_color(uint32_t argb) noexcept {
         slide_subtitle_color_override_ = argb;
@@ -3948,6 +3969,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             if (ImGui::SmallButton("Subtitle: Amber")) set_slide_subtitle_color(0xFFF59E0BU);
             ImGui::SameLine();
             if (ImGui::SmallButton("Reset Subtitle Color")) clear_slide_subtitle_color();
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Bullet: Disc")) set_slide_bullet_style(SlideBulletStyle::Disc);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Bullet: Square")) set_slide_bullet_style(SlideBulletStyle::Square);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Bullet: Arrow")) set_slide_bullet_style(SlideBulletStyle::Arrow);
             if (slide_date_visible_) {
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(120.0f);
@@ -5257,6 +5284,7 @@ private:
 private:
     bool slide_date_visible_{false};
     std::optional<uint32_t> slide_subtitle_color_override_;
+    SlideBulletStyle slide_bullet_style_{SlideBulletStyle::Disc};
     std::string slide_date_text_{"2026-12-27"};
     std::array<char, 64> slide_date_buf_{'2','0','2','6','-','1','2','-','2','7','\0'};
 };

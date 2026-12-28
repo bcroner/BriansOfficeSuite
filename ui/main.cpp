@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,14 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Propulsion Telemetry\n"
-        "> Chamber pressure **nominal** (`350 bar`).\n"
-        "```cpp\n"
-        "double bar = 350.0;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.9.0 Slide Master Bullet Style");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -39,22 +30,28 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Ascent Checklist", "Chilldown -> Pressurization -> Ignition");
 
-    const auto mdx_path = std::filesystem::temp_directory_path() / "bos_propulsion.mdx";
-    std::filesystem::remove(mdx_path);
-    assert(shell.export_word_mdx(mdx_path, "Propulsion Telemetry", 2));
+    using Bullet = bos::ui::WorkspaceShell::SlideBulletStyle;
 
-    {
-        std::ifstream f_mx(mdx_path);
-        std::string mx((std::istreambuf_iterator<char>(f_mx)), std::istreambuf_iterator<char>());
-        assert(mx.starts_with("---\ntitle: \"Propulsion Telemetry\"\nsidebar_position: 2\n---\n\n"));
-        assert(mx.find("## Propulsion Telemetry\n") != std::string::npos);
-        assert(mx.find(":::note\nChamber pressure **nominal** (`350 bar`).\n:::\n\n") != std::string::npos);
-        assert(mx.find("```cpp\ndouble bar = 350.0;\n```\n") != std::string::npos);
-    }
-    std::filesystem::remove(mdx_path);
+    // 1. Default bullet style is Disc ("* ")
+    assert(shell.slide_bullet_style() == Bullet::Disc);
+    assert(shell.slide_bullet_prefix() == "* ");
 
-    std::cout << "BriansOfficeSuite v3.8.0: BriansWord Export to Static Docusaurus MDX (.mdx) verified.\n";
+    // 2. Switch to Square ("[#] ")
+    shell.set_slide_bullet_style(Bullet::Square);
+    assert(shell.slide_bullet_style() == Bullet::Square);
+    assert(shell.slide_bullet_prefix() == "[#] ");
+
+    // 3. Switch to Arrow ("=> ")
+    shell.set_slide_bullet_style(Bullet::Arrow);
+    assert(shell.slide_bullet_style() == Bullet::Arrow);
+    assert(shell.slide_bullet_prefix() == "=> ");
+
+    auto& fb = shell.render_triados_frame();
+    assert(fb.width() == 800 && fb.height() == 600);
+
+    std::cout << "BriansOfficeSuite v3.9.0: BriansSlides Slide Master Bullet Style verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
