@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,42 +22,46 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Propulsion Telemetry\n"
-        "> Chamber pressure **nominal** (`350 bar`).\n"
-        "1. Open LOX main valve\n"
-        "2. Ignite preburner\n"
-        "---\n"
-        "```cpp\n"
-        "bool liftoff = true;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.82.0 Mail Thread Grouping");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org", .to = "brian@triados.org",
+        .subject = "LOX Chilldown Status", .body_plain = "Chilldown started at T-40m."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "propulsion@triados.org", .to = "brian@triados.org",
+        .subject = "Re: LOX Chilldown Status", .body_plain = "Manifold temp nominal."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "guidance@triados.org", .to = "brian@triados.org",
+        .subject = "IMU Alignment Complete", .body_plain = "Nav solution locked."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    const auto wiki_path = std::filesystem::temp_directory_path() / "bos_propulsion_telemetry.wiki";
-    std::filesystem::remove(wiki_path);
-    assert(shell.export_word_mediawiki(wiki_path, "TriadOS Wiki"));
+    // 1. Default flat view lists all 3 Inbox messages; thread count for "LOX Chilldown Status" is 2
+    assert(!shell.mail_thread_grouping());
+    assert(shell.filtered_mail_messages().size() == 3);
+    assert(shell.mail_thread_count_for_subject("Re: LOX Chilldown Status") == 2);
 
-    {
-        std::ifstream f_wk(wiki_path);
-        std::string wk((std::istreambuf_iterator<char>(f_wk)), std::istreambuf_iterator<char>());
-        assert(wk.starts_with("= TriadOS Wiki =\n\n"));
-        assert(wk.find("== Propulsion Telemetry ==\n") != std::string::npos);
-        assert(wk.find("<blockquote>Chamber pressure '''nominal''' (<code>350 bar</code>).</blockquote>\n") != std::string::npos);
-        assert(wk.find("# Open LOX main valve\n# Ignite preburner\n") != std::string::npos);
-        assert(wk.find("----\n") != std::string::npos);
-        assert(wk.find("<syntaxhighlight lang=\"cpp\">\nbool liftoff = true;\n</syntaxhighlight>\n") != std::string::npos);
-    }
-    std::filesystem::remove(wiki_path);
+    // 2. Enabling Thread Grouping collapses the 2 "LOX Chilldown Status" messages into 1 thread -> 2 rows total
+    shell.set_mail_thread_grouping(true);
+    assert(shell.mail_thread_grouping());
+    const auto grouped = shell.filtered_mail_messages();
+    assert(grouped.size() == 2);
+    assert(grouped[0]->subject == "LOX Chilldown Status");
+    assert(grouped[1]->subject == "IMU Alignment Complete");
 
-    std::cout << "BriansOfficeSuite v2.81.0: BriansWord Export to MediaWiki Markup (.wiki) verified.\n";
+    // 3. Disabling Thread Grouping restores all 3 individual messages
+    shell.set_mail_thread_grouping(false);
+    assert(shell.filtered_mail_messages().size() == 3);
+
+    std::cout << "BriansOfficeSuite v2.82.0: BriansMail Thread Grouping / Conversation View verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

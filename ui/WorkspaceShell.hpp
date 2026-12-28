@@ -656,6 +656,45 @@ public:
         }
     }
 
+    // --- BriansMail Message Thread Grouping / Conversation View Toggle ---
+    void set_mail_thread_grouping(bool enabled) noexcept {
+        mail_thread_grouping_ = enabled;
+        selected_mail_idx_ = 0;
+    }
+
+    [[nodiscard]] bool mail_thread_grouping() const noexcept {
+        return mail_thread_grouping_;
+    }
+
+    [[nodiscard]] static std::string normalize_mail_thread_subject(std::string_view subj) {
+        while (true) {
+            while (!subj.empty() && std::isspace(static_cast<unsigned char>(subj.front()))) subj.remove_prefix(1);
+            if (subj.size() >= 3 && (subj[0] == 'R' || subj[0] == 'r') && (subj[1] == 'E' || subj[1] == 'e') && subj[2] == ':') {
+                subj.remove_prefix(3);
+            } else if (subj.size() >= 4 && (subj[0] == 'F' || subj[0] == 'f') && (subj[1] == 'W' || subj[1] == 'w') &&
+                       (subj[2] == 'D' || subj[2] == 'd') && subj[3] == ':') {
+                subj.remove_prefix(4);
+            } else {
+                break;
+            }
+        }
+        while (!subj.empty() && std::isspace(static_cast<unsigned char>(subj.back()))) subj.remove_suffix(1);
+        std::string out(subj);
+        std::transform(out.begin(), out.end(), out.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return out;
+    }
+
+    [[nodiscard]] size_t mail_thread_count_for_subject(std::string_view subj) const {
+        if (!models_.mail_store) return 0;
+        const std::string key = normalize_mail_thread_subject(subj);
+        size_t count = 0;
+        for (const auto* m : models_.mail_store->search("")) {
+            if (m && normalize_mail_thread_subject(m->subject) == key) ++count;
+        }
+        return count;
+    }
+
     // --- BriansMail Message Quick-Reply Templates (apply_mail_quick_reply()) ---
     enum class MailQuickReplyPreset : uint8_t {
         AcknowledgedGo  = 0,
@@ -882,6 +921,7 @@ public:
     }
 
     bool forward_selected_mail() {
+        std::unordered_set<std::string> seen_thread_keys;
         const auto msgs = filtered_mail_messages();
         if (msgs.empty()) return false;
         const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
@@ -1065,6 +1105,10 @@ public:
             if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
             if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
             if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
+            if (mail_thread_grouping_) {
+                const std::string tkey = normalize_mail_thread_subject(m->subject);
+                if (!seen_thread_keys.insert(tkey).second) continue;
+            }
             out.push_back(m);
         }
         return out;
@@ -3506,6 +3550,9 @@ public:
             ImGui::SameLine();
             if (ImGui::SmallButton("Priority: Low")) set_mail_priority(selected_mail_idx_, MailPriority::Low);
             ImGui::SameLine();
+            bool tg_on = mail_thread_grouping_;
+            if (ImGui::Checkbox("Thread Grouping", &tg_on)) set_mail_thread_grouping(tg_on);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Filter: High Only")) {
                 set_mail_priority_filter(active_mail_priority_filter_ == MailPriorityFilter::HighOnly
                     ? MailPriorityFilter::All : MailPriorityFilter::HighOnly);
@@ -4538,6 +4585,9 @@ private:
 
 private:
     uint32_t slide_transition_duration_ms_{350U};
+
+private:
+    bool mail_thread_grouping_{false};
 };
 
 } // namespace bos::ui
