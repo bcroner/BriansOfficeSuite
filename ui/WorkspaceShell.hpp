@@ -1,3 +1,4 @@
+#include "ReaderHtmlExporter.hpp"
 #include "TypstExporter.hpp"
 #include "ManPageExporter.hpp"
 #include "PodExporter.hpp"
@@ -459,6 +460,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to Single-File HTML5 Reader (.html) ---
+    [[nodiscard]] std::string render_word_reader_html(std::string_view doc_title = "BriansWord Reader") const {
+        if (!models_.word_doc) return {};
+        return bos::word::ReaderHtmlExporter::to_reader_html(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_reader_html(const std::filesystem::path& output_path,
+                                 std::string_view doc_title = "BriansWord Reader") const {
+        if (!models_.word_doc) return false;
+        return bos::word::ReaderHtmlExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Export to Typst Markup (.typ) ---
@@ -1793,6 +1806,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_pod", "BriansWord: Export Perl POD (.pod)", "BriansWord"},
             {"word.export_man", "BriansWord: Export UNIX Man Page (.1)", "BriansWord"},
             {"word.export_typst", "BriansWord: Export Typst Markup (.typ)", "BriansWord"},
+            {"word.export_reader_html", "BriansWord: Export Single-File HTML5 Reader (.html)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -1851,6 +1865,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_pod") { switch_workspace(ActiveApp::Word); return export_word_pod("briansword_export.pod"); }
         if (cmd_id == "word.export_man") { switch_workspace(ActiveApp::Word); return export_word_manpage("briansword.1"); }
         if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst("briansword_export.typ"); }
+        if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
@@ -3223,7 +3238,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
                 txt_res.has_value()) {
                 const std::string low_in = to_lower_copy(input);
-                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(") || low_in.starts_with("=arabic(")) {
+                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(") || low_in.starts_with("=arabic(") || low_in.starts_with("=decimal(")) {
                     models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
                 } else {
                     models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
