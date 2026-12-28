@@ -1,6 +1,7 @@
 #include <cassert>
-#include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -23,7 +24,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.93.0 Slide Progress Bar Toggle");
+    const std::string doc_md =
+        "## Flight Telemetry\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n"
+        "```perl\n"
+        "my \$thrust = 7600;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -31,26 +41,24 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    shell.add_new_slide("Slide 1", "Liftoff");
-    shell.add_new_slide("Slide 2", "Max-Q");
-    shell.add_new_slide("Slide 3", "SECO-1");
+    const auto pod_path = std::filesystem::temp_directory_path() / "bos_flight_telemetry.pod";
+    std::filesystem::remove(pod_path);
+    assert(shell.export_word_pod(pod_path, "TriadOS::Telemetry"));
 
-    // 1. Default progress bar visibility is true; on slide 1 of 3 fraction is 1/3
-    assert(shell.slide_progress_bar_visible());
-    assert(std::abs(shell.slide_progress_fraction() - (1.0f / 3.0f)) < 1e-5f);
+    {
+        std::ifstream f_pod(pod_path);
+        std::string pod((std::istreambuf_iterator<char>(f_pod)), std::istreambuf_iterator<char>());
+        assert(pod.starts_with("=pod\n\n=head1 NAME\n\nTriadOS::Telemetry\n\n"));
+        assert(pod.find("=head2 Flight Telemetry\n\n") != std::string::npos);
+        assert(pod.find("=over 4\n\nBooster attitude B<nominal> (C<0.01 deg/s>).\n\n=back\n\n") != std::string::npos);
+        assert(pod.find("=item 1.\n\nPressurize LOX tank\n\n=item 2.\n\nIgnite engines\n\n") != std::string::npos);
+        assert(pod.find("  my $thrust = 7600;\n") != std::string::npos);
+        assert(pod.ends_with("=cut\n"));
+    }
+    std::filesystem::remove(pod_path);
 
-    // 2. Verify TriadOS framebuffer renders accent progress bar at bottom of stage (y = 507, x = 64)
-    auto& fb = shell.render_triados_frame();
-    assert(fb.data()[507 * fb.width() + 64] == 0xFF38BDF8U);
-
-    // 3. Toggle progress bar off and back on
-    shell.set_slide_progress_bar_visible(false);
-    assert(!shell.slide_progress_bar_visible());
-    shell.set_slide_progress_bar_visible(true);
-    assert(shell.slide_progress_bar_visible());
-
-    std::cout << "BriansOfficeSuite v2.93.0: BriansSlides Slide Progress Bar Toggle verified.\n";
+    std::cout << "BriansOfficeSuite v2.94.0: BriansWord Export to Perl POD (.pod) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
