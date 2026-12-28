@@ -1756,6 +1756,22 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Slide Progress Bar Toggle ---
+    void set_slide_progress_bar_visible(bool visible) noexcept {
+        slide_progress_bar_visible_ = visible;
+    }
+
+    [[nodiscard]] bool slide_progress_bar_visible() const noexcept {
+        return slide_progress_bar_visible_;
+    }
+
+    [[nodiscard]] float slide_progress_fraction() const noexcept {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return 0.0f;
+        const size_t total = models_.slide_deck->slides().size();
+        const size_t cur = std::min(active_slide_idx_, total - 1) + 1;
+        return static_cast<float>(cur) / static_cast<float>(total);
+    }
+
     // --- BriansSlides Slide Master Custom Header / Title Alignment (Left, Center, Right) ---
     enum class SlideTitleAlignment : uint8_t {
         Left   = 0,
@@ -3623,6 +3639,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             bool gg_on = slide_grid_guides_visible_;
             if (ImGui::Checkbox("Alignment Guides", &gg_on)) set_slide_grid_guides_visible(gg_on);
             ImGui::SameLine();
+            bool pb_on = slide_progress_bar_visible_;
+            if (ImGui::Checkbox("Progress Bar", &pb_on)) set_slide_progress_bar_visible(pb_on);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Align: Left")) set_slide_title_alignment(SlideTitleAlignment::Left);
             ImGui::SameLine();
             if (ImGui::SmallButton("Align: Center")) set_slide_title_alignment(SlideTitleAlignment::Center);
@@ -4120,6 +4139,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (slide_progress_bar_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+                const auto p_sr = slide_stage_bounds();
+                const int32_t bar_w = std::max<int32_t>(4, static_cast<int32_t>(static_cast<float>(p_sr.w - 4) * slide_progress_fraction()));
+                fb.fill_rect(p_sr.x + 2, p_sr.y + p_sr.h - 6, p_sr.w - 4, 4, 0xFF1E293BU);
+                fb.fill_rect(p_sr.x + 2, p_sr.y + p_sr.h - 6, bar_w, 4, slide_master_typo_.accent_argb);
+            }
             if (slide_speaker_notes_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
                 const size_t si = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
                 const auto nit = slide_speaker_notes_.find(si);
@@ -4874,6 +4899,9 @@ private:
 
 private:
     std::vector<MailAutoPriorityRule> mail_auto_priority_rules_;
+
+private:
+    bool slide_progress_bar_visible_{true};
 };
 
 } // namespace bos::ui

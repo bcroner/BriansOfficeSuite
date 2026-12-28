@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
@@ -22,41 +23,34 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.92.0 Mail Priority Auto-Tagging Rules");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.93.0 Slide Progress Bar Toggle");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "URGENT: Pad 39A Wind Shear Alert", .body_plain = "Upper-level wind profile updated."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "ops@triados.org", .to = "brian@triados.org",
-        .subject = "Weekly Cafeteria Menu", .body_plain = "FYI lunch schedule for next week."
-    });
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "propulsion@triados.org", .to = "brian@triados.org",
-        .subject = "Raptor Chamber Check", .body_plain = "Nominal test stand data."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
 
-    using Prio = bos::ui::WorkspaceShell::MailPriority;
+    shell.add_new_slide("Slide 1", "Liftoff");
+    shell.add_new_slide("Slide 2", "Max-Q");
+    shell.add_new_slide("Slide 3", "SECO-1");
 
-    // 1. Register custom & standard auto-tagging rules
-    shell.add_mail_auto_priority_rule("URGENT", Prio::High);
-    shell.add_mail_auto_priority_rule("FYI", Prio::Low);
+    // 1. Default progress bar visibility is true; on slide 1 of 3 fraction is 1/3
+    assert(shell.slide_progress_bar_visible());
+    assert(std::abs(shell.slide_progress_fraction() - (1.0f / 3.0f)) < 1e-5f);
 
-    const size_t tagged = shell.apply_mail_auto_priority_rules();
-    assert(tagged == 2);
-    assert(shell.mail_priority(0) == Prio::High);
-    assert(shell.mail_priority(1) == Prio::Low);
-    assert(shell.mail_priority(2) == Prio::Normal);
+    // 2. Verify TriadOS framebuffer renders accent progress bar at bottom of stage (y = 507, x = 64)
+    auto& fb = shell.render_triados_frame();
+    assert(fb.data()[507 * fb.width() + 64] == 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v2.92.0: BriansMail Priority Auto-Tagging Rules verified.\n";
+    // 3. Toggle progress bar off and back on
+    shell.set_slide_progress_bar_visible(false);
+    assert(!shell.slide_progress_bar_visible());
+    shell.set_slide_progress_bar_visible(true);
+    assert(shell.slide_progress_bar_visible());
+
+    std::cout << "BriansOfficeSuite v2.93.0: BriansSlides Slide Progress Bar Toggle verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
