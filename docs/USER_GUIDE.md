@@ -46,7 +46,7 @@
 * **Real-Time Spellcheck & Persistent Custom Dictionary:** Flags unknown words with inline crimson underlines (`#EF4444`), suggests Levenshtein edit-distance corrections, and persists custom terms to `~/.briansofficesuite/custom_dict.txt`.
 * **Document Statistics HUD:** Real-time word count, character count, paragraph count, sentence count, and estimated reading time (`word_document_stats()`).
 * **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
-* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`), Clean XHTML Book Chapter (`export_word_xhtml()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
+* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`), Clean XHTML Book Chapter (`export_word_xhtml()`), AsciiDoc (`export_word_asciidoc()`), and reStructuredText (`export_word_rst()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
@@ -55,7 +55,7 @@
 ### Formula Library (Single-Sheet & Cross-Tab `SheetName!Range`)
 * **Financial & Cash-Flow Functions:** `=NPV(rate, range)`, `=IRR(range, [guess])`, `=PMT(rate, nper, pv, [fv], [type])`, `=FV(...)`, `=PV(...)`, `=NPER(...)`, and `=RATE(...)`.
 * **Linear Regression & Ranking:** `=CORREL(y_range, x_range)`, `=SLOPE(y_range, x_range)`, `=INTERCEPT(y_range, x_range)`, `=RSQ(y_range, x_range)`, `=RANK(num, range, [order])`, `=LARGE(range, k)`, and `=SMALL(range, k)`.
-* **Math, Rounding, Trig, & Log Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, `=ABS(x)`, `=ROUNDUP(x, digits)`, `=ROUNDDOWN(x, digits)`, `=CEILING(x, sig)`, `=FLOOR(x, sig)`, `=SIN(rad)`, `=COS(rad)`, `=TAN(rad)`, `=PI()`, `=EXP(x)`, `=LN(x)`, `=LOG10(x)`, and `=LOG(x, [base])`, `=DEGREES(rad)`, `=RADIANS(deg)`, `=ASIN(x)`, `=ACOS(x)`, and `=ATAN(x)`.
+* **Math, Rounding, Trig, & Log Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, `=ABS(x)`, `=ROUNDUP(x, digits)`, `=ROUNDDOWN(x, digits)`, `=CEILING(x, sig)`, `=FLOOR(x, sig)`, `=SIN(rad)`, `=COS(rad)`, `=TAN(rad)`, `=PI()`, `=EXP(x)`, `=LN(x)`, `=LOG10(x)`, and `=LOG(x, [base])`, `=DEGREES(rad)`, `=RADIANS(deg)`, `=ASIN(x)`, `=ACOS(x)`, and `=ATAN(x)`, `=FACT(n)`, `=COMBIN(n, k)`, `=PERMUT(n, k)`, `=GCD(n1, n2, ...)`, and `=LCM(n1, n2, ...)`.
 * **Math, Power, & Remainder Functions:** `=MOD(number, divisor)`, `=POWER(base, exp)`, `=SQRT(x)`, and `=ABS(x)`.
 * **Arithmetic & Statistical Ranges:** `=SUM(A1:A10)`, `=AVERAGE(...)`, `=MEDIAN(...)`, `=PERCENTILE(range, k)`, `=STDEV(...)`, `=MIN(...)`, `=MAX(...)`, `=COUNT(...)`, plus `Alt+=` Auto-Sum.
 * **Math Functions:** `=ROUND(number, digits)`, `=ABS(number)`, `=FLOOR(number, [significance])`, and `=CEILING(number, [significance])`.
@@ -83,6 +83,7 @@
 ## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
 * **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
+* **Slide Aspect Ratio Switcher (`16:9` vs `4:3`):** Toggle between **`16:9` Widescreen** and **`4:3` Classic** stage geometry (`set_slide_aspect_ratio()`).
 * **Slide Grid Overview / Thumbnail Strip Mode:** Toggle multi-slide thumbnail overview (`set_slide_overview_mode()`) to inspect and jump across slides.
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
 * **Slide Master Themes, Font Scales, Accent Colors, & Footers:** Switch themes (**Dark Nebula**, **Solarized Light**, **Blueprint**), customize title/body font scales and accent colors, and configure deck-wide footer text & slide numbers (`set_slide_footer_text()`, `set_slide_numbers_visible()`), plus custom background watermark badges (`set_slide_watermark()`).

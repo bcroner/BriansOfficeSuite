@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <numeric>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
@@ -190,6 +191,29 @@ public:
                 res = (res * static_cast<double>(n - r + i)) / static_cast<double>(i);
             }
             return std::isfinite(res) ? std::optional<double>(res) : std::nullopt;
+        }
+
+        if ((fn == "GCD" || fn == "LCM") && !args.empty()) {
+            std::vector<uint64_t> nums;
+            for (std::string_view arg : args) {
+                const auto v = resolve_scalar_number(arg, default_store, resolver);
+                if (!v.has_value() || *v < 0.0 || *v > 9007199254740991.0) return std::nullopt;
+                nums.push_back(static_cast<uint64_t>(std::trunc(*v)));
+            }
+            if (nums.empty()) return std::nullopt;
+            uint64_t acc = nums[0];
+            for (size_t i = 1; i < nums.size(); ++i) {
+                if (fn == "GCD") {
+                    acc = std::gcd(acc, nums[i]);
+                } else {
+                    if (acc == 0 || nums[i] == 0) {
+                        acc = 0;
+                    } else {
+                        acc = std::lcm(acc, nums[i]);
+                    }
+                }
+            }
+            return static_cast<double>(acc);
         }
 
         return std::nullopt;

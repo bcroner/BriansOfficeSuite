@@ -1,3 +1,4 @@
+#include "RstExporter.hpp"
 #include "AsciiDocExporter.hpp"
 #include "XhtmlBookExporter.hpp"
 #include "LookupBranchFunctions.hpp"
@@ -397,6 +398,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to reStructuredText (.rst) ---
+    [[nodiscard]] std::string render_word_rst(std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return {};
+        return bos::word::RstExporter::to_rst(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_rst(const std::filesystem::path& output_path,
+                         std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return false;
+        return bos::word::RstExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Export to AsciiDoc (.adoc) ---
@@ -1334,6 +1347,7 @@ public:
             {"word.export_tex", "BriansWord: Export LaTeX Source (.tex)", "BriansWord"},
             {"word.export_xhtml", "BriansWord: Export Clean XHTML Book Chapter (.xhtml)", "BriansWord"},
             {"word.export_adoc", "BriansWord: Export AsciiDoc (.adoc)", "BriansWord"},
+            {"word.export_rst", "BriansWord: Export reStructuredText (.rst)", "BriansWord"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -1382,6 +1396,7 @@ public:
         if (cmd_id == "word.export_tex") { switch_workspace(ActiveApp::Word); return export_word_latex("briansword_export.tex"); }
         if (cmd_id == "word.export_xhtml") { switch_workspace(ActiveApp::Word); return export_word_xhtml("briansword_chapter.xhtml"); }
         if (cmd_id == "word.export_adoc") { switch_workspace(ActiveApp::Word); return export_word_asciidoc("briansword_export.adoc"); }
+        if (cmd_id == "word.export_rst") { switch_workspace(ActiveApp::Word); return export_word_rst("briansword_export.rst"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }
