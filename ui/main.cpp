@@ -24,39 +24,36 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v3.10.0 Mail EML RFC-5322 Export");
+    const std::string doc_md =
+        "## Flight Telemetry Log\n"
+        "> Chamber pressure **nominal** (`350 bar`).\n"
+        "```cpp\n"
+        "double chamber_bar = 350.0;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org",
-        .to = "brian@triados.org",
-        .subject = "T-0 Flight Readiness Sign-Off",
-        .body_plain = "All telemetry channels verified nominal for liftoff."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    const auto eml_path = std::filesystem::temp_directory_path() / "bos_flight_readiness.eml";
-    std::filesystem::remove(eml_path);
-    assert(shell.export_selected_mail_eml(eml_path));
+    const auto jek_path = std::filesystem::temp_directory_path() / "2026-12-27-flight-telemetry.md";
+    std::filesystem::remove(jek_path);
+    assert(shell.export_word_jekyll(jek_path, "Flight Telemetry Log", "post", "2026-12-27 16:37:00 -0800"));
 
     {
-        std::ifstream f_eml(eml_path, std::ios::binary);
-        std::string eml((std::istreambuf_iterator<char>(f_eml)), std::istreambuf_iterator<char>());
-        assert(eml.find("Date: Sun, 27 Dec 2026 16:36:00 -0800\r\n") != std::string::npos);
-        assert(eml.find("From: range@triados.org\r\n") != std::string::npos);
-        assert(eml.find("To: brian@triados.org\r\n") != std::string::npos);
-        assert(eml.find("Subject: T-0 Flight Readiness Sign-Off\r\n") != std::string::npos);
-        assert(eml.find("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n") != std::string::npos);
-        assert(eml.find("\r\n\r\nAll telemetry channels verified nominal for liftoff.\r\n") != std::string::npos);
+        std::ifstream f_jk(jek_path);
+        std::string jk((std::istreambuf_iterator<char>(f_jk)), std::istreambuf_iterator<char>());
+        assert(jk.starts_with("---\nlayout: post\ntitle: \"Flight Telemetry Log\"\ndate: 2026-12-27 16:37:00 -0800\n---\n\n"));
+        assert(jk.find("## Flight Telemetry Log\n") != std::string::npos);
+        assert(jk.find("{% highlight cpp %}\ndouble chamber_bar = 350.0;\n{% endhighlight %}\n") != std::string::npos);
     }
-    std::filesystem::remove(eml_path);
+    std::filesystem::remove(jek_path);
 
-    std::cout << "BriansOfficeSuite v3.10.0: BriansMail Message Export to RFC-5322 EML verified.\n";
+    std::cout << "BriansOfficeSuite v3.11.0: BriansWord Export to Static Jekyll Markdown (.md) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
