@@ -1814,6 +1814,15 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Slide Border / Frame Toggle ---
+    void set_slide_frame_visible(bool visible) noexcept {
+        slide_frame_visible_ = visible;
+    }
+
+    [[nodiscard]] bool slide_frame_visible() const noexcept {
+        return slide_frame_visible_;
+    }
+
     // --- BriansSlides Slide Master Custom Slide Progress Bar Toggle ---
     void set_slide_progress_bar_visible(bool visible) noexcept {
         slide_progress_bar_visible_ = visible;
@@ -3700,6 +3709,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             bool pb_on = slide_progress_bar_visible_;
             if (ImGui::Checkbox("Progress Bar", &pb_on)) set_slide_progress_bar_visible(pb_on);
             ImGui::SameLine();
+            bool sf_on = slide_frame_visible_;
+            if (ImGui::Checkbox("Slide Frame", &sf_on)) set_slide_frame_visible(sf_on);
+            ImGui::SameLine();
             if (ImGui::SmallButton("Align: Left")) set_slide_title_alignment(SlideTitleAlignment::Left);
             ImGui::SameLine();
             if (ImGui::SmallButton("Align: Center")) set_slide_title_alignment(SlideTitleAlignment::Center);
@@ -4215,10 +4227,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 fb.draw_text(78, 474, "NOTES: " + (notes.empty() ? std::string("(none)") : notes.substr(0, 64)), 0xFF38BDF8U, 1);
             }
             const auto sr = slide_stage_bounds();
-            fb.fill_rect(sr.x, sr.y, sr.w, 2, 0xFF475569U);
-            fb.fill_rect(sr.x, sr.y + sr.h - 2, sr.w, 2, 0xFF475569U);
-            fb.fill_rect(sr.x, sr.y, 2, sr.h, 0xFF475569U);
-            fb.fill_rect(sr.x + sr.w - 2, sr.y, 2, sr.h, 0xFF475569U);
+            if (slide_frame_visible_) {
+                fb.fill_rect(sr.x, sr.y, sr.w, 2, slide_master_typo_.accent_argb);
+                fb.fill_rect(sr.x, sr.y + sr.h - 2, sr.w, 2, slide_master_typo_.accent_argb);
+                fb.fill_rect(sr.x, sr.y, 2, sr.h, slide_master_typo_.accent_argb);
+                fb.fill_rect(sr.x + sr.w - 2, sr.y, 2, sr.h, slide_master_typo_.accent_argb);
+            }
             if (slide_grid_guides_visible_) {
                 const int32_t cx = sr.x + sr.w / 2;
                 const int32_t cy = sr.y + sr.h / 2;
@@ -4967,6 +4981,9 @@ private:
 
 private:
     std::string mail_sender_domain_filter_;
+
+private:
+    bool slide_frame_visible_{true};
 };
 
 } // namespace bos::ui

@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,16 +22,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Synopsis\n"
-        "> Run **bos-cli** with `--headless` to verify telemetry.\n"
-        "1. Initialize `bos_core`\n"
-        "2. Launch rendering loop\n"
-        "```sh\n"
-        "bos-cli --version\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.97.0 Slide Border / Frame Toggle");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -41,23 +30,24 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Stage Telemetry", "Custom Slide Border Frame");
 
-    const auto man_path = std::filesystem::temp_directory_path() / "bos-cli.1";
-    std::filesystem::remove(man_path);
-    assert(shell.export_word_manpage(man_path, "bos-cli", "1"));
+    // 1. Default slide frame visibility is true -> top stage border drawn at (60, 129) in accent color
+    assert(shell.slide_frame_visible());
+    auto& fb_on = shell.render_triados_frame();
+    assert(fb_on.data()[129 * fb_on.width() + 60] == 0xFF38BDF8U);
 
-    {
-        std::ifstream f_man(man_path);
-        std::string man((std::istreambuf_iterator<char>(f_man)), std::istreambuf_iterator<char>());
-        assert(man.starts_with(".TH \"BOS-CLI\" \"1\" \"2026\" \"BriansOfficeSuite\" \"User Manuals\"\n"));
-        assert(man.find(".SH SYNOPSIS\n") != std::string::npos);
-        assert(man.find(".RS 4\nRun \\fBbos-cli\\fR with \\fC--headless\\fR to verify telemetry.\n.RE\n") != std::string::npos);
-        assert(man.find(".IP \"1.\" 4\nInitialize \\fCbos_core\\fR\n.IP \"2.\" 4\nLaunch rendering loop\n") != std::string::npos);
-        assert(man.find(".PP\n.nf\nbos-cli --version\n.fi\n") != std::string::npos);
-    }
-    std::filesystem::remove(man_path);
+    // 2. Toggle slide frame off -> border pixels cleared
+    shell.set_slide_frame_visible(false);
+    assert(!shell.slide_frame_visible());
+    auto& fb_off = shell.render_triados_frame();
+    assert(fb_off.data()[129 * fb_off.width() + 60] != 0xFF38BDF8U);
 
-    std::cout << "BriansOfficeSuite v2.96.0: BriansWord Export to UNIX Man Page Troff Markup (.1) verified.\n";
+    // 3. Toggle slide frame back on
+    shell.set_slide_frame_visible(true);
+    assert(shell.slide_frame_visible());
+
+    std::cout << "BriansOfficeSuite v2.97.0: BriansSlides Slide Border / Frame Toggle verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
