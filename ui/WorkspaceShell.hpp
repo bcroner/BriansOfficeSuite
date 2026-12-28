@@ -846,6 +846,25 @@ public:
         return out.good();
     }
 
+    // --- BriansMail Message Batch Mark-All-As-Read Action (mark_all_filtered_mail_read()) ---
+    size_t mark_all_filtered_mail_read() {
+        if (!models_.mail_store) return 0;
+        const auto visible = filtered_mail_messages();
+        if (visible.empty()) return 0;
+
+        std::unordered_set<const bos::mail::MailMessage*> vis_set(visible.begin(), visible.end());
+        const auto all_msgs = models_.mail_store->search("");
+        size_t marked_count = 0;
+
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            if (vis_set.count(all_msgs[i]) > 0 && !is_mail_read(i)) {
+                set_mail_read(i, true);
+                ++marked_count;
+            }
+        }
+        return marked_count;
+    }
+
     // --- BriansMail Message Subject Prefix Tagging (prefix_selected_mail_subject()) ---
     bool prefix_selected_mail_subject(std::string_view tag_label) {
         while (!tag_label.empty() && std::isspace(static_cast<unsigned char>(tag_label.front()))) tag_label.remove_prefix(1);
@@ -1822,6 +1841,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_reader_html", "BriansWord: Export Single-File HTML5 Reader (.html)", "BriansWord"},
             {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
+            {"mail.mark_all_read", "BriansMail: Mark All Filtered Messages Read", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -1882,6 +1902,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
         if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
+        if (cmd_id == "mail.mark_all_read") { switch_workspace(ActiveApp::Mail); (void)mark_all_filtered_mail_read(); return true; }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }

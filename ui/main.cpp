@@ -22,34 +22,46 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v3.2.0 Slide Footer Date Stamp Toggle");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v3.3.0 Mail Batch Mark-All-As-Read");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org", .to = "brian@triados.org",
+        .subject = "Pad 39A Weather Briefing", .body_plain = "Upper-level winds nominal."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "propulsion@triados.org", .to = "brian@triados.org",
+        .subject = "Raptor Static Fire Data", .body_plain = "Chamber pressure 350 bar."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "vendor@orbitalparts.com", .to = "brian@triados.org",
+        .subject = "Valve Telemetry Log", .body_plain = "Calibration report attached."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Flight Readiness", "Footer Date Stamp Verification");
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    // 1. Default footer date visibility is false with ISO date "2026-12-27"
-    assert(!shell.slide_date_visible());
-    assert(shell.slide_date_text() == "2026-12-27");
+    // 1. All 3 Inbox messages start unread
+    assert(shell.mail_unread_count() == 3);
 
-    // 2. Enable footer date stamp and customize text
-    shell.set_slide_date_text("2026-12-27 | T-0");
-    shell.set_slide_date_visible(true);
-    assert(shell.slide_date_visible());
-    assert(shell.slide_date_text() == "2026-12-27 | T-0");
+    // 2. Filter to @triados.org (2 messages) and mark all filtered messages read -> 1 unread remains
+    shell.set_mail_sender_domain_filter("@triados.org");
+    const size_t marked_triados = shell.mark_all_filtered_mail_read();
+    assert(marked_triados == 2);
+    assert(shell.is_mail_read(0));
+    assert(shell.is_mail_read(1));
+    assert(!shell.is_mail_read(2));
+    assert(shell.mail_unread_count() == 1);
 
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
+    // 3. Clear domain filter and mark remaining message read -> 0 unread
+    shell.clear_mail_sender_domain_filter();
+    assert(shell.mark_all_filtered_mail_read() == 1);
+    assert(shell.mail_unread_count() == 0);
 
-    // 3. Toggle footer date off
-    shell.set_slide_date_visible(false);
-    assert(!shell.slide_date_visible());
-
-    std::cout << "BriansOfficeSuite v3.2.0: BriansSlides Slide Master Footer Date Stamp Toggle verified.\n";
+    std::cout << "BriansOfficeSuite v3.3.0: BriansMail Batch Mark-All-As-Read verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
