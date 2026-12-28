@@ -263,6 +263,40 @@ public:
             return std::round((*num) / (*mul)) * (*mul);
         }
 
+        if ((fn == "ISODD" || fn == "ISEVEN") && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            const int64_t n = static_cast<int64_t>(std::trunc(*x));
+            const bool is_odd = ((std::abs(n) % 2) != 0);
+            if (fn == "ISODD") return is_odd ? 1.0 : 0.0;
+            return is_odd ? 0.0 : 1.0;
+        }
+
+        if (fn == "ISBLANK" && args.size() == 1) {
+            std::string_view tok = trim(args[0]);
+            std::string_view sheet_part;
+            std::string_view coord_part = tok;
+            if (const size_t bang = tok.find('!'); bang != std::string_view::npos) {
+                sheet_part = trim_quotes(trim(tok.substr(0, bang)));
+                coord_part = trim(tok.substr(bang + 1));
+            }
+            const auto coord = parse_coord(coord_part);
+            if (!coord.has_value()) return tok.empty() ? 1.0 : 0.0;
+            const ColumnStore* st = sheet_part.empty()
+                ? &default_store
+                : (resolver ? resolver(sheet_part) : nullptr);
+            if (st == nullptr) return 1.0;
+            const auto cell = st->get_cell(coord->col, coord->row);
+            const bool blank = std::holds_alternative<std::monostate>(cell) ||
+                (std::holds_alternative<std::string>(cell) && std::get<std::string>(cell).empty());
+            return blank ? 1.0 : 0.0;
+        }
+
+        if (fn == "ISNUMBER" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            return x.has_value() ? 1.0 : 0.0;
+        }
+
         return std::nullopt;
     }
 

@@ -1570,6 +1570,15 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Speaker Notes Overlay Toggle ---
+    void set_slide_speaker_notes_visible(bool visible) noexcept {
+        slide_speaker_notes_visible_ = visible;
+    }
+
+    [[nodiscard]] bool slide_speaker_notes_visible() const noexcept {
+        return slide_speaker_notes_visible_;
+    }
+
     // --- BriansSlides Slide Master Transition Duration Slider ---
     void set_slide_transition_duration_ms(uint32_t duration_ms) noexcept {
         slide_transition_duration_ms_ = std::clamp<uint32_t>(duration_ms, 50U, 5000U);
@@ -3384,6 +3393,9 @@ public:
             ImGui::SameLine();
             bool ov_on = slide_overview_mode_;
             if (ImGui::Checkbox("Slide Grid Overview", &ov_on)) set_slide_overview_mode(ov_on);
+            ImGui::SameLine();
+            bool notes_ov = slide_speaker_notes_visible_;
+            if (ImGui::Checkbox("Speaker Notes Overlay", &notes_ov)) set_slide_speaker_notes_visible(notes_ov);
             if (ImGui::InputText("Watermark", slide_watermark_buf_.data(), slide_watermark_buf_.size())) {
                 slide_watermark_ = std::string(slide_watermark_buf_.data());
             }
@@ -3868,6 +3880,12 @@ public:
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (slide_speaker_notes_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+                const size_t si = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+                const std::string& notes = models_.slide_deck->slides()[si].speaker_notes;
+                fb.fill_rect(68, 462, 664, 34, 0xFF020617U);
+                fb.draw_text(78, 474, "NOTES: " + (notes.empty() ? std::string("(none)") : notes.substr(0, 64)), 0xFF38BDF8U, 1);
+            }
             const auto sr = slide_stage_bounds();
             fb.fill_rect(sr.x, sr.y, sr.w, 2, 0xFF475569U);
             fb.fill_rect(sr.x, sr.y + sr.h - 2, sr.w, 2, 0xFF475569U);
@@ -4588,6 +4606,9 @@ private:
 
 private:
     bool mail_thread_grouping_{false};
+
+private:
+    bool slide_speaker_notes_visible_{false};
 };
 
 } // namespace bos::ui
