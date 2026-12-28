@@ -297,6 +297,50 @@ public:
             return x.has_value() ? 1.0 : 0.0;
         }
 
+        if ((fn == "ISTEXT" || fn == "ISNONTEXT" || fn == "N") && args.size() == 1) {
+            std::string_view tok = trim(args);
+            bool is_text = false;
+            std::optional<double> num_val;
+            std::string text_val;
+
+            if (tok.size() >= 2 && tok.front() == '"' && tok.back() == '"') {
+                is_text = true;
+                text_val = std::string(tok.substr(1, tok.size() - 2));
+            } else {
+                std::string_view sheet_part;
+                std::string_view coord_part = tok;
+                if (const size_t bang = tok.find('!'); bang != std::string_view::npos) {
+                    sheet_part = trim_quotes(trim(tok.substr(0, bang)));
+                    coord_part = trim(tok.substr(bang + 1));
+                }
+                if (const auto coord = parse_coord(coord_part); coord.has_value()) {
+                    const ColumnStore* st = sheet_part.empty()
+                        ? &default_store
+                        : (resolver ? resolver(sheet_part) : nullptr);
+                    if (st != nullptr) {
+                        const auto cell = st->get_cell(coord->col, coord->row);
+                        if (std::holds_alternative<double>(cell)) {
+                            num_val = std::get<double>(cell);
+                        } else if (std::holds_alternative<std::string>(cell)) {
+                            text_val = std::get<std::string>(cell);
+                            is_text = !text_val.empty();
+                        }
+                    }
+                } else {
+                    num_val = resolve_scalar_number(tok, default_store, resolver);
+                }
+            }
+
+            if (fn == "ISTEXT") return is_text ? 1.0 : 0.0;
+            if (fn == "ISNONTEXT") return is_text ? 0.0 : 1.0;
+
+            // =N(value)
+            if (num_val.has_value()) return *num_val;
+            const std::string up = to_upper(trim(text_val));
+            if (up == "TRUE") return 1.0;
+            return 0.0;
+        }
+
         return std::nullopt;
     }
 
