@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,7 +24,17 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.97.0 Slide Border / Frame Toggle");
+    const std::string doc_md =
+        "## Flight Telemetry\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n"
+        "---\n"
+        "```rust\n"
+        "let thrust_kn: u32 = 7600;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,24 +42,24 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Stage Telemetry", "Custom Slide Border Frame");
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Default slide frame visibility is true -> top stage border drawn at (60, 129) in accent color
-    assert(shell.slide_frame_visible());
-    auto& fb_on = shell.render_triados_frame();
-    assert(fb_on.data()[129 * fb_on.width() + 60] == 0xFF38BDF8U);
+    const auto typ_path = std::filesystem::temp_directory_path() / "bos_flight_telemetry.typ";
+    std::filesystem::remove(typ_path);
+    assert(shell.export_word_typst(typ_path, "TriadOS Typst Report"));
 
-    // 2. Toggle slide frame off -> border pixels cleared
-    shell.set_slide_frame_visible(false);
-    assert(!shell.slide_frame_visible());
-    auto& fb_off = shell.render_triados_frame();
-    assert(fb_off.data()[129 * fb_off.width() + 60] != 0xFF38BDF8U);
+    {
+        std::ifstream f_typ(typ_path);
+        std::string typ((std::istreambuf_iterator<char>(f_typ)), std::istreambuf_iterator<char>());
+        assert(typ.starts_with("#set document(title: \"TriadOS Typst Report\")\n"));
+        assert(typ.find("== Flight Telemetry\n") != std::string::npos);
+        assert(typ.find("#quote(block: true)[Booster attitude *nominal* (`0.01 deg/s`).]\n") != std::string::npos);
+        assert(typ.find("+ Pressurize LOX tank\n+ Ignite engines\n") != std::string::npos);
+        assert(typ.find("#pagebreak()\n") != std::string::npos);
+        assert(typ.find("```rust\nlet thrust_kn: u32 = 7600;\n```\n") != std::string::npos);
+    }
+    std::filesystem::remove(typ_path);
 
-    // 3. Toggle slide frame back on
-    shell.set_slide_frame_visible(true);
-    assert(shell.slide_frame_visible());
-
-    std::cout << "BriansOfficeSuite v2.97.0: BriansSlides Slide Border / Frame Toggle verified.\n";
+    std::cout << "BriansOfficeSuite v2.98.0: BriansWord Export to Typst Markup (.typ) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
