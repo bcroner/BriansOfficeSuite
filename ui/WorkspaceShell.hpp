@@ -1948,7 +1948,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     }
 
     [[nodiscard]] uint32_t effective_slide_subtitle_color() const noexcept {
-        return slide_subtitle_color_override_.value_or(slide_master_typo_.body_argb);
+        return slide_subtitle_color_override_.value_or(0xFFCBD5E1U);
     }
 
     // --- BriansSlides Slide Master Custom Footer Date Stamp Toggle ---
@@ -5166,6 +5166,7 @@ private:
 
 private:
     bool slide_date_visible_{false};
+    std::optional<uint32_t> slide_subtitle_color_override_;
     std::string slide_date_text_{"2026-12-27"};
     std::array<char, 64> slide_date_buf_{'2','0','2','6','-','1','2','-','2','7','\0'};
 };
