@@ -1688,6 +1688,34 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Header / Title Alignment (Left, Center, Right) ---
+    enum class SlideTitleAlignment : uint8_t {
+        Left   = 0,
+        Center = 1,
+        Right  = 2
+    };
+
+    void set_slide_title_alignment(SlideTitleAlignment align) noexcept {
+        slide_title_alignment_ = align;
+    }
+
+    [[nodiscard]] SlideTitleAlignment slide_title_alignment() const noexcept {
+        return slide_title_alignment_;
+    }
+
+    [[nodiscard]] int32_t slide_title_x_offset(std::string_view title) const noexcept {
+        const auto sr = slide_stage_bounds();
+        const int32_t glyph_w = 6 * static_cast<int32_t>(slide_master_typo_.title_font_scale);
+        const int32_t text_w = static_cast<int32_t>(std::min<size_t>(title.size(), 44)) * glyph_w;
+        if (slide_title_alignment_ == SlideTitleAlignment::Center) {
+            return std::max<int32_t>(sr.x + 12, sr.x + (sr.w - text_w) / 2);
+        }
+        if (slide_title_alignment_ == SlideTitleAlignment::Right) {
+            return std::max<int32_t>(sr.x + 12, sr.x + sr.w - 16 - text_w);
+        }
+        return sr.x + 16;
+    }
+
     // --- BriansSlides Slide Master Grid / Alignment Guides Overlay Toggle ---
     void set_slide_grid_guides_visible(bool visible) noexcept {
         slide_grid_guides_visible_ = visible;
@@ -3526,6 +3554,12 @@ public:
             ImGui::SameLine();
             bool gg_on = slide_grid_guides_visible_;
             if (ImGui::Checkbox("Alignment Guides", &gg_on)) set_slide_grid_guides_visible(gg_on);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Align: Left")) set_slide_title_alignment(SlideTitleAlignment::Left);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Align: Center")) set_slide_title_alignment(SlideTitleAlignment::Center);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Align: Right")) set_slide_title_alignment(SlideTitleAlignment::Right);
             if (ImGui::InputText("Watermark", slide_watermark_buf_.data(), slide_watermark_buf_.size())) {
                 slide_watermark_ = std::string(slide_watermark_buf_.data());
             }
@@ -4764,6 +4798,9 @@ private:
 
 private:
     bool slide_grid_guides_visible_{false};
+
+private:
+    SlideTitleAlignment slide_title_alignment_{SlideTitleAlignment::Left};
 };
 
 } // namespace bos::ui
