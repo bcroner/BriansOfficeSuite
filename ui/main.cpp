@@ -1,8 +1,6 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include <variant>
@@ -27,12 +25,11 @@ int main(int argc, char** argv) {
     }
 
     const std::string doc_md =
-        "## Telemetry Spec\n"
-        "> Nominal chamber pressure verified.\n"
-        "1. Arm ignition bus\n"
-        "2. Command stage release\n"
+        "# Flight Manual\n"
+        "## Propulsion\n"
+        "### Chamber Pressure\n"
         "```cpp\n"
-        "double chamber_bar = 350.0;\n"
+        "# Not a heading inside code\n"
         "```\n";
 
     bos::word::WordDocument word_doc(doc_md);
@@ -44,33 +41,41 @@ int main(int argc, char** argv) {
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
 
-    // 1. Verify BriansWord Export to reStructuredText (.rst)
+    // 1. Verify BriansWord Table of Contents Generator (insert_word_toc()) & Undo support
     shell.switch_workspace(bos::ui::ActiveApp::Word);
-    const auto rst_path = std::filesystem::temp_directory_path() / "bos_telemetry_spec.rst";
-    std::filesystem::remove(rst_path);
-    assert(shell.export_word_rst(rst_path, "TriadOS Spec"));
+    assert(shell.insert_word_toc());
+    const std::string with_toc = word_doc.buffer().str();
+    assert(with_toc.starts_with(
+        "## Table of Contents\n"
+        "- [Flight Manual](#flight-manual)\n"
+        "  - [Propulsion](#propulsion)\n"
+        "    - [Chamber Pressure](#chamber-pressure)\n\n"
+    ));
+    assert(with_toc.find("Not a heading inside code](#") == std::string::npos);
 
-    {
-        std::ifstream f_rst(rst_path);
-        std::string rst((std::istreambuf_iterator<char>(f_rst)), std::istreambuf_iterator<char>());
-        assert(rst.starts_with("============\nTriadOS Spec\n============\n"));
-        assert(rst.find("Telemetry Spec\n--------------\n") != std::string::npos);
-        assert(rst.find("   Nominal chamber pressure verified.\n") != std::string::npos);
-        assert(rst.find("#. Arm ignition bus\n#. Command stage release\n") != std::string::npos);
-        assert(rst.find(".. code-block:: cpp\n\n   double chamber_bar = 350.0;\n") != std::string::npos);
-    }
-    std::filesystem::remove(rst_path);
+    // Undo cleanly removes inserted Table of Contents
+    assert(word_doc.history().undo());
+    assert(word_doc.buffer().str() == doc_md);
 
-    // 2. Verify BriansSheets GCD & LCM
+    // 2. Verify BriansSheets EVEN, ODD, & SIGN
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
     const auto& st = shell.workbook().active_sheet().store;
 
-    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=GCD(48, 18, 30)"));
-    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - 6.0) < 1e-9);
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=EVEN(3.2)"));
+    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - 4.0) < 1e-9);
 
-    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=LCM(12, 18)"));
-    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 36.0) < 1e-9);
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=EVEN(-3.2)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - (-4.0)) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.76.0: reStructuredText Export & GCD/LCM verified.\n";
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=ODD(2.1)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 3.0) < 1e-9);
+
+    shell.select_sheet_cell(3, 0); assert(shell.commit_formula_bar("=SIGN(-42)"));
+    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - (-1.0)) < 1e-9);
+
+    shell.select_sheet_cell(4, 0); assert(shell.commit_formula_bar("=SIGN(0)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 0)) - 0.0) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.77.0: Word Table of Contents Generator & EVEN/ODD/SIGN verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

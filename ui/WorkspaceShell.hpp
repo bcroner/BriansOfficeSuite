@@ -318,6 +318,59 @@ public:
             models_.word_doc->buffer().str(), word_layout_.wrap_columns());
     }
 
+    // --- BriansWord Table of Contents Generator from Markdown Headings (#, ##, ###) ---
+    [[nodiscard]] std::string build_word_toc_markdown() const {
+        if (!models_.word_doc) return {};
+        const std::string text = models_.word_doc->buffer().str();
+        std::string toc;
+        bool in_code = false;
+        size_t pos = 0;
+
+        while (pos <= text.size()) {
+            const size_t nl = text.find('\n', pos);
+            std::string_view line = (nl == std::string_view::npos) ? std::string_view(text).substr(pos)
+                                                                   : std::string_view(text).substr(pos, nl - pos);
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front()))) line.remove_prefix(1);
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.remove_suffix(1);
+
+            if (line.starts_with("```")) {
+                in_code = !in_code;
+            } else if (!in_code) {
+                int level = 0;
+                std::string_view title;
+                if (line.starts_with("### ")) { level = 3; title = line.substr(4); }
+                else if (line.starts_with("## ")) { level = 2; title = line.substr(3); }
+                else if (line.starts_with("# ")) { level = 1; title = line.substr(2); }
+
+                if (level > 0 && !title.empty() && title != "Table of Contents") {
+                    std::string slug;
+                    for (unsigned char ch : title) {
+                        if (std::isalnum(ch)) slug.push_back(static_cast<char>(std::tolower(ch)));
+                        else if (ch == ' ' || ch == '-') slug.push_back('-');
+                    }
+                    toc.append(static_cast<size_t>((level - 1) * 2), ' ');
+                    toc += "- [" + std::string(title) + "](#" + slug + ")\n";
+                }
+            }
+            if (nl == std::string_view::npos) break;
+            pos = nl + 1;
+        }
+        if (toc.empty()) return {};
+        return "## Table of Contents\n" + toc + "\n";
+    }
+
+    bool insert_word_toc() {
+        if (!models_.word_doc) return false;
+        const std::string toc = build_word_toc_markdown();
+        if (toc.empty()) return false;
+        models_.word_doc->history().push_and_execute(
+            std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, 0, toc)
+        );
+        word_caret_pos_ += toc.size();
+        sync_word_buffer_from_model();
+        return true;
+    }
+
     // --- BriansWord Document Statistics HUD (Paragraphs, Sentences, & Reading Time) ---
     [[nodiscard]] bos::word::WordDocumentStats word_document_stats() const {
         if (!models_.word_doc) return {};

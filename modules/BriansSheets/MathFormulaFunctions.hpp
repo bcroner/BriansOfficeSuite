@@ -216,6 +216,28 @@ public:
             return static_cast<double>(acc);
         }
 
+        if (fn == "SIGN" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            if (*x > 1e-15) return 1.0;
+            if (*x < -1e-15) return -1.0;
+            return 0.0;
+        }
+
+        if ((fn == "EVEN" || fn == "ODD") && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            if (*x == 0.0) return (fn == "EVEN") ? 0.0 : 1.0;
+            const double mag = std::ceil(std::abs(*x) - 1e-12);
+            int64_t n = static_cast<int64_t>(mag);
+            if (fn == "EVEN") {
+                if ((n % 2) != 0) ++n;
+            } else {
+                if ((n % 2) == 0) ++n;
+            }
+            return (*x < 0.0) ? -static_cast<double>(n) : static_cast<double>(n);
+        }
+
         return std::nullopt;
     }
 
