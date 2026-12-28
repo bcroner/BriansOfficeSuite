@@ -22,37 +22,30 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.78.0 BriansMail Quick-Reply Templates");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.79.0 Slide Transition Duration Slider");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Stage-1 Chilldown Poll", .body_plain = "Requesting GO/NO-GO for LOX load."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    shell.set_mail_signature("Brian Croner | Flight Director");
+    shell.switch_workspace(bos::ui::ActiveApp::Slides);
+    shell.add_new_slide("Stage Separation", "T+162s Nominal");
 
-    using QR = bos::ui::WorkspaceShell::MailQuickReplyPreset;
+    // 1. Default transition duration is 350 ms
+    assert(shell.slide_transition_duration_ms() == 350U);
 
-    // 1. Built-in AcknowledgedGo quick-reply pre-fills Re: subject, canned text, quote, & signature
-    assert(shell.apply_mail_quick_reply(QR::AcknowledgedGo));
-    const std::string_view b1(shell.mail_body_buffer());
-    assert(b1.starts_with("Copy that — telemetry verified GO. Proceeding with nominal timeline."));
-    assert(b1.find("Requesting GO/NO-GO for LOX load.") != std::string_view::npos);
-    assert(b1.find("Brian Croner | Flight Director") != std::string_view::npos);
+    // 2. Set custom transition duration to 850 ms and verify boundary clamping [50, 5000]
+    shell.set_slide_transition_duration_ms(850U);
+    assert(shell.slide_transition_duration_ms() == 850U);
 
-    // 2. Custom quick-reply template
-    shell.set_custom_mail_quick_reply("Stand by at T-45s for final range clearance.");
-    assert(shell.apply_mail_quick_reply(QR::Custom));
-    const std::string_view b2(shell.mail_body_buffer());
-    assert(b2.starts_with("Stand by at T-45s for final range clearance."));
+    shell.set_slide_transition_duration_ms(10U);
+    assert(shell.slide_transition_duration_ms() == 50U);
 
-    std::cout << "BriansOfficeSuite v2.78.0: BriansMail Message Quick-Reply Templates verified.\n";
+    shell.set_slide_transition_duration_ms(9000U);
+    assert(shell.slide_transition_duration_ms() == 5000U);
+
+    std::cout << "BriansOfficeSuite v2.79.0: BriansSlides Transition Duration Slider verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

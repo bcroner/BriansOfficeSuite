@@ -1511,6 +1511,15 @@ public:
         return false;
     }
 
+    // --- BriansSlides Slide Master Transition Duration Slider ---
+    void set_slide_transition_duration_ms(uint32_t duration_ms) noexcept {
+        slide_transition_duration_ms_ = std::clamp<uint32_t>(duration_ms, 50U, 5000U);
+    }
+
+    [[nodiscard]] uint32_t slide_transition_duration_ms() const noexcept {
+        return slide_transition_duration_ms_;
+    }
+
     // --- BriansSlides Slide Aspect Ratio Switcher (16:9 Widescreen vs 4:3 Classic) ---
     enum class SlideAspectRatio : uint8_t {
         Widescreen16x9 = 0,
@@ -3327,6 +3336,11 @@ public:
             if (ImGui::SmallButton("Aspect: 16:9")) set_slide_aspect_ratio(SlideAspectRatio::Widescreen16x9);
             ImGui::SameLine();
             if (ImGui::SmallButton("Aspect: 4:3")) set_slide_aspect_ratio(SlideAspectRatio::Classic4x3);
+            int dur_ms = static_cast<int>(slide_transition_duration_ms_);
+            ImGui::SetNextItemWidth(180.0f);
+            if (ImGui::SliderInt("Transition (ms)", &dur_ms, 50, 5000)) {
+                set_slide_transition_duration_ms(static_cast<uint32_t>(dur_ms));
+            }
             if (slide_overview_mode_ && models_.slide_deck) {
                 const auto& sls = models_.slide_deck->slides();
                 for (size_t ti = 0; ti < sls.size(); ++ti) {
@@ -4506,6 +4520,9 @@ private:
 
 private:
     std::string custom_mail_quick_reply_;
+
+private:
+    uint32_t slide_transition_duration_ms_{350U};
 };
 
 } // namespace bos::ui
