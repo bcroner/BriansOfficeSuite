@@ -299,7 +299,7 @@ public:
         }
 
         if ((fn == "ISTEXT" || fn == "ISNONTEXT" || fn == "N") && args.size() == 1) {
-            std::string_view tok = trim(args);
+            std::string_view tok = trim(args[0]);
             bool is_text = false;
             std::optional<double> num_val;
             std::string text_val;
