@@ -880,6 +880,39 @@ public:
         };
     }
 
+    // --- BriansMail Message Export to EML / RFC-5322 Format (export_selected_mail_eml()) ---
+    [[nodiscard]] std::string render_selected_mail_eml() const {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return {};
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return {};
+
+        std::string eml;
+        eml.reserve(m->body_plain.size() + 320);
+        eml += "Date: Sun, 27 Dec 2026 16:36:00 -0800\r\n";
+        eml += "From: " + m->from + "\r\n";
+        eml += "To: " + m->to + "\r\n";
+        eml += "Subject: " + m->subject + "\r\n";
+        eml += "Message-ID: <bos-msg-" + std::to_string(idx + 1) + "@triados.org>\r\n";
+        eml += "MIME-Version: 1.0\r\n";
+        eml += "Content-Type: text/plain; charset=UTF-8\r\n";
+        eml += "Content-Transfer-Encoding: 8bit\r\n";
+        eml += "\r\n";
+        eml += m->body_plain;
+        if (!eml.ends_with("\n")) eml += "\r\n";
+        return eml;
+    }
+
+    bool export_selected_mail_eml(const std::filesystem::path& output_path) const {
+        const std::string eml = render_selected_mail_eml();
+        if (eml.empty()) return false;
+        std::ofstream out(output_path, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(eml.data(), static_cast<std::streamsize>(eml.size()));
+        return out.good();
+    }
+
     // --- BriansMail Message Export to Plain Text & Markdown ---
     [[nodiscard]] std::string render_selected_mail_markdown() const {
         const auto msgs = filtered_mail_messages();
@@ -1926,6 +1959,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
             {"word.export_ipynb", "BriansWord: Export Jupyter Notebook (.ipynb)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
+            {"mail.export_eml", "BriansMail: Export Selected Message to EML (.eml)", "BriansMail"},
             {"mail.mark_all_read", "BriansMail: Mark All Filtered Messages Read", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -1990,6 +2024,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
         if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb("briansword_notebook.ipynb"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
+        if (cmd_id == "mail.export_eml") { switch_workspace(ActiveApp::Mail); return export_selected_mail_eml("briansmail_message.eml"); }
         if (cmd_id == "mail.mark_all_read") { switch_workspace(ActiveApp::Mail); (void)mark_all_filtered_mail_read(); return true; }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
