@@ -33,14 +33,12 @@ int main(int argc, char** argv) {
     shell.switch_workspace(bos::ui::ActiveApp::Slides);
     shell.add_new_slide("Stage Alignment", "Custom Background Grid Spacing");
 
-    // 1. Default grid spacing is 40 px; verify [16, 160] clamping
     assert(shell.slide_grid_spacing_px() == 40);
     shell.set_slide_grid_spacing_px(8);
     assert(shell.slide_grid_spacing_px() == 16);
     shell.set_slide_grid_spacing_px(300);
     assert(shell.slide_grid_spacing_px() == 160);
 
-    // 2. Set grid spacing to 32 px and enable Alignment Guides -> vertical grid line at x = 60 + 32 = 92
     shell.set_slide_grid_spacing_px(32);
     assert(shell.slide_grid_spacing_px() == 32);
     shell.set_slide_grid_guides_visible(true);
