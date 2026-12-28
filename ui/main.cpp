@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,38 +24,42 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.88.0 Mail Read-Time & Word Count Badge");
+    const std::string doc_md =
+        "## Flight Update\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n"
+        "---\n"
+        "```cpp\n"
+        "bool liftoff = true;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    const std::string body =
-        "Booster stage separation confirmed at T+162 seconds. "
-        "Second stage Raptor vacuum engine ignited cleanly.";
-
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "telemetry@triados.org",
-        .to = "brian@triados.org",
-        .subject = "Stage-2 Burn Telemetry",
-        .body_plain = body
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Verify selected_mail_stats() word count (15), char count (105), and reading time
-    const auto stats = shell.selected_mail_stats();
-    assert(stats.word_count == 15);
-    assert(stats.char_count == body.size());
-    assert(stats.reading_time_minutes == 1);
-    assert(stats.reading_time_seconds >= 4);
+    const auto bb_path = std::filesystem::temp_directory_path() / "bos_flight_update.bbcode";
+    std::filesystem::remove(bb_path);
+    assert(shell.export_word_bbcode(bb_path, "TriadOS Forum Post"));
 
-    // 2. Render TriadOS framebuffer with MSG WORDS / READ badge
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
+    {
+        std::ifstream f_bb(bb_path);
+        std::string bb((std::istreambuf_iterator<char>(f_bb)), std::istreambuf_iterator<char>());
+        assert(bb.starts_with("[size=6][b]TriadOS Forum Post[/b][/size]\n\n"));
+        assert(bb.find("[size=5][b]Flight Update[/b][/size]\n") != std::string::npos);
+        assert(bb.find("[quote]Booster attitude [b]nominal[/b] ([code]0.01 deg/s[/code]).[/quote]\n") != std::string::npos);
+        assert(bb.find("[list=1]\n[*]Pressurize LOX tank\n[*]Ignite engines\n[/list]\n") != std::string::npos);
+        assert(bb.find("[hr]\n") != std::string::npos);
+        assert(bb.find("[code]\nbool liftoff = true;\n[/code]\n") != std::string::npos);
+    }
+    std::filesystem::remove(bb_path);
 
-    std::cout << "BriansOfficeSuite v2.88.0: BriansMail Read-Time / Word Count Estimate Badge verified.\n";
+    std::cout << "BriansOfficeSuite v2.89.0: BriansWord Export to BBCode Forum Markup (.bbcode) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
