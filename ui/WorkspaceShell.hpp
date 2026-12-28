@@ -857,8 +857,8 @@ public:
         size_t marked_count = 0;
 
         for (size_t i = 0; i < all_msgs.size(); ++i) {
-            if (vis_set.count(all_msgs[i]) > 0 && !is_mail_read(i)) {
-                set_mail_read(i, true);
+            if (vis_set.count(all_msgs[i]) > 0 && is_mail_unread(i)) {
+                set_mail_unread(i, false);
                 ++marked_count;
             }
         }

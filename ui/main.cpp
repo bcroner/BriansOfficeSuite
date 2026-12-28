@@ -52,9 +52,9 @@ int main(int argc, char** argv) {
     shell.set_mail_sender_domain_filter("@triados.org");
     const size_t marked_triados = shell.mark_all_filtered_mail_read();
     assert(marked_triados == 2);
-    assert(shell.is_mail_read(0));
-    assert(shell.is_mail_read(1));
-    assert(!shell.is_mail_read(2));
+    assert(!shell.is_mail_unread(0));
+    assert(!shell.is_mail_unread(1));
+    assert(shell.is_mail_unread(2));
     assert(shell.mail_unread_count() == 1);
 
     // 3. Clear domain filter and mark remaining message read -> 0 unread
