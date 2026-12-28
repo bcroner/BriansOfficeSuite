@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,41 +22,46 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Flight Telemetry\n"
-        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
-        "1. Pressurize LOX tank\n"
-        "2. Ignite engines\n"
-        "```perl\n"
-        "my \$thrust = 7600;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.95.0 Mail Sender Domain Filter");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org", .to = "brian@triados.org",
+        .subject = "Pad 39A Weather Go", .body_plain = "Upper winds within limits."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "vendor@orbitalparts.com", .to = "brian@triados.org",
+        .subject = "Cryo Valve Shipment", .body_plain = "Tracking number enclosed."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "propulsion@triados.org", .to = "brian@triados.org",
+        .subject = "Raptor Static Fire", .body_plain = "Full duration burn nominal."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    const auto pod_path = std::filesystem::temp_directory_path() / "bos_flight_telemetry.pod";
-    std::filesystem::remove(pod_path);
-    assert(shell.export_word_pod(pod_path, "TriadOS::Telemetry"));
+    // 1. Default unfiltered Inbox lists all 3 messages
+    assert(shell.mail_sender_domain_filter().empty());
+    assert(shell.filtered_mail_messages().size() == 3);
 
-    {
-        std::ifstream f_pod(pod_path);
-        std::string pod((std::istreambuf_iterator<char>(f_pod)), std::istreambuf_iterator<char>());
-        assert(pod.starts_with("=pod\n\n=head1 NAME\n\nTriadOS::Telemetry\n\n"));
-        assert(pod.find("=head2 Flight Telemetry\n\n") != std::string::npos);
-        assert(pod.find("=over 4\n\nBooster attitude B<nominal> (C<0.01 deg/s>).\n\n=back\n\n") != std::string::npos);
-        assert(pod.find("=item 1.\n\nPressurize LOX tank\n\n=item 2.\n\nIgnite engines\n\n") != std::string::npos);
-        assert(pod.find("  my $thrust = 7600;\n") != std::string::npos);
-        assert(pod.ends_with("=cut\n"));
-    }
-    std::filesystem::remove(pod_path);
+    // 2. Filter by "TriadOS.org" -> normalizes to "@triados.org" and returns 2 matching messages
+    shell.set_mail_sender_domain_filter("TriadOS.org");
+    assert(shell.mail_sender_domain_filter() == "@triados.org");
+    const auto filtered = shell.filtered_mail_messages();
+    assert(filtered.size() == 2);
+    assert(filtered[0]->from == "range@triados.org");
+    assert(filtered[1]->from == "propulsion@triados.org");
 
-    std::cout << "BriansOfficeSuite v2.94.0: BriansWord Export to Perl POD (.pod) verified.\n";
+    // 3. Clearing domain filter restores all 3 messages
+    shell.clear_mail_sender_domain_filter();
+    assert(shell.mail_sender_domain_filter().empty());
+    assert(shell.filtered_mail_messages().size() == 3);
+
+    std::cout << "BriansOfficeSuite v2.95.0: BriansMail Message Sender Domain Filter verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

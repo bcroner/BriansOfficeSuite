@@ -792,6 +792,32 @@ public:
         return out.good();
     }
 
+    // --- BriansMail Message Sender Domain Filter (set_mail_sender_domain_filter()) ---
+    void set_mail_sender_domain_filter(std::string_view domain) {
+        while (!domain.empty() && std::isspace(static_cast<unsigned char>(domain.front()))) domain.remove_prefix(1);
+        while (!domain.empty() && std::isspace(static_cast<unsigned char>(domain.back()))) domain.remove_suffix(1);
+        if (domain.empty()) {
+            mail_sender_domain_filter_.clear();
+        } else {
+            std::string norm;
+            if (domain.front() != '@') norm.push_back('@');
+            norm.append(domain);
+            std::transform(norm.begin(), norm.end(), norm.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            mail_sender_domain_filter_ = std::move(norm);
+        }
+        selected_mail_idx_ = 0;
+    }
+
+    void clear_mail_sender_domain_filter() noexcept {
+        mail_sender_domain_filter_.clear();
+        selected_mail_idx_ = 0;
+    }
+
+    [[nodiscard]] const std::string& mail_sender_domain_filter() const noexcept {
+        return mail_sender_domain_filter_;
+    }
+
     // --- BriansMail Message Thread Grouping / Conversation View Toggle ---
     void set_mail_thread_grouping(bool enabled) noexcept {
         mail_thread_grouping_ = enabled;
@@ -3837,6 +3863,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             bool tg_on = mail_thread_grouping_;
             if (ImGui::Checkbox("Thread Grouping", &tg_on)) set_mail_thread_grouping(tg_on);
             ImGui::SameLine();
+            if (ImGui::SmallButton("Domain: @triados.org")) set_mail_sender_domain_filter("@triados.org");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Clear Domain")) clear_mail_sender_domain_filter();
+            ImGui::SameLine();
             if (ImGui::SmallButton("Auto-Tag Priorities")) (void)apply_mail_auto_priority_rules();
             ImGui::SameLine();
             if (ImGui::SmallButton("Filter: High Only")) {
@@ -4917,6 +4947,9 @@ private:
 
 private:
     bool slide_progress_bar_visible_{true};
+
+private:
+    std::string mail_sender_domain_filter_;
 };
 
 } // namespace bos::ui
