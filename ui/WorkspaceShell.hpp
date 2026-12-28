@@ -1902,6 +1902,24 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Footer Date Stamp Toggle ---
+    void set_slide_date_visible(bool visible) noexcept {
+        slide_date_visible_ = visible;
+    }
+
+    [[nodiscard]] bool slide_date_visible() const noexcept {
+        return slide_date_visible_;
+    }
+
+    void set_slide_date_text(std::string date_str) {
+        slide_date_text_ = std::move(date_str);
+        copy_to_buf(slide_date_buf_, slide_date_text_);
+    }
+
+    [[nodiscard]] const std::string& slide_date_text() const noexcept {
+        return slide_date_text_;
+    }
+
     // --- BriansSlides Slide Master Custom Slide Border / Frame Toggle ---
     void set_slide_frame_visible(bool visible) noexcept {
         slide_frame_visible_ = visible;
@@ -3800,6 +3818,16 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             bool sf_on = slide_frame_visible_;
             if (ImGui::Checkbox("Slide Frame", &sf_on)) set_slide_frame_visible(sf_on);
             ImGui::SameLine();
+            bool dt_on = slide_date_visible_;
+            if (ImGui::Checkbox("Footer Date", &dt_on)) set_slide_date_visible(dt_on);
+            if (slide_date_visible_) {
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(120.0f);
+                if (ImGui::InputText("##SlideDate", slide_date_buf_.data(), slide_date_buf_.size())) {
+                    slide_date_text_ = std::string(slide_date_buf_.data());
+                }
+            }
+            ImGui::SameLine();
             if (ImGui::SmallButton("Align: Left")) set_slide_title_alignment(SlideTitleAlignment::Left);
             ImGui::SameLine();
             if (ImGui::SmallButton("Align: Center")) set_slide_title_alignment(SlideTitleAlignment::Center);
@@ -4305,6 +4333,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
+            if (slide_date_visible_ && !slide_date_text_.empty()) {
+                const auto d_sr = slide_stage_bounds();
+                fb.draw_text(d_sr.x + 14, d_sr.y + d_sr.h - 20, slide_date_text_.substr(0, 20), 0xFF94A3B8U, 1);
+            }
             if (slide_progress_bar_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
                 const auto p_sr = slide_stage_bounds();
                 const int32_t bar_w = std::max<int32_t>(4, static_cast<int32_t>(static_cast<float>(p_sr.w - 4) * slide_progress_fraction()));
@@ -5076,6 +5108,11 @@ private:
 
 private:
     bool slide_frame_visible_{true};
+
+private:
+    bool slide_date_visible_{false};
+    std::string slide_date_text_{"2026-12-27"};
+    std::array<char, 64> slide_date_buf_{'2','0','2','6','-','1','2','-','2','7','\0'};
 };
 
 } // namespace bos::ui
