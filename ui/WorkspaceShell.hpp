@@ -708,6 +708,59 @@ public:
         }
     }
 
+    // --- BriansMail Message Priority Auto-Tagging Rules (apply_mail_auto_priority_rules()) ---
+    struct MailAutoPriorityRule {
+        std::string keyword;
+        MailPriority priority{MailPriority::High};
+    };
+
+    void add_mail_auto_priority_rule(std::string keyword, MailPriority priority) {
+        if (keyword.empty()) return;
+        mail_auto_priority_rules_.push_back(MailAutoPriorityRule{std::move(keyword), priority});
+    }
+
+    void clear_mail_auto_priority_rules() noexcept {
+        mail_auto_priority_rules_.clear();
+    }
+
+    [[nodiscard]] const std::vector<MailAutoPriorityRule>& mail_auto_priority_rules() const noexcept {
+        return mail_auto_priority_rules_;
+    }
+
+    size_t apply_mail_auto_priority_rules() {
+        if (!models_.mail_store) return 0;
+        const auto all_msgs = models_.mail_store->search("");
+        std::vector<MailAutoPriorityRule> rules = mail_auto_priority_rules_;
+        if (rules.empty()) {
+            rules.push_back(MailAutoPriorityRule{"urgent", MailPriority::High});
+            rules.push_back(MailAutoPriorityRule{"t-0", MailPriority::High});
+            rules.push_back(MailAutoPriorityRule{"fyi", MailPriority::Low});
+        }
+
+        auto to_low = [](std::string_view sv) {
+            std::string out(sv);
+            std::transform(out.begin(), out.end(), out.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            return out;
+        };
+
+        size_t tagged = 0;
+        for (size_t i = 0; i < all_msgs.size(); ++i) {
+            const auto* m = all_msgs[i];
+            if (!m) continue;
+            const std::string hay = to_low(m->subject) + "\n" + to_low(m->body_plain);
+            for (const auto& rule : rules) {
+                const std::string needle = to_low(rule.keyword);
+                if (!needle.empty() && hay.find(needle) != std::string::npos) {
+                    set_mail_priority(i, rule.priority);
+                    ++tagged;
+                    break;
+                }
+            }
+        }
+        return tagged;
+    }
+
     // --- BriansMail Message Read-Time / Word Count Estimate Badge (selected_mail_stats()) ---
     struct MailMessageStats {
         size_t word_count{0};
@@ -3750,6 +3803,8 @@ public:
             bool tg_on = mail_thread_grouping_;
             if (ImGui::Checkbox("Thread Grouping", &tg_on)) set_mail_thread_grouping(tg_on);
             ImGui::SameLine();
+            if (ImGui::SmallButton("Auto-Tag Priorities")) (void)apply_mail_auto_priority_rules();
+            ImGui::SameLine();
             if (ImGui::SmallButton("Filter: High Only")) {
                 set_mail_priority_filter(active_mail_priority_filter_ == MailPriorityFilter::HighOnly
                     ? MailPriorityFilter::All : MailPriorityFilter::HighOnly);
@@ -4816,6 +4871,9 @@ private:
 
 private:
     SlideTitleAlignment slide_title_alignment_{SlideTitleAlignment::Left};
+
+private:
+    std::vector<MailAutoPriorityRule> mail_auto_priority_rules_;
 };
 
 } // namespace bos::ui

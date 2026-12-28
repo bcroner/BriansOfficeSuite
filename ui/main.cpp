@@ -1,7 +1,5 @@
 #include <cassert>
 #include <cstdlib>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -24,42 +22,41 @@ int main(int argc, char** argv) {
         }
     }
 
-    const std::string doc_md =
-        "## Flight Update\n"
-        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
-        "1. Pressurize LOX tank\n"
-        "2. Ignite engines\n"
-        "---\n"
-        "```cpp\n"
-        "bool liftoff = true;\n"
-        "```\n";
-
-    bos::word::WordDocument word_doc(doc_md);
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.92.0 Mail Priority Auto-Tagging Rules");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "range@triados.org", .to = "brian@triados.org",
+        .subject = "URGENT: Pad 39A Wind Shear Alert", .body_plain = "Upper-level wind profile updated."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "ops@triados.org", .to = "brian@triados.org",
+        .subject = "Weekly Cafeteria Menu", .body_plain = "FYI lunch schedule for next week."
+    });
+    mail_store.add_message(bos::mail::MailMessage{
+        .from = "propulsion@triados.org", .to = "brian@triados.org",
+        .subject = "Raptor Chamber Check", .body_plain = "Nominal test stand data."
+    });
+
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Word);
+    shell.switch_workspace(bos::ui::ActiveApp::Mail);
 
-    const auto cr_path = std::filesystem::temp_directory_path() / "bos_flight_update.creole";
-    std::filesystem::remove(cr_path);
-    assert(shell.export_word_creole(cr_path, "TriadOS Creole Wiki"));
+    using Prio = bos::ui::WorkspaceShell::MailPriority;
 
-    {
-        std::ifstream f_cr(cr_path);
-        std::string cr((std::istreambuf_iterator<char>(f_cr)), std::istreambuf_iterator<char>());
-        assert(cr.starts_with("= TriadOS Creole Wiki =\n\n"));
-        assert(cr.find("== Flight Update ==\n") != std::string::npos);
-        assert(cr.find("> Booster attitude **nominal** ({{{0.01 deg/s}}}).\n") != std::string::npos);
-        assert(cr.find("# Pressurize LOX tank\n# Ignite engines\n") != std::string::npos);
-        assert(cr.find("----\n") != std::string::npos);
-        assert(cr.find("{{{\nbool liftoff = true;\n}}}\n") != std::string::npos);
-    }
-    std::filesystem::remove(cr_path);
+    // 1. Register custom & standard auto-tagging rules
+    shell.add_mail_auto_priority_rule("URGENT", Prio::High);
+    shell.add_mail_auto_priority_rule("FYI", Prio::Low);
 
-    std::cout << "BriansOfficeSuite v2.91.0: BriansWord Export to Creole Wiki Markup (.creole) verified.\n";
+    const size_t tagged = shell.apply_mail_auto_priority_rules();
+    assert(tagged == 2);
+    assert(shell.mail_priority(0) == Prio::High);
+    assert(shell.mail_priority(1) == Prio::Low);
+    assert(shell.mail_priority(2) == Prio::Normal);
+
+    std::cout << "BriansOfficeSuite v2.92.0: BriansMail Priority Auto-Tagging Rules verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
