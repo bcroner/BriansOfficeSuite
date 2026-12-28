@@ -2136,6 +2136,15 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return false;
     }
 
+    // --- BriansSlides Slide Master Custom Slide Background Grid Spacing ---
+    void set_slide_grid_spacing_px(int32_t spacing_px) noexcept {
+        slide_grid_spacing_px_ = std::clamp<int32_t>(spacing_px, 16, 160);
+    }
+
+    [[nodiscard]] int32_t slide_grid_spacing_px() const noexcept {
+        return slide_grid_spacing_px_;
+    }
+
     // --- BriansSlides Slide Master Custom Header Font Scale Slider ---
     void set_slide_title_scale(int scale) noexcept {
         slide_master_typo_.title_font_scale = std::clamp(scale, 1, 4);
@@ -4088,6 +4097,14 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             ImGui::SameLine();
             bool gg_on = slide_grid_guides_visible_;
             if (ImGui::Checkbox("Alignment Guides", &gg_on)) set_slide_grid_guides_visible(gg_on);
+            if (slide_grid_guides_visible_) {
+                ImGui::SameLine();
+                int g_px = static_cast<int>(slide_grid_spacing_px_);
+                ImGui::SetNextItemWidth(100.0f);
+                if (ImGui::SliderInt("Grid (px)", &g_px, 16, 160)) {
+                    set_slide_grid_spacing_px(static_cast<int32_t>(g_px));
+                }
+            }
             ImGui::SameLine();
             bool pb_on = slide_progress_bar_visible_;
             if (ImGui::Checkbox("Progress Bar", &pb_on)) set_slide_progress_bar_visible(pb_on);
@@ -5403,6 +5420,7 @@ private:
 
 private:
     bool slide_grid_guides_visible_{false};
+    int32_t slide_grid_spacing_px_{40};
 
 private:
     SlideTitleAlignment slide_title_alignment_{SlideTitleAlignment::Left};
