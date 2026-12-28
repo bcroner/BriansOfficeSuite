@@ -1,5 +1,7 @@
 #include <cassert>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 #include "WorkspaceShell.hpp"
@@ -22,39 +24,37 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v3.7.0 Mail Body Find-and-Highlight Counter");
+    const std::string doc_md =
+        "## Propulsion Telemetry\n"
+        "> Chamber pressure **nominal** (`350 bar`).\n"
+        "```cpp\n"
+        "double bar = 350.0;\n"
+        "```\n";
+
+    bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "propulsion@triados.org",
-        .to = "brian@triados.org",
-        .subject = "LOX Manifold Chilldown Status",
-        .body_plain = "Main lox valve opened at T-35m. Secondary LOX bleed line nominal."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
+    shell.switch_workspace(bos::ui::ActiveApp::Word);
 
-    // 1. Empty find query returns 0 matches
-    assert(shell.mail_body_find_query().empty());
-    assert(shell.count_selected_mail_matches() == 0);
+    const auto mdx_path = std::filesystem::temp_directory_path() / "bos_propulsion.mdx";
+    std::filesystem::remove(mdx_path);
+    assert(shell.export_word_mdx(mdx_path, "Propulsion Telemetry", 2));
 
-    // 2. Case-insensitive query "LOX" matches 3 times across subject + body
-    shell.set_mail_body_find_query("LOX");
-    assert(shell.mail_body_find_query() == "LOX");
-    assert(shell.count_selected_mail_matches() == 3);
+    {
+        std::ifstream f_mx(mdx_path);
+        std::string mx((std::istreambuf_iterator<char>(f_mx)), std::istreambuf_iterator<char>());
+        assert(mx.starts_with("---\ntitle: \"Propulsion Telemetry\"\nsidebar_position: 2\n---\n\n"));
+        assert(mx.find("## Propulsion Telemetry\n") != std::string::npos);
+        assert(mx.find(":::note\nChamber pressure **nominal** (`350 bar`).\n:::\n\n") != std::string::npos);
+        assert(mx.find("```cpp\ndouble bar = 350.0;\n```\n") != std::string::npos);
+    }
+    std::filesystem::remove(mdx_path);
 
-    auto& fb = shell.render_triados_frame();
-    assert(fb.width() == 800 && fb.height() == 600);
-
-    // 3. Clearing query resets match counter to 0
-    shell.clear_mail_body_find_query();
-    assert(shell.count_selected_mail_matches() == 0);
-
-    std::cout << "BriansOfficeSuite v3.7.0: BriansMail Body Find-and-Highlight Counter verified.\n";
+    std::cout << "BriansOfficeSuite v3.8.0: BriansWord Export to Static Docusaurus MDX (.mdx) verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

@@ -1,3 +1,4 @@
+#include "MdxExporter.hpp"
 #include "RevealHtmlExporter.hpp"
 #include "IpynbExporter.hpp"
 #include "GemtextExporter.hpp"
@@ -487,6 +488,20 @@ public:
                              std::string_view doc_title = "BriansWord Capsule") const {
         if (!models_.word_doc) return false;
         return bos::word::GemtextExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
+    }
+
+    // --- BriansWord Export to Static Docusaurus MDX (.mdx) ---
+    [[nodiscard]] std::string render_word_mdx(std::string_view doc_title = "BriansWord Guide",
+                                            int sidebar_position = 1) const {
+        if (!models_.word_doc) return {};
+        return bos::word::MdxExporter::to_mdx(models_.word_doc->buffer().str(), doc_title, sidebar_position);
+    }
+
+    bool export_word_mdx(const std::filesystem::path& output_path,
+                         std::string_view doc_title = "BriansWord Guide",
+                         int sidebar_position = 1) const {
+        if (!models_.word_doc) return false;
+        return bos::word::MdxExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title, sidebar_position);
     }
 
     // --- BriansWord Export to Static Reveal.js HTML5 Slide Deck (.html) ---
@@ -1907,6 +1922,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_typst", "BriansWord: Export Typst Markup (.typ)", "BriansWord"},
             {"word.export_reader_html", "BriansWord: Export Single-File HTML5 Reader (.html)", "BriansWord"},
             {"word.export_reveal_html", "BriansWord: Export Static HTML5 Slide Deck (.html)", "BriansWord"},
+            {"word.export_mdx", "BriansWord: Export Static Docusaurus MDX (.mdx)", "BriansWord"},
             {"word.export_gmi", "BriansWord: Export Gemini Protocol Gemtext (.gmi)", "BriansWord"},
             {"word.export_ipynb", "BriansWord: Export Jupyter Notebook (.ipynb)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
@@ -1970,6 +1986,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst("briansword_export.typ"); }
         if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
         if (cmd_id == "word.export_reveal_html") { switch_workspace(ActiveApp::Word); return export_word_reveal_html("briansword_slides.html"); }
+        if (cmd_id == "word.export_mdx") { switch_workspace(ActiveApp::Word); return export_word_mdx("briansword_docs.mdx"); }
         if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
         if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb("briansword_notebook.ipynb"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
