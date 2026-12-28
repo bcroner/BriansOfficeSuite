@@ -47,7 +47,7 @@
 * **Table of Contents Generator:** Automatically generate and insert an indented Markdown Table of Contents (`insert_word_toc()`) from `#`, `##`, and `###` headings.
 * **Document Statistics HUD:** Real-time word count, character count, paragraph count, sentence count, and estimated reading time (`word_document_stats()`).
 * **Word-Wrap, Page Margins, & Print Preview:** Configure **Narrow** (`0.5"`), **Normal** (`1.0"`), or **Wide** (`1.5"`) page margins, toggle word-wrap, insert `---` page breaks, and preview paginated sheets (`set_word_print_preview()`).
-* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`), Clean XHTML Book Chapter (`export_word_xhtml()`), AsciiDoc (`export_word_asciidoc()`), reStructuredText (`export_word_rst()`), MediaWiki Markup (`export_word_mediawiki()`), Org-Mode (`export_word_org()`), Textile Markup (`export_word_textile()`), and BBCode Forum Markup (`export_word_bbcode()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
+* **Multi-Format Export (PDF/A, HTML5, RTF, Markdown, & Plain Text):** Export styled standalone HTML5 (`export_word_html()`) and Rich Text Format (`export_word_rtf()`), LaTeX Source (`export_word_latex()`), Clean XHTML Book Chapter (`export_word_xhtml()`), AsciiDoc (`export_word_asciidoc()`), reStructuredText (`export_word_rst()`), MediaWiki Markup (`export_word_mediawiki()`), Org-Mode (`export_word_org()`), Textile Markup (`export_word_textile()`), BBCode Forum Markup (`export_word_bbcode()`), and Creole Wiki Markup (`export_word_creole()`) with auto-numbered ordered lists (`1.`, `2.`), blockquotes (`>`), tables, and code blocks. Export styled standalone HTML5 (`export_word_html()`), Rich Text Format (`export_word_rtf()`), Markdown (`export_word_markdown()`), Plain Text (`export_word_plaintext()`), or zero-dependency PDF/A files. Export styled standalone HTML5 documents (`export_word_html()`, including responsive tables and code blocks) or crisp vector PDF/A files without external dependencies.
 
 ---
 
@@ -84,7 +84,7 @@
 ## 4. BriansSlides (Slide Master Themes, Deck Reordering, Transitions, & Presenter View)
 
 * **Slide Background Color Picker & Gradient Presets:** Customize individual slides with solid colors (`set_slide_background_color()`) or vertical gradients (`CosmicIndigo`, `SunsetHorizon`, `EmeraldAurora`, `MidnightSteel`).
-* **Slide Aspect Ratio, Transition Duration, & Speaker Notes Overlay:** Switch between **`16:9`** and **`4:3`** (`set_slide_aspect_ratio()`), tune slide transition duration (`set_slide_transition_duration_ms()`), and toggle the presenter speaker-notes overlay (`set_slide_speaker_notes_visible()`), and toggle rule-of-thirds / center alignment guides (`set_slide_grid_guides_visible()`).
+* **Slide Aspect Ratio, Transition Duration, & Speaker Notes Overlay:** Switch between **`16:9`** and **`4:3`** (`set_slide_aspect_ratio()`), tune slide transition duration (`set_slide_transition_duration_ms()`), and toggle the presenter speaker-notes overlay (`set_slide_speaker_notes_visible()`), and toggle rule-of-thirds / center alignment guides (`set_slide_grid_guides_visible()`), align slide headers (`set_slide_title_alignment()`), and toggle the bottom slide progress bar (`set_slide_progress_bar_visible()`).
 * **Slide Aspect Ratio Switcher (`16:9` vs `4:3`):** Toggle between **`16:9` Widescreen** and **`4:3` Classic** stage geometry (`set_slide_aspect_ratio()`).
 * **Slide Grid Overview / Thumbnail Strip Mode:** Toggle multi-slide thumbnail overview (`set_slide_overview_mode()`) to inspect and jump across slides.
 * **Slide Layout Templates:** Switch slides between **`Title`**, **`TwoColumn`**, and **`FullChart`** (`apply_slide_layout_template()`) with automatic column dividers and chart framing.
@@ -99,6 +99,7 @@
 
 ## 5. BriansMail (Folders, Unread Badges, Contact Auto-Complete, & Encrypted Vault)
 
+* **Priority Auto-Tagging Rules:** Automatically classify incoming messages by keyword (`add_mail_auto_priority_rule()`, `apply_mail_auto_priority_rules()`).
 * **Message Read-Time & Word Count Estimate Badge:** Real-time word count, character count, and estimated reading time (`selected_mail_stats()`) displayed for the active message.
 * **Message Export to Markdown & Plain Text:** Export any selected email with headers and body (`export_selected_mail_markdown()`, `export_selected_mail_text()`).
 * **Folders, Message Count Badges, & Unread Counters:** Live folder badges (`Inbox (N)`, `Starred (N)`, `Sent (N)`, `Drafts (N)`, `Archive (N)`), unread toggles, and auto-saved drafts (`save_mail_draft()`, `load_mail_draft()`).
