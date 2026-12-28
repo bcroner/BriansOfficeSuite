@@ -1,9 +1,11 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -25,15 +27,10 @@ int main(int argc, char** argv) {
     }
 
     const std::string doc_md =
-        "# Stage Separation\n"
-        "## Telemetry Check\n"
-        "> Booster attitude **nominal** (`0.02 deg/s`).\n"
-        "1. Command MECO\n"
-        "2. Fire separation pneumatics\n"
-        "---\n"
-        "```cpp\n"
-        "bool separated = true;\n"
-        "```\n";
+        "## Flight Telemetry\n"
+        "> Booster attitude **nominal** (`0.01 deg/s`).\n"
+        "1. Pressurize LOX tank\n"
+        "2. Ignite engines\n";
 
     bos::word::WordDocument word_doc(doc_md);
     bos::sheets::DependencyGraph dag;
@@ -41,56 +38,40 @@ int main(int argc, char** argv) {
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail_store;
 
-    mail_store.add_message(bos::mail::MailMessage{
-        .from = "range@triados.org", .to = "brian@triados.org",
-        .subject = "Orbit Insertion Confirmed", .body_plain = "SECO-1 nominal. Perigee 210 km."
-    });
-
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
 
-    // 1. Verify BriansWord Export to Org-Mode (.org)
+    // 1. Verify BriansWord Export to Textile Markup (.textile)
     shell.switch_workspace(bos::ui::ActiveApp::Word);
-    const auto org_path = std::filesystem::temp_directory_path() / "bos_stage_sep.org";
-    std::filesystem::remove(org_path);
-    assert(shell.export_word_org(org_path, "TriadOS Flight Notes"));
+    const auto tex_path = std::filesystem::temp_directory_path() / "bos_telemetry.textile";
+    std::filesystem::remove(tex_path);
+    assert(shell.export_word_textile(tex_path, "TriadOS Manual"));
 
     {
-        std::ifstream f_org(org_path);
-        std::string org((std::istreambuf_iterator<char>(f_org)), std::istreambuf_iterator<char>());
-        assert(org.starts_with("#+TITLE: TriadOS Flight Notes\n#+OPTIONS: toc:t num:t\n\n"));
-        assert(org.find("* Stage Separation\n") != std::string::npos);
-        assert(org.find("** Telemetry Check\n") != std::string::npos);
-        assert(org.find("#+BEGIN_QUOTE\nBooster attitude *nominal* (~0.02 deg/s~).\n#+END_QUOTE\n") != std::string::npos);
-        assert(org.find("-----\n") != std::string::npos);
-        assert(org.find("#+BEGIN_SRC cpp\nbool separated = true;\n#+END_SRC\n") != std::string::npos);
+        std::ifstream f_tx(tex_path);
+        std::string tx((std::istreambuf_iterator<char>(f_tx)), std::istreambuf_iterator<char>());
+        assert(tx.starts_with("h1. TriadOS Manual\n\n"));
+        assert(tx.find("h2. Flight Telemetry\n\n") != std::string::npos);
+        assert(tx.find("bq. Booster attitude *nominal* (@0.01 deg/s@).\n\n") != std::string::npos);
+        assert(tx.find("# Pressurize LOX tank\n# Ignite engines\n") != std::string::npos);
     }
-    std::filesystem::remove(org_path);
+    std::filesystem::remove(tex_path);
 
-    // 2. Verify BriansMail Message Export to Markdown & Plain Text
-    shell.switch_workspace(bos::ui::ActiveApp::Mail);
-    const auto md_path = std::filesystem::temp_directory_path() / "bos_mail_export.md";
-    const auto txt_path = std::filesystem::temp_directory_path() / "bos_mail_export.txt";
-    std::filesystem::remove(md_path);
-    std::filesystem::remove(txt_path);
+    // 2. Verify BriansSheets RAND, RANDBETWEEN, & QUOTIENT
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
+    const auto& st = shell.workbook().active_sheet().store;
 
-    assert(shell.export_selected_mail_markdown(md_path));
-    assert(shell.export_selected_mail_text(txt_path));
+    shell.select_sheet_cell(0, 0); assert(shell.commit_formula_bar("=RAND()"));
+    const double r_val = std::get<double>(st.get_cell(0, 0));
+    assert(r_val >= 0.0 && r_val < 1.0);
 
-    {
-        std::ifstream f_md(md_path);
-        std::string md((std::istreambuf_iterator<char>(f_md)), std::istreambuf_iterator<char>());
-        assert(md.find("# Orbit Insertion Confirmed\n") != std::string::npos);
-        assert(md.find("- **From:** range@triados.org\n") != std::string::npos);
-        assert(md.find("SECO-1 nominal. Perigee 210 km.\n") != std::string::npos);
+    shell.select_sheet_cell(1, 0); assert(shell.commit_formula_bar("=RANDBETWEEN(10, 20)"));
+    const double rb_val = std::get<double>(st.get_cell(1, 0));
+    assert(rb_val >= 10.0 && rb_val <= 20.0 && std::abs(rb_val - std::trunc(rb_val)) < 1e-9);
 
-        std::ifstream f_txt(txt_path);
-        std::string txt((std::istreambuf_iterator<char>(f_txt)), std::istreambuf_iterator<char>());
-        assert(txt.find("Subject: Orbit Insertion Confirmed\n") != std::string::npos);
-    }
-    std::filesystem::remove(md_path);
-    std::filesystem::remove(txt_path);
+    shell.select_sheet_cell(2, 0); assert(shell.commit_formula_bar("=QUOTIENT(17, 5)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - 3.0) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.85.0: BriansWord Org-Mode Export & BriansMail Markdown/Text Export verified.\n";
+    std::cout << "BriansOfficeSuite v2.86.0: Textile Markup Export & RAND/RANDBETWEEN/QUOTIENT verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }

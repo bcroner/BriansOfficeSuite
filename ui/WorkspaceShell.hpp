@@ -1,3 +1,4 @@
+#include "TextileExporter.hpp"
 #include "OrgModeExporter.hpp"
 #include "MediaWikiExporter.hpp"
 #include "RstExporter.hpp"
@@ -453,6 +454,18 @@ public:
         word_caret_pos_ += brk.size();
         sync_word_buffer_from_model();
         return true;
+    }
+
+    // --- BriansWord Export to Textile Markup (.textile) ---
+    [[nodiscard]] std::string render_word_textile(std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return {};
+        return bos::word::TextileExporter::to_textile(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_textile(const std::filesystem::path& output_path,
+                             std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return false;
+        return bos::word::TextileExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
     }
 
     // --- BriansWord Export to Org-Mode (.org) ---
@@ -1562,6 +1575,7 @@ public:
             {"word.export_rst", "BriansWord: Export reStructuredText (.rst)", "BriansWord"},
             {"word.export_wiki", "BriansWord: Export MediaWiki Markup (.wiki)", "BriansWord"},
             {"word.export_org", "BriansWord: Export Org-Mode (.org)", "BriansWord"},
+            {"word.export_textile", "BriansWord: Export Textile Markup (.textile)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -1614,6 +1628,7 @@ public:
         if (cmd_id == "word.export_rst") { switch_workspace(ActiveApp::Word); return export_word_rst("briansword_export.rst"); }
         if (cmd_id == "word.export_wiki") { switch_workspace(ActiveApp::Word); return export_word_mediawiki("briansword_export.wiki"); }
         if (cmd_id == "word.export_org") { switch_workspace(ActiveApp::Word); return export_word_org("briansword_export.org"); }
+        if (cmd_id == "word.export_textile") { switch_workspace(ActiveApp::Word); return export_word_textile("briansword_export.textile"); }
         if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }

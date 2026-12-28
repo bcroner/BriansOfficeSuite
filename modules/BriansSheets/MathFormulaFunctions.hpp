@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <random>
 #include <numeric>
 #include <cstdint>
 #include <cstdlib>
@@ -339,6 +340,31 @@ public:
             const std::string up = to_upper(trim(text_val));
             if (up == "TRUE") return 1.0;
             return 0.0;
+        }
+
+        if (fn == "RAND" && (args.empty() || (args.size() == 1 && trim(args[0]).empty()))) {
+            thread_local std::mt19937_64 rng(std::random_device{}());
+            std::uniform_real_distribution<double> dist(0.0, 1.0);
+            return dist(rng);
+        }
+
+        if (fn == "RANDBETWEEN" && args.size() == 2) {
+            const auto lo_opt = resolve_scalar_number(args[0], default_store, resolver);
+            const auto hi_opt = resolve_scalar_number(args[1], default_store, resolver);
+            if (!lo_opt.has_value() || !hi_opt.has_value()) return std::nullopt;
+            const int64_t lo = static_cast<int64_t>(std::ceil(*lo_opt));
+            const int64_t hi = static_cast<int64_t>(std::floor(*hi_opt));
+            if (lo > hi) return std::nullopt;
+            thread_local std::mt19937_64 rng(std::random_device{}());
+            std::uniform_int_distribution<int64_t> dist(lo, hi);
+            return static_cast<double>(dist(rng));
+        }
+
+        if (fn == "QUOTIENT" && args.size() == 2) {
+            const auto num = resolve_scalar_number(args[0], default_store, resolver);
+            const auto den = resolve_scalar_number(args[1], default_store, resolver);
+            if (!num.has_value() || !den.has_value() || std::abs(*den) < 1e-15) return std::nullopt;
+            return std::trunc((*num) / (*den));
         }
 
         return std::nullopt;
