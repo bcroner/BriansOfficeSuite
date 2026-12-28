@@ -238,6 +238,31 @@ public:
             return (*x < 0.0) ? -static_cast<double>(n) : static_cast<double>(n);
         }
 
+        if (fn == "INT" && args.size() == 1) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            if (!x.has_value()) return std::nullopt;
+            return std::floor(*x + 1e-12);
+        }
+
+        if (fn == "TRUNC" && (args.size() == 1 || args.size() == 2)) {
+            const auto x = resolve_scalar_number(args[0], default_store, resolver);
+            const double dig = (args.size() == 2)
+                ? resolve_scalar_number(args[1], default_store, resolver).value_or(0.0)
+                : 0.0;
+            if (!x.has_value()) return std::nullopt;
+            const double scale = std::pow(10.0, std::trunc(dig));
+            if (!std::isfinite(scale) || scale == 0.0) return std::nullopt;
+            return std::trunc((*x) * scale) / scale;
+        }
+
+        if (fn == "MROUND" && args.size() == 2) {
+            const auto num = resolve_scalar_number(args[0], default_store, resolver);
+            const auto mul = resolve_scalar_number(args[1], default_store, resolver);
+            if (!num.has_value() || !mul.has_value() || std::abs(*mul) < 1e-15) return std::nullopt;
+            if (((*num) > 0.0 && (*mul) < 0.0) || ((*num) < 0.0 && (*mul) > 0.0)) return std::nullopt;
+            return std::round((*num) / (*mul)) * (*mul);
+        }
+
         return std::nullopt;
     }
 

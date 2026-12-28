@@ -1,7 +1,9 @@
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
+#include <variant>
 #include "WorkspaceShell.hpp"
 
 int main(int argc, char** argv) {
@@ -22,7 +24,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    bos::word::WordDocument word_doc("BriansOfficeSuite v2.79.0 Slide Transition Duration Slider");
+    bos::word::WordDocument word_doc("BriansOfficeSuite v2.80.0 TRUNC INT MROUND");
     bos::sheets::DependencyGraph dag;
     bos::sheets::BriansDBDriver sql_driver;
     bos::slides::SlideDeckDocument deck;
@@ -30,22 +32,33 @@ int main(int argc, char** argv) {
 
     bos::ui::WorkspaceShell shell;
     shell.bind_models({&word_doc, nullptr, &dag, &sql_driver, &deck, &mail_store});
-    shell.switch_workspace(bos::ui::ActiveApp::Slides);
-    shell.add_new_slide("Stage Separation", "T+162s Nominal");
+    shell.switch_workspace(bos::ui::ActiveApp::Sheets);
 
-    // 1. Default transition duration is 350 ms
-    assert(shell.slide_transition_duration_ms() == 350U);
+    const auto& st = shell.workbook().active_sheet().store;
 
-    // 2. Set custom transition duration to 850 ms and verify boundary clamping [50, 5000]
-    shell.set_slide_transition_duration_ms(850U);
-    assert(shell.slide_transition_duration_ms() == 850U);
+    // 1. =TRUNC(-8.9) -> -8.0 & =TRUNC(3.14159, 3) -> 3.141
+    shell.select_sheet_cell(0, 0); // A1
+    assert(shell.commit_formula_bar("=TRUNC(-8.9)"));
+    assert(std::abs(std::get<double>(st.get_cell(0, 0)) - (-8.0)) < 1e-9);
 
-    shell.set_slide_transition_duration_ms(10U);
-    assert(shell.slide_transition_duration_ms() == 50U);
+    shell.select_sheet_cell(1, 0); // B1
+    assert(shell.commit_formula_bar("=TRUNC(3.14159, 3)"));
+    assert(std::abs(std::get<double>(st.get_cell(1, 0)) - 3.141) < 1e-9);
 
-    shell.set_slide_transition_duration_ms(9000U);
-    assert(shell.slide_transition_duration_ms() == 5000U);
+    // 2. =INT(-8.9) -> -9.0 (rounds down toward -infinity)
+    shell.select_sheet_cell(2, 0); // C1
+    assert(shell.commit_formula_bar("=INT(-8.9)"));
+    assert(std::abs(std::get<double>(st.get_cell(2, 0)) - (-9.0)) < 1e-9);
 
-    std::cout << "BriansOfficeSuite v2.79.0: BriansSlides Transition Duration Slider verified.\n";
+    // 3. =MROUND(10, 3) -> 9.0 & =MROUND(1.3, 0.2) -> 1.4
+    shell.select_sheet_cell(3, 0); // D1
+    assert(shell.commit_formula_bar("=MROUND(10, 3)"));
+    assert(std::abs(std::get<double>(st.get_cell(3, 0)) - 9.0) < 1e-9);
+
+    shell.select_sheet_cell(4, 0); // E1
+    assert(shell.commit_formula_bar("=MROUND(1.3, 0.2)"));
+    assert(std::abs(std::get<double>(st.get_cell(4, 0)) - 1.4) < 1e-9);
+
+    std::cout << "BriansOfficeSuite v2.80.0: BriansSheets TRUNC, INT, & MROUND verified.\n";
     return shell.run_interactive_gpu_loop(launch_gui);
 }
