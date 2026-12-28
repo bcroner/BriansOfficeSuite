@@ -1,3 +1,4 @@
+#include "OrgModeExporter.hpp"
 #include "MediaWikiExporter.hpp"
 #include "RstExporter.hpp"
 #include "AsciiDocExporter.hpp"
@@ -454,6 +455,18 @@ public:
         return true;
     }
 
+    // --- BriansWord Export to Org-Mode (.org) ---
+    [[nodiscard]] std::string render_word_org(std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return {};
+        return bos::word::OrgModeExporter::to_org(models_.word_doc->buffer().str(), doc_title);
+    }
+
+    bool export_word_org(const std::filesystem::path& output_path,
+                         std::string_view doc_title = "BriansWord Document") const {
+        if (!models_.word_doc) return false;
+        return bos::word::OrgModeExporter::export_file(output_path, models_.word_doc->buffer().str(), doc_title);
+    }
+
     // --- BriansWord Export to MediaWiki Markup (.wiki) ---
     [[nodiscard]] std::string render_word_mediawiki(std::string_view doc_title = "BriansWord Document") const {
         if (!models_.word_doc) return {};
@@ -654,6 +667,54 @@ public:
             body += "\n\n--\n" + mail_signature_;
             copy_to_buf(mail_body_buf_, body);
         }
+    }
+
+    // --- BriansMail Message Export to Plain Text & Markdown ---
+    [[nodiscard]] std::string render_selected_mail_markdown() const {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return {};
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return {};
+        std::string md;
+        md += "# " + m->subject + "\n\n";
+        md += "- **From:** " + m->from + "\n";
+        md += "- **To:** " + m->to + "\n\n";
+        md += "---\n\n";
+        md += m->body_plain + "\n";
+        return md;
+    }
+
+    [[nodiscard]] std::string render_selected_mail_text() const {
+        const auto msgs = filtered_mail_messages();
+        if (msgs.empty()) return {};
+        const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
+        const auto* m = msgs[idx];
+        if (!m) return {};
+        std::string txt;
+        txt += "Subject: " + m->subject + "\n";
+        txt += "From: " + m->from + "\n";
+        txt += "To: " + m->to + "\n\n";
+        txt += m->body_plain + "\n";
+        return txt;
+    }
+
+    bool export_selected_mail_markdown(const std::filesystem::path& output_path) const {
+        const std::string md = render_selected_mail_markdown();
+        if (md.empty()) return false;
+        std::ofstream out(output_path, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(md.data(), static_cast<std::streamsize>(md.size()));
+        return out.good();
+    }
+
+    bool export_selected_mail_text(const std::filesystem::path& output_path) const {
+        const std::string txt = render_selected_mail_text();
+        if (txt.empty()) return false;
+        std::ofstream out(output_path, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(txt.data(), static_cast<std::streamsize>(txt.size()));
+        return out.good();
     }
 
     // --- BriansMail Message Thread Grouping / Conversation View Toggle ---
@@ -1500,6 +1561,8 @@ public:
             {"word.export_adoc", "BriansWord: Export AsciiDoc (.adoc)", "BriansWord"},
             {"word.export_rst", "BriansWord: Export reStructuredText (.rst)", "BriansWord"},
             {"word.export_wiki", "BriansWord: Export MediaWiki Markup (.wiki)", "BriansWord"},
+            {"word.export_org", "BriansWord: Export Org-Mode (.org)", "BriansWord"},
+            {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
             {"slides.theme_blueprint", "BriansSlides: Apply Blueprint Master Theme", "BriansSlides"},
@@ -1550,6 +1613,8 @@ public:
         if (cmd_id == "word.export_adoc") { switch_workspace(ActiveApp::Word); return export_word_asciidoc("briansword_export.adoc"); }
         if (cmd_id == "word.export_rst") { switch_workspace(ActiveApp::Word); return export_word_rst("briansword_export.rst"); }
         if (cmd_id == "word.export_wiki") { switch_workspace(ActiveApp::Word); return export_word_mediawiki("briansword_export.wiki"); }
+        if (cmd_id == "word.export_org") { switch_workspace(ActiveApp::Word); return export_word_org("briansword_export.org"); }
+        if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
         if (cmd_id == "slides.duplicate") { switch_workspace(ActiveApp::Slides); return duplicate_active_slide(); }
