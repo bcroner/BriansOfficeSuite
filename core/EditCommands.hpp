@@ -1,106 +1,63 @@
 #pragma once
 #include "DocumentBase.hpp"
 #include "WordEngine.hpp"
-#include "ColumnStore.hpp"
+#include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
-#include <variant>
 
 namespace bos::core {
 
-class InsertTextCommand final : public ICommand {
+// Replaces `removed` at `pos` with `inserted`. Every text edit is one of these.
+class ReplaceTextCommand : public ICommand {
+public:
+    ReplaceTextCommand(bos::word::WordDocument& doc, size_t pos, std::string removed, std::string inserted)
+        : doc_(doc), pos_(pos), removed_(std::move(removed)), inserted_(std::move(inserted)) {}
+
+    // The smallest replacement that turns `before` into `after`
+    static std::unique_ptr<ReplaceTextCommand> between(bos::word::WordDocument& doc, std::string_view before, std::string_view after) {
+        size_t head = 0;
+        const size_t shorter = std::min(before.size(), after.size());
+        while (head < shorter && before[head] == after[head]) ++head;
+        size_t tail = 0;
+        while (tail < shorter - head && before[before.size() - 1 - tail] == after[after.size() - 1 - tail]) ++tail;
+        return std::make_unique<ReplaceTextCommand>(doc, head, std::string(before.substr(head, before.size() - head - tail)),
+                                                    std::string(after.substr(head, after.size() - head - tail)));
+    }
+
+    void execute() override { swap(removed_, inserted_); }
+    void undo() override { swap(inserted_, removed_); }
+    [[nodiscard]] std::string description() const override { return "Edit text at offset " + std::to_string(pos_); }
+
+private:
+    void swap(const std::string& out, const std::string& in) {
+        doc_.buffer().erase(pos_, out.size());
+        doc_.buffer().insert(pos_, in);
+    }
+
+    bos::word::WordDocument& doc_;
+    size_t pos_;
+    std::string removed_;
+    std::string inserted_;
+};
+
+class InsertTextCommand final : public ReplaceTextCommand {
 public:
     InsertTextCommand(bos::word::WordDocument& doc, size_t pos, std::string text)
-        : doc_(doc), pos_(pos), text_(std::move(text)) {}
-
-    void execute() override {
-        doc_.buffer().insert(pos_, text_);
-    }
-
-    void undo() override {
-        doc_.buffer().erase(pos_, text_.size());
-    }
-
-    [[nodiscard]] std::string description() const override {
-        return "Insert text at offset " + std::to_string(pos_);
-    }
-
-private:
-    bos::word::WordDocument& doc_;
-    size_t pos_;
-    std::string text_;
+        : ReplaceTextCommand(doc, pos, {}, std::move(text)) {}
 };
 
-class DeleteTextCommand final : public ICommand {
+class DeleteTextCommand final : public ReplaceTextCommand {
 public:
     DeleteTextCommand(bos::word::WordDocument& doc, size_t pos, size_t count)
-        : doc_(doc), pos_(pos), count_(count) {}
-
-    void execute() override {
-        const std::string full = doc_.buffer().str();
-        if (pos_ < full.size()) {
-            deleted_snapshot_ = full.substr(pos_, count_);
-            doc_.buffer().erase(pos_, deleted_snapshot_.size());
-        }
-    }
-
-    void undo() override {
-        if (!deleted_snapshot_.empty()) {
-            doc_.buffer().insert(pos_, deleted_snapshot_);
-        }
-    }
-
-    [[nodiscard]] std::string description() const override {
-        return "Delete text at offset " + std::to_string(pos_);
-    }
+        : ReplaceTextCommand(doc, pos, removed_text(doc, pos, count), {}) {}
 
 private:
-    bos::word::WordDocument& doc_;
-    size_t pos_;
-    size_t count_;
-    std::string deleted_snapshot_;
-};
-
-class SetCellCommand final : public ICommand {
-public:
-    SetCellCommand(bos::sheets::ColumnStore& sheet,
-                   uint32_t col,
-                   size_t row,
-                   bos::sheets::CellValue new_val)
-        : sheet_(sheet), col_(col), row_(row), new_val_(std::move(new_val)) {
-        old_val_ = sheet_.get_cell(col_, row_);
+    static std::string removed_text(const bos::word::WordDocument& doc, size_t pos, size_t count) {
+        const std::string all = doc.buffer().str();
+        return pos < all.size() ? all.substr(pos, count) : std::string();
     }
-
-    void execute() override {
-        apply_value(new_val_);
-    }
-
-    void undo() override {
-        apply_value(old_val_);
-    }
-
-    [[nodiscard]] std::string description() const override {
-        return "Set cell (" + std::to_string(col_) + "," + std::to_string(row_) + ")";
-    }
-
-private:
-    void apply_value(const bos::sheets::CellValue& val) {
-        if (std::holds_alternative<double>(val)) {
-            sheet_.set_number(col_, row_, std::get<double>(val));
-        } else if (std::holds_alternative<std::string>(val)) {
-            sheet_.set_string(col_, row_, std::get<std::string>(val));
-        } else {
-            sheet_.clear_cell(col_, row_);
-        }
-    }
-
-    bos::sheets::ColumnStore& sheet_;
-    uint32_t col_;
-    size_t row_;
-    bos::sheets::CellValue old_val_;
-    bos::sheets::CellValue new_val_;
 };
 
 } // namespace bos::core

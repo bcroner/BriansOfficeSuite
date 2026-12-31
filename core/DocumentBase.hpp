@@ -57,6 +57,13 @@ public:
         return true;
     }
 
+    void clear() noexcept {
+        undo_stack_.clear();
+        redo_stack_.clear();
+    }
+    [[nodiscard]] bool can_undo() const noexcept { return !undo_stack_.empty(); }
+    [[nodiscard]] bool can_redo() const noexcept { return !redo_stack_.empty(); }
+
 private:
     std::vector<std::unique_ptr<ICommand>> undo_stack_;
     std::vector<std::unique_ptr<ICommand>> redo_stack_;
@@ -66,11 +73,17 @@ class DocumentBase {
 public:
     explicit DocumentBase(DocumentType type) : type_(type) {}
     virtual ~DocumentBase() = default;
+    DocumentBase(DocumentBase&&) = default;
+    DocumentBase& operator=(DocumentBase&&) = default;
 
     [[nodiscard]] DocumentType type() const noexcept { return type_; }
     [[nodiscard]] DocumentMetadata& metadata() noexcept { return meta_; }
+    [[nodiscard]] const DocumentMetadata& metadata() const noexcept { return meta_; }
+    // True when serialize_raw() returns encrypted bytes
+    [[nodiscard]] virtual bool is_encrypted() const noexcept { return false; }
     [[nodiscard]] UndoRedoStack& history() noexcept { return history_; }
 
+    // Returns an empty vector on failure (nothing is then written to disk)
     [[nodiscard]] virtual std::vector<uint8_t> serialize_raw() const = 0;
     virtual bool deserialize_raw(std::span<const uint8_t> payload) = 0;
 

@@ -45,7 +45,12 @@ public:
 
 private:
     [[nodiscard]] static bool looks_like_html(std::string_view sv) noexcept {
-        return sv.find('<') != std::string_view::npos && sv.find('>') != std::string_view::npos;
+        // "a < b > c" and "Ann <ann@x.org>" are plain text; only real tags count
+        for (const char* tag : {"<html", "<HTML", "<!DOCTYPE", "<!doctype", "<body", "<BODY", "<p>", "<P>", "<p ", "<br", "<BR",
+                                "<div", "<DIV", "<h1", "<h2", "<h3", "<ul", "<li", "<table", "</"}) {
+            if (sv.find(tag) != std::string_view::npos) return true;
+        }
+        return false;
     }
 
     [[nodiscard]] static std::string decode_entities(std::string_view sv) {
@@ -59,6 +64,8 @@ private:
                 if (rem.starts_with("&gt;"))   { out.push_back('>');  i += 3; continue; }
                 if (rem.starts_with("&quot;")) { out.push_back('"');  i += 5; continue; }
                 if (rem.starts_with("&nbsp;")) { out.push_back(' ');  i += 5; continue; }
+                if (rem.starts_with("&apos;")) { out.push_back('\''); i += 5; continue; }
+                if (rem.starts_with("&#39;"))  { out.push_back('\''); i += 4; continue; }
             }
             out.push_back(sv[i]);
         }
@@ -81,6 +88,19 @@ private:
                 std::transform(tag.begin(), tag.end(), tag.begin(),
                                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
+                if (tag.starts_with("style") || tag.starts_with("script") || tag.starts_with("title")) {
+                    const std::string name = tag.substr(0, tag.find_first_of(" \t\n>"));
+                    size_t end = close;
+                    while ((end = html.find("</", end)) != std::string_view::npos) {
+                        std::string closing(html.substr(end + 2, name.size()));
+                        std::transform(closing.begin(), closing.end(), closing.begin(),
+                                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                        if (closing == name) break;
+                        end += 2;
+                    }
+                    i = (end == std::string_view::npos) ? html.size() : end;
+                    continue;
+                }
                 if (tag.starts_with("br") || tag == "/p" || tag == "/div" || tag == "/li" ||
                     tag == "/h1" || tag == "/h2" || tag == "/h3") {
                     if (!md.empty() && md.back() != '\n') md.push_back('\n');

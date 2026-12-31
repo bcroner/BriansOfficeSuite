@@ -14,11 +14,13 @@
 #include <cstring>
 #include <optional>
 #include <queue>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 #include "SlideDeck.hpp"
 #include "MermaidLayout.hpp"
+#include "SlideScene.hpp"
 #include "TriadFont8x16.hpp"
 #include "SheetChart.hpp"
 
@@ -111,8 +113,8 @@ public:
     }
 
     [[nodiscard]] static std::optional<size_t> hit_mail_row(int32_t px, int32_t py, size_t max_rows) noexcept {
-        if (px < 28 || px > 620 || py < 72) return std::nullopt;
-        const size_t idx = static_cast<size_t>((py - 72) / 28);
+        if (px < 24 || px > 584 || py < 86) return std::nullopt; // Rows as render_triados_frame draws them
+        const size_t idx = static_cast<size_t>((py - 86) / 28);
         if (idx >= max_rows) return std::nullopt;
         return idx;
     }
@@ -263,51 +265,50 @@ public:
         }
     }
 
-    void render_slide_vectors(const bos::slides::Slide& slide) noexcept {
-        for (const auto& el : slide.elements) {
-            if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBox) {
-                const int32_t x = static_cast<int32_t>(el.position.x);
-                const int32_t y = static_cast<int32_t>(el.position.y);
-                const int32_t w = static_cast<int32_t>(el.size.x);
-                const int32_t h = static_cast<int32_t>(el.size.y);
-                fill_rect(x, y, w, h, 0xFF303E5CU);
-                stroke_rect(x, y, w, h, 0xFF6EB4FFU);
-                draw_text(x + 10, y + 10, el.content, 0xFFFFFFFFU, 1);
-            } else if (el.kind == bos::slides::ElementKind::MermaidDiagram) {
-                const auto scene = bos::slides::MermaidLayoutEngine::layout_flowchart(el.content, el.position);
-                for (const auto& edge : scene.edges) {
-                    const int32_t sx = static_cast<int32_t>(edge.start_pt.x);
-                    const int32_t sy = static_cast<int32_t>(edge.start_pt.y);
-                    const int32_t ex = static_cast<int32_t>(edge.end_pt.x);
-                    const int32_t ey = static_cast<int32_t>(edge.end_pt.y);
-                    draw_line(sx, sy, ex, ey, 0xFF00E5FFU);
+    // Bitmap text comes in whole multiples of 8x16 pixels
+    [[nodiscard]] static int32_t text_scale(float pixels) noexcept { return std::max<int32_t>(1, static_cast<int32_t>(pixels / 16.0f + 0.4f)); }
 
-                    const float dx = edge.end_pt.x - edge.start_pt.x;
-                    const float dy = edge.end_pt.y - edge.start_pt.y;
-                    const float len = std::hypot(dx, dy);
-                    if (len > 1.0f) {
-                        const float ux = dx / len;
-                        const float uy = dy / len;
-                        const float arrow_sz = 9.0f;
-                        const int32_t lx = static_cast<int32_t>(edge.end_pt.x - arrow_sz * (ux - 0.45f * uy));
-                        const int32_t ly = static_cast<int32_t>(edge.end_pt.y - arrow_sz * (uy + 0.45f * ux));
-                        const int32_t rx = static_cast<int32_t>(edge.end_pt.x - arrow_sz * (ux + 0.45f * uy));
-                        const int32_t ry = static_cast<int32_t>(edge.end_pt.y - arrow_sz * (uy - 0.45f * ux));
-                        draw_line(ex, ey, lx, ly, 0xFF00E5FFU);
-                        draw_line(ex, ey, rx, ry, 0xFF00E5FFU);
-                    }
-                }
-                for (const auto& node : scene.nodes) {
-                    const int32_t nx = static_cast<int32_t>(node.position.x);
-                    const int32_t ny = static_cast<int32_t>(node.position.y);
-                    const int32_t nw = static_cast<int32_t>(node.size.x);
-                    const int32_t nh = static_cast<int32_t>(node.size.y);
-                    fill_rect(nx, ny, nw, nh, 0xFF1A2C44U);
-                    stroke_rect(nx, ny, nw, nh, 0xFF00E5FFU);
-                    draw_text(nx + 12, ny + 18, node.label, 0xFFE6F7FFU, 1);
-                }
+    // Draws a slide with its top left corner at (ox, oy), `k` times its nominal size
+    void render_slide(const bos::slides::Slide& slide, const bos::slides::SlideStyle& style, int32_t ox, int32_t oy, float k) {
+        const bos::core::FontMetrics::Measure measure = [k](std::string_view t, float size, bool) {
+            const auto chars = std::count_if(t.begin(), t.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; });
+            return static_cast<float>(static_cast<int32_t>(chars) * 8 * text_scale(size * k)) / k;
+        };
+        const auto px = [&](float x) { return ox + static_cast<int32_t>(std::lround(x * k)); };
+        const auto py = [&](float y) { return oy + static_cast<int32_t>(std::lround(y * k)); };
+        for (const auto& s : bos::slides::SlideScene::build(slide, style, measure)) {
+            switch (s.kind) {
+                case bos::slides::SceneShape::Kind::FillRect: fill_rect(px(s.x), py(s.y), px(s.x + s.w) - px(s.x), std::max(1, py(s.y + s.h) - py(s.y)), s.argb); break;
+                case bos::slides::SceneShape::Kind::StrokeRect: stroke_rect(px(s.x), py(s.y), px(s.x + s.w) - px(s.x), py(s.y + s.h) - py(s.y), s.argb); break;
+                case bos::slides::SceneShape::Kind::Line: draw_line(px(s.x), py(s.y), px(s.w), py(s.h), s.argb); break;
+                case bos::slides::SceneShape::Kind::Text: draw_text(px(s.x), py(s.y), to_ascii(s.text), s.argb, text_scale(s.size * k)); break;
+                case bos::slides::SceneShape::Kind::Polygon:
+                    if (s.points.size() == 3) fill_triangle(px(s.points[0].x), py(s.points[0].y), px(s.points[1].x), py(s.points[1].y), px(s.points[2].x), py(s.points[2].y), s.argb);
+                    break;
             }
         }
+    }
+
+    void fill_triangle(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t argb) noexcept {
+        const auto edge = [](int64_t ax, int64_t ay, int64_t bx, int64_t by, int64_t cx, int64_t cy) { return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); };
+        const bool flip = edge(x0, y0, x1, y1, x2, y2) < 0;
+        if (flip) { std::swap(x1, x2); std::swap(y1, y2); }
+        for (int32_t y = std::max(0, std::min({y0, y1, y2})); y <= std::min(static_cast<int32_t>(height_) - 1, std::max({y0, y1, y2})); ++y) {
+            for (int32_t x = std::max(0, std::min({x0, x1, x2})); x <= std::min(static_cast<int32_t>(width_) - 1, std::max({x0, x1, x2})); ++x) {
+                if (edge(x0, y0, x1, y1, x, y) >= 0 && edge(x1, y1, x2, y2, x, y) >= 0 && edge(x2, y2, x0, y0, x, y) >= 0) put_pixel(x, y, argb);
+            }
+        }
+    }
+
+    // The bitmap font has ASCII only
+    [[nodiscard]] static std::string to_ascii(std::string_view utf8) {
+        std::string out;
+        for (size_t i = 0; i < utf8.size(); ++i) {
+            const auto b = static_cast<unsigned char>(utf8[i]);
+            if (b < 0x80) out.push_back(utf8[i]);
+            else if (b >= 0xC0) out.push_back(utf8.substr(i).starts_with("\xE2\x80\xA2") ? '*' : '?');
+        }
+        return out;
     }
 
     [[nodiscard]] uint32_t width() const noexcept { return width_; }

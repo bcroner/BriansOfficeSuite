@@ -4,10 +4,12 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -18,38 +20,53 @@ namespace bos::sheets {
 class CsvCodec {
 public:
     // Serializes a ColumnStore sheet into RFC-4180 CSV (delimiter=',') or TSV (delimiter='\t')
-    [[nodiscard]] static std::string serialize_sheet(const ColumnStore& store,
-                                                     char delimiter = ',',
-                                                     uint32_t max_cols = 64,
-                                                     size_t max_rows = 1024) {
-        uint32_t used_cols = 0;
-        size_t used_rows = 0;
-
-        for (size_t r = 0; r < max_rows; ++r) {
-            for (uint32_t c = 0; c < max_cols; ++c) {
-                if (!std::holds_alternative<std::monostate>(store.get_cell(c, r))) {
-                    used_cols = std::max(used_cols, c + 1);
-                    used_rows = std::max(used_rows, r + 1);
-                }
-            }
-        }
-
-        std::ostringstream out;
+    [[nodiscard]] static std::string serialize_sheet(const ColumnStore& store, char delimiter = ',') {
+        const auto [used_cols, used_rows] = store.used_extent();
+        std::string out;
         for (size_t r = 0; r < used_rows; ++r) {
             for (uint32_t c = 0; c < used_cols; ++c) {
-                if (c > 0) out << delimiter;
+                if (c > 0) out.push_back(delimiter);
                 const auto val = store.get_cell(c, r);
-                if (std::holds_alternative<double>(val)) {
-                    std::ostringstream num_ss;
-                    num_ss << std::get<double>(val);
-                    out << num_ss.str();
-                } else if (std::holds_alternative<std::string>(val)) {
-                    out << escape_field(std::get<std::string>(val), delimiter);
-                }
+                if (std::holds_alternative<double>(val)) out += number_text(std::get<double>(val));
+                else if (std::holds_alternative<std::string>(val)) out += escape_field(std::get<std::string>(val), delimiter);
             }
-            out << '\n';
+            out.push_back('\n');
         }
-        return out.str();
+        return out;
+    }
+
+    // Shortest text that reads back as the same number
+    [[nodiscard]] static std::string number_text(double v) {
+        char buf[40];
+        for (int digits : {15, 17}) {
+            std::snprintf(buf, sizeof(buf), "%.*g", digits, v);
+            if (std::strtod(buf, nullptr) == v) break;
+        }
+        return buf;
+    }
+
+    // Numbers become numbers, except where that would lose something (007, 20-digit ids)
+    static void load_grid(ColumnStore& store, const std::vector<std::vector<std::string>>& grid) {
+        for (size_t r = 0; r < grid.size(); ++r) {
+            for (uint32_t c = 0; c < grid[r].size(); ++c) {
+                const std::string& field = grid[r][c];
+                if (field.empty()) continue;
+                if (const auto n = parse_plain_number(field)) store.set_number(c, r, *n);
+                else store.set_string(c, r, field);
+            }
+        }
+    }
+
+    [[nodiscard]] static std::optional<double> parse_plain_number(const std::string& s) {
+        size_t i = s[0] == '-' ? 1 : 0;
+        const size_t digits = s.find_first_not_of("0123456789", i) == std::string::npos ? s.size() - i : s.find_first_not_of("0123456789", i) - i;
+        if (digits == 0 && (i >= s.size() || s[i] != '.')) return std::nullopt;
+        if (digits > 1 && s[i] == '0') return std::nullopt;                       // Leading zeros: a code, not a number
+        if (digits > 15 && digits + i == s.size()) return std::nullopt;           // More digits than a double can hold
+        char* end = nullptr;
+        const double v = std::strtod(s.c_str(), &end);
+        if (*end != '\0' || !std::isfinite(v) || s.find_first_of("xX") != std::string::npos) return std::nullopt;
+        return v;
     }
 
     static bool write_file(const std::filesystem::path& filepath,
@@ -115,6 +132,7 @@ public:
         std::ifstream in(filepath, std::ios::binary);
         if (!in) return false;
         std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (content.starts_with("\xEF\xBB\xBF")) content.erase(0, 3); // Byte order mark, as Excel writes it
         out_grid = parse_grid(content, delimiter);
         return true;
     }

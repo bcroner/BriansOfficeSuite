@@ -7,9 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#if __has_include(<zlib.h>)
+#if defined(BOS_HAS_ZLIB)
   #include <zlib.h>
-  #define BOS_WRITER_HAS_ZLIB 1
 #endif
 
 namespace bos::core {
@@ -26,7 +25,7 @@ public:
         uint16_t method = 0;
         std::vector<uint8_t> payload = raw;
 
-#if defined(BOS_WRITER_HAS_ZLIB)
+#if defined(BOS_HAS_ZLIB)
         if (compress && raw.size() > 32) {
             uLongf bound = compressBound(static_cast<uLong>(raw.size()));
             std::vector<uint8_t> deflated(bound);
@@ -55,7 +54,7 @@ public:
         append_u16(0);
         append_u16(method);
         append_u16(0);
-        append_u16(0);
+        append_u16(0x21); // 1980-01-01
         append_u32(crc);
         append_u32(static_cast<uint32_t>(payload.size()));
         append_u32(static_cast<uint32_t>(raw.size()));
@@ -83,7 +82,7 @@ public:
             append_u16(0);
             append_u16(e.method);
             append_u16(0);
-            append_u16(0);
+            append_u16(0x21);
             append_u32(e.crc);
             append_u32(e.comp_size);
             append_u32(e.uncomp_size);

@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -18,10 +19,6 @@
 #include <variant>
 #include <vector>
 
-#if defined(BOS_HAS_BRIANSDB)
-  #include <briansdb/database.hpp>
-#endif
-
 namespace bos::sheets {
 
 using SQLFieldValue = std::variant<std::monostate, double, std::string>;
@@ -29,13 +26,6 @@ using SQLFieldValue = std::variant<std::monostate, double, std::string>;
 struct SQLResultTable {
     std::vector<std::string> column_names;
     std::vector<std::vector<SQLFieldValue>> rows;
-};
-
-struct SpillRegion {
-    uint32_t start_col{0};
-    size_t start_row{0};
-    uint32_t col_count{0};
-    size_t row_count{0};
 };
 
 class BriansDBDriver {
@@ -97,11 +87,11 @@ public:
                     std::string s;
                     if (c < r.size()) {
                         if (std::holds_alternative<std::string>(r[c])) s = std::get<std::string>(r[c]);
-                        else if (std::holds_alternative<double>(r[c])) s = std::to_string(std::get<double>(r[c]));
+                        else if (std::holds_alternative<double>(r[c])) s = number_text(std::get<double>(r[c]));
                     }
                     write_len_str(out, s);
                 } else {
-                    double v = 0.0;
+                    double v = std::numeric_limits<double>::quiet_NaN(); // NULL
                     if (c < r.size() && std::holds_alternative<double>(r[c])) {
                         v = std::get<double>(r[c]);
                     }
@@ -161,7 +151,7 @@ public:
                     if (tag == BinaryColTag::Float64) {
                         double d = 0.0;
                         in.read(reinterpret_cast<char*>(&d), 8);
-                        table.rows[r][c] = d;
+                        if (!std::isnan(d)) table.rows[r][c] = d;
                     } else if (tag == BinaryColTag::Int64) {
                         int64_t iv = 0;
                         in.read(reinterpret_cast<char*>(&iv), 8);
@@ -179,30 +169,6 @@ public:
     }
 
     [[nodiscard]] SQLResultTable execute_query(std::string_view sql, std::string_view db_path = "") const {
-#if defined(BOS_HAS_BRIANSDB)
-        if (!db_path.empty() && std::filesystem::exists(db_path)) {
-            briansdb::Database db(std::string(db_path), briansdb::OpenMode::ReadOnly);
-            if (db.is_open()) {
-                auto native_res = db.query(std::string(sql));
-                if (native_res.ok()) {
-                    SQLResultTable out;
-                    out.column_names = native_res.columns();
-                    for (const auto& row : native_res.rows()) {
-                        std::vector<SQLFieldValue> r;
-                        r.reserve(row.size());
-                        for (const auto& field : row) {
-                            if (field.is_number()) r.emplace_back(field.as_double());
-                            else if (field.is_string()) r.emplace_back(field.as_string());
-                            else r.emplace_back(std::monostate{});
-                        }
-                        out.rows.push_back(std::move(r));
-                    }
-                    return out;
-                }
-            }
-        }
-#endif
-
         const ParsedQuery pq = parse_select_query(sql);
         const SQLResultTable* left_tbl = resolve_table(pq.table_name, db_path);
         if (!left_tbl) return SQLResultTable{};
@@ -238,17 +204,24 @@ public:
             working = *left_tbl;
         }
 
-        std::vector<std::vector<SQLFieldValue>> filtered_rows;
-        std::optional<size_t> where_idx;
-        if (!pq.where_col.empty()) {
-            where_idx = find_col_index(working.column_names, pq.where_col);
-        }
-        for (const auto& row : working.rows) {
-            if (where_idx && *where_idx < row.size()) {
-                if (!matches_where(row[*where_idx], pq.where_op, pq.where_val)) continue;
+        for (const auto& group : pq.where) {
+            for (const auto& test : group) {
+                if (!find_col_index(working.column_names, test.column)) return SQLResultTable{}; // Unknown column
             }
-            filtered_rows.push_back(row);
         }
+        std::vector<std::vector<SQLFieldValue>> filtered_rows;
+        for (const auto& row : working.rows) {
+            const bool keep = pq.where.empty() || std::any_of(pq.where.begin(), pq.where.end(), [&](const auto& group) {
+                return std::all_of(group.begin(), group.end(), [&](const WhereTest& t) {
+                    return matches_where(row[*find_col_index(working.column_names, t.column)], t.op, t.value);
+                });
+            });
+            if (keep) filtered_rows.push_back(row);
+        }
+
+        // Sort before projecting, so that a column which is not selected can be used
+        const auto source_order = pq.order_by_col.empty() ? std::nullopt : find_col_index(working.column_names, pq.order_by_col);
+        if (source_order) sort_rows(filtered_rows, *source_order, pq.order_descending);
 
         bool has_agg = !pq.group_by_col.empty();
         for (const auto& item : pq.select_items) {
@@ -264,7 +237,9 @@ public:
         } else {
             std::vector<size_t> proj_indices;
             for (const auto& item : pq.select_items) {
-                if (auto idx = find_col_index(working.column_names, item.column)) {
+                const auto idx = find_col_index(working.column_names, item.column);
+                if (!idx) return SQLResultTable{}; // Unknown column
+                {
                     proj_indices.push_back(*idx);
                     out.column_names.push_back(item.alias.empty() ? working.column_names[*idx] : item.alias);
                 }
@@ -279,66 +254,16 @@ public:
             }
         }
 
-        if (pq.limit > 0 && out.rows.size() > pq.limit) {
+        if (has_agg && !pq.order_by_col.empty()) { // e.g. ORDER BY SUM(price) or its alias
+            if (const auto i = find_col_index(out.column_names, pq.order_by_col)) sort_rows(out.rows, *i, pq.order_descending);
+        }
+
+        if (pq.has_limit && out.rows.size() > pq.limit) {
             out.rows.resize(pq.limit);
         }
         return out;
     }
 
-    bool evaluate_formula_cell(ColumnStore& store,
-                               uint32_t anchor_col,
-                               size_t anchor_row,
-                               std::string_view formula,
-                               SpillRegion& out_spill) const {
-        auto parsed = parse_sql_formula(formula);
-        if (!parsed) return false;
-
-        SQLResultTable res = execute_query(parsed->first, parsed->second);
-        out_spill.start_col = anchor_col;
-        out_spill.start_row = anchor_row;
-        out_spill.col_count = static_cast<uint32_t>(res.column_names.size());
-        out_spill.row_count = res.rows.size() + (res.column_names.empty() ? 0 : 1);
-
-        if (res.column_names.empty()) return false;
-
-        for (uint32_t c = 0; c < res.column_names.size(); ++c) {
-            store.set_string(anchor_col + c, anchor_row, res.column_names[c]);
-        }
-
-        for (size_t r = 0; r < res.rows.size(); ++r) {
-            for (uint32_t c = 0; c < res.rows[r].size(); ++c) {
-                const auto& cell = res.rows[r][c];
-                if (std::holds_alternative<double>(cell)) {
-                    store.set_number(anchor_col + c, anchor_row + 1 + r, std::get<double>(cell));
-                } else if (std::holds_alternative<std::string>(cell)) {
-                    store.set_string(anchor_col + c, anchor_row + 1 + r, std::get<std::string>(cell));
-                }
-            }
-        }
-        return true;
-    }
-
-    [[nodiscard]] static std::optional<std::pair<std::string, std::string>> parse_sql_formula(std::string_view expr) {
-        while (!expr.empty() && std::isspace(static_cast<unsigned char>(expr.front()))) expr.remove_prefix(1);
-        if (!expr.starts_with("=SQL(") && !expr.starts_with("=sql(")) return std::nullopt;
-
-        const size_t q1 = expr.find('"');
-        if (q1 == std::string_view::npos) return std::nullopt;
-        const size_t q2 = expr.find('"', q1 + 1);
-        if (q2 == std::string_view::npos) return std::nullopt;
-
-        std::string sql(expr.substr(q1 + 1, q2 - q1 - 1));
-        std::string db_path;
-
-        const size_t q3 = expr.find('"', q2 + 1);
-        if (q3 != std::string_view::npos) {
-            const size_t q4 = expr.find('"', q3 + 1);
-            if (q4 != std::string_view::npos) {
-                db_path = std::string(expr.substr(q3 + 1, q4 - q3 - 1));
-            }
-        }
-        return std::make_pair(std::move(sql), std::move(db_path));
-    }
 private:
     enum class AggKind : uint8_t { None = 0, Count, Sum, Avg, Min, Max };
 
@@ -348,6 +273,12 @@ private:
         std::string alias;
     };
 
+    struct WhereTest {
+        std::string column;
+        std::string op;
+        std::string value;
+    };
+
     struct ParsedQuery {
         bool select_all{false};
         std::vector<SelectItem> select_items;
@@ -355,10 +286,11 @@ private:
         std::string join_table;
         std::string join_left_col;
         std::string join_right_col;
-        std::string where_col;
-        std::string where_op;
-        std::string where_val;
+        std::vector<std::vector<WhereTest>> where; // OR of ANDs
         std::string group_by_col;
+        std::string order_by_col;
+        bool order_descending{false};
+        bool has_limit{false};
         size_t limit{0};
     };
 
@@ -372,9 +304,17 @@ private:
             if (!std::filesystem::exists(resolved) && !search_dir_.empty()) {
                 resolved = search_dir_ / resolved.filename();
             }
+            // Cached per file and reread when the file changes
+            std::error_code ec;
+            const auto stamp = std::filesystem::last_write_time(resolved, ec);
+            const std::string file_key = resolved.string() + "\n" + key;
+            if (const auto hit = file_tables_.find(file_key); hit != file_tables_.end() && !ec && hit->second.stamp == stamp) {
+                return &hit->second.table;
+            }
             if (auto disk_tbl = read_binary_bdb_table(resolved, tbl_name)) {
-                auto [ins_it, _] = tables_.emplace(key, std::move(*disk_tbl));
-                return &ins_it->second;
+                auto& slot = file_tables_[file_key];
+                slot = CachedTable{stamp, std::move(*disk_tbl)};
+                return &slot.table;
             }
         }
         return nullptr;
@@ -454,9 +394,15 @@ private:
         return out;
     }
 
+    static std::string number_text(double v) {
+        char buf[40];
+        std::snprintf(buf, sizeof(buf), "%.15g", v);
+        return buf;
+    }
+
     static std::string field_to_key(const SQLFieldValue& v) {
         if (std::holds_alternative<std::string>(v)) return "S:" + std::get<std::string>(v);
-        if (std::holds_alternative<double>(v)) return "N:" + std::to_string(std::get<double>(v));
+        if (std::holds_alternative<double>(v)) return "N:" + number_text(std::get<double>(v));
         return "NULL";
     }
 
@@ -513,6 +459,10 @@ private:
         std::string token = trim(raw);
         SelectItem item;
         item.alias = token;
+        if (const size_t as = to_lower(token).rfind(" as "); as != std::string::npos) {
+            item.alias = trim(std::string_view(token).substr(as + 4));
+            token = trim(std::string_view(token).substr(0, as));
+        }
         const std::string low = to_lower(token);
         const size_t open_p = low.find('(');
         const size_t close_p = low.rfind(')');
@@ -548,92 +498,126 @@ private:
             }
         }
 
-        const size_t after_from = from_pos + 6;
-        const size_t join_pos  = low.find(" join ", after_from);
-        const size_t where_pos = low.find(" where ", after_from);
-        const size_t group_pos = low.find(" group by ", after_from);
-        const size_t limit_pos = low.find(" limit ", after_from);
+        // Clause positions, ignoring keywords inside quoted text
+        struct Clause { const char* word; size_t pos; };
+        std::array<Clause, 6> clauses{{{" join ", 0}, {" on ", 0}, {" where ", 0}, {" group by ", 0}, {" order by ", 0}, {" limit ", 0}}};
+        for (auto& c : clauses) c.pos = find_keyword(low, c.word, from_pos + 5);
+        const auto body = [&](size_t i) -> std::string {
+            if (clauses[i].pos == std::string::npos) return {};
+            const size_t start = clauses[i].pos + std::strlen(clauses[i].word);
+            size_t end = sql.size();
+            for (const auto& c : clauses) if (c.pos != std::string::npos && c.pos > clauses[i].pos) end = std::min(end, c.pos);
+            return start < end ? trim(sql.substr(start, end - start)) : std::string();
+        };
 
         size_t table_end = sql.size();
-        if (join_pos  != std::string::npos) table_end = std::min(table_end, join_pos);
-        if (where_pos != std::string::npos) table_end = std::min(table_end, where_pos);
-        if (group_pos != std::string::npos) table_end = std::min(table_end, group_pos);
-        if (limit_pos != std::string::npos) table_end = std::min(table_end, limit_pos);
+        for (const auto& c : clauses) if (c.pos != std::string::npos) table_end = std::min(table_end, c.pos);
+        const size_t after_from = from_pos + 6;
         pq.table_name = trim(sql.substr(after_from, table_end - after_from));
+        if (pq.table_name.ends_with(';')) pq.table_name = trim(std::string_view(pq.table_name).substr(0, pq.table_name.size() - 1));
 
-        if (join_pos != std::string::npos) {
-            const size_t j_start = join_pos + 6;
-            const size_t on_pos = low.find(" on ", j_start);
-            if (on_pos != std::string::npos) {
-                pq.join_table = trim(sql.substr(j_start, on_pos - j_start));
-                size_t on_end = sql.size();
-                if (where_pos != std::string::npos) on_end = std::min(on_end, where_pos);
-                if (group_pos != std::string::npos) on_end = std::min(on_end, group_pos);
-                if (limit_pos != std::string::npos) on_end = std::min(on_end, limit_pos);
-                std::string_view on_expr = sql.substr(on_pos + 4, on_end - (on_pos + 4));
-                const size_t eq_pos = on_expr.find('=');
-                if (eq_pos != std::string_view::npos) {
-                    pq.join_left_col  = trim(on_expr.substr(0, eq_pos));
-                    pq.join_right_col = trim(on_expr.substr(eq_pos + 1));
-                }
+        pq.join_table = body(0);
+        if (std::string on = body(1); !on.empty()) {
+            if (const size_t eq = on.find('='); eq != std::string::npos) {
+                pq.join_left_col = trim(std::string_view(on).substr(0, eq));
+                pq.join_right_col = trim(std::string_view(on).substr(eq + 1));
             }
         }
-
-        if (where_pos != std::string::npos) {
-            const size_t w_start = where_pos + 7;
-            size_t w_end = sql.size();
-            if (group_pos != std::string::npos && group_pos > w_start) w_end = std::min(w_end, group_pos);
-            if (limit_pos != std::string::npos && limit_pos > w_start) w_end = std::min(w_end, limit_pos);
-            std::string_view w_expr = sql.substr(w_start, w_end - w_start);
-            const std::array<const char*, 6> ops = {">=", "<=", "!=", "=", ">", "<"};
-            for (const char* op : ops) {
-                size_t op_pos = w_expr.find(op);
-                if (op_pos != std::string::npos) {
-                    pq.where_col = trim(w_expr.substr(0, op_pos));
-                    pq.where_op = op;
-                    pq.where_val = trim(w_expr.substr(op_pos + std::strlen(op)));
-                    if (pq.where_val.size() >= 2 && pq.where_val.front() == '\'' && pq.where_val.back() == '\'') {
-                        pq.where_val = pq.where_val.substr(1, pq.where_val.size() - 2);
-                    }
-                    break;
-                }
+        if (const std::string where = body(2); !where.empty()) {
+            for (const auto& either : split_keyword(where, " or ")) {
+                std::vector<WhereTest> group;
+                for (const auto& test : split_keyword(either, " and ")) group.push_back(parse_test(test));
+                pq.where.push_back(std::move(group));
             }
         }
-
-        if (group_pos != std::string::npos) {
-            const size_t g_start = group_pos + 10;
-            const size_t g_end = (limit_pos != std::string::npos && limit_pos > g_start) ? limit_pos : sql.size();
-            pq.group_by_col = trim(sql.substr(g_start, g_end - g_start));
+        pq.group_by_col = body(3);
+        if (std::string order = body(4); !order.empty()) {
+            const std::string order_low = to_lower(order);
+            pq.order_descending = order_low.ends_with(" desc");
+            if (pq.order_descending) order.resize(order.size() - 5);
+            else if (order_low.ends_with(" asc")) order.resize(order.size() - 4);
+            pq.order_by_col = trim(order);
         }
-
-        if (limit_pos != std::string::npos) {
-            std::string lim_str = trim(sql.substr(limit_pos + 7));
-            pq.limit = static_cast<size_t>(std::strtoull(lim_str.c_str(), nullptr, 10));
+        if (const std::string lim = body(5); !lim.empty()) {
+            pq.has_limit = true;
+            pq.limit = static_cast<size_t>(std::strtoull(lim.c_str(), nullptr, 10));
         }
         return pq;
     }
 
-    [[nodiscard]] static bool matches_where(const SQLFieldValue& lhs, std::string_view op, std::string_view rhs) {
-        if (std::holds_alternative<double>(lhs)) {
-            char* end_p = nullptr;
-            const double r_num = std::strtod(std::string(rhs).c_str(), &end_p);
-            if (end_p == rhs.data()) return false;
-            const double l_num = std::get<double>(lhs);
-            if (op == ">")  return l_num > r_num;
-            if (op == "<")  return l_num < r_num;
-            if (op == ">=") return l_num >= r_num;
-            if (op == "<=") return l_num <= r_num;
-            if (op == "=")  return std::abs(l_num - r_num) < 1e-9;
-            if (op == "!=") return std::abs(l_num - r_num) >= 1e-9;
-        } else if (std::holds_alternative<std::string>(lhs)) {
-            const std::string& l_str = std::get<std::string>(lhs);
-            if (op == "=")  return l_str == rhs;
-            if (op == "!=") return l_str != rhs;
+    // Position of `word` outside '...' text
+    [[nodiscard]] static size_t find_keyword(std::string_view low, std::string_view word, size_t from) {
+        bool quoted = false;
+        for (size_t i = 0; i < low.size(); ++i) {
+            if (low[i] == '\'') quoted = !quoted;
+            else if (!quoted && i >= from && low.substr(i, word.size()) == word) return i;
         }
-        return false;
+        return std::string::npos;
     }
 
-    mutable std::unordered_map<std::string, SQLResultTable> tables_;
+    [[nodiscard]] static std::vector<std::string> split_keyword(const std::string& text, std::string_view word) {
+        std::vector<std::string> out;
+        const std::string low = to_lower(text);
+        size_t start = 0;
+        while (true) {
+            const size_t hit = find_keyword(low, word, start);
+            out.push_back(text.substr(start, hit == std::string::npos ? std::string::npos : hit - start));
+            if (hit == std::string::npos) return out;
+            start = hit + word.size();
+        }
+    }
+
+    [[nodiscard]] static WhereTest parse_test(std::string_view expr) {
+        WhereTest t;
+        const size_t quote = expr.find('\'');
+        for (size_t i = 0; i < std::min(quote, expr.size()); ++i) {
+            for (const char* op : {">=", "<=", "!=", "<>", "=", ">", "<"}) {
+                if (!expr.substr(i).starts_with(op)) continue;
+                t.column = trim(expr.substr(0, i));
+                t.op = std::string_view(op) == "<>" ? "!=" : op;
+                t.value = trim(expr.substr(i + std::strlen(op)));
+                if (t.value.size() >= 2 && t.value.front() == '\'' && t.value.back() == '\'') t.value = t.value.substr(1, t.value.size() - 2);
+                return t;
+            }
+        }
+        t.column = trim(expr); // No operator: an unknown column, so the query yields nothing
+        return t;
+    }
+
+    [[nodiscard]] static bool matches_where(const SQLFieldValue& lhs, std::string_view op, const std::string& rhs) {
+        int cmp = 0;
+        if (std::holds_alternative<double>(lhs)) {
+            char* end = nullptr;
+            const double r = std::strtod(rhs.c_str(), &end);
+            if (end == rhs.c_str() || *end != '\0') return op == "!=";
+            const double l = std::get<double>(lhs);
+            cmp = std::abs(l - r) < 1e-9 ? 0 : (l < r ? -1 : 1);
+        } else if (std::holds_alternative<std::string>(lhs)) {
+            const int c = std::get<std::string>(lhs).compare(rhs);
+            cmp = c == 0 ? 0 : (c < 0 ? -1 : 1);
+        } else {
+            return false; // NULL matches nothing
+        }
+        return op == "=" ? cmp == 0 : op == "!=" ? cmp != 0 : op == ">" ? cmp > 0 : op == "<" ? cmp < 0 : op == ">=" ? cmp >= 0 : op == "<=" && cmp <= 0;
+    }
+
+    static void sort_rows(std::vector<std::vector<SQLFieldValue>>& rows, size_t col, bool descending) {
+        const auto rank = [](const SQLFieldValue& v) { return v.index(); }; // NULL < numbers < text
+        std::stable_sort(rows.begin(), rows.end(), [&](const auto& ra, const auto& rb) {
+            const auto& a = descending ? rb[col] : ra[col];
+            const auto& b = descending ? ra[col] : rb[col];
+            if (rank(a) != rank(b)) return rank(a) < rank(b);
+            return a < b;
+        });
+    }
+
+    struct CachedTable {
+        std::filesystem::file_time_type stamp;
+        SQLResultTable table;
+    };
+
+    std::unordered_map<std::string, SQLResultTable> tables_;
+    mutable std::unordered_map<std::string, CachedTable> file_tables_;
     std::filesystem::path search_dir_;
 };
 

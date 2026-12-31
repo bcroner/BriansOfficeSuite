@@ -1,13 +1,19 @@
 #pragma once
+#include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <string_view>
 #if !defined(_WIN32)
   #include <fcntl.h>
   #include <sys/mman.h>
   #include <unistd.h>
+#else
+  #define popen _popen
+  #define pclose _pclose
 #endif
 
 namespace bos::core {
@@ -18,7 +24,13 @@ class SystemClipboard {
 public:
     static constexpr size_t kMaxShmBytes = 65536;
 
+    // The window provides the desktop clipboard directly; without one, the helper
+    // programs below are used.
+    static inline std::function<bool(const std::string&)> copy_hook;
+    static inline std::function<std::string()> paste_hook;
+
     static bool copy_text(std::string_view text) {
+        if (copy_hook) return copy_hook(std::string(text));
         write_shm_clipboard(text);
 #if defined(__APPLE__)
         return run_pipe_write("pbcopy", text);
@@ -31,6 +43,7 @@ public:
     }
 
     [[nodiscard]] static std::string paste_text() {
+        if (paste_hook) return paste_hook();
 #if defined(__APPLE__)
         if (auto s = run_pipe_read("pbpaste"); !s.empty()) return s;
 #elif defined(__linux__) && !defined(__TRIADOS__)
