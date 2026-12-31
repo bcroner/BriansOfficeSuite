@@ -1,4 +1,5 @@
 #pragma once
+#include "ByteStream.hpp"
 #include "DocumentBase.hpp"
 #include <cstdint>
 #include <string>
@@ -40,6 +41,7 @@ struct Slide {
     TransitionType transition{TransitionType::Fade};
     uint32_t transition_ms{300};
     std::vector<SlideElement> elements;
+    bos::core::PropertyMap props; // Notes, transition, background, ... as saved by the app
 
     void add_textbox(Vec2 pos, Vec2 sz, std::string text) {
         elements.push_back(SlideElement{ElementKind::TextBox, pos, sz, 0xFFFFFFFF, std::move(text), {}});
@@ -70,13 +72,22 @@ public:
         return true;
     }
     void add_element(size_t slide_idx, SlideElement el) { if (slide_idx < slides_.size()) slides_[slide_idx].elements.push_back(std::move(el)); }
+    bool remove_slide(size_t idx) {
+        if (idx >= slides_.size()) return false;
+        slides_.erase(slides_.begin() + static_cast<std::ptrdiff_t>(idx));
+        return true;
+    }
     [[nodiscard]] const std::vector<Slide>& slides() const noexcept { return slides_; }
+    [[nodiscard]] std::vector<Slide>& slides() noexcept { return slides_; }
+    bos::core::PropertyMap& properties() noexcept { return props_; }
+    [[nodiscard]] const bos::core::PropertyMap& properties() const noexcept { return props_; }
 
     [[nodiscard]] std::vector<uint8_t> serialize_raw() const override;
     bool deserialize_raw(std::span<const uint8_t> payload) override;
 
 private:
     std::vector<Slide> slides_;
+    bos::core::PropertyMap props_; // Theme, footer, aspect ratio, ...
 };
 
 } // namespace bos::slides

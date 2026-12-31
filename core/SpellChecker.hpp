@@ -1,5 +1,6 @@
 #include <cstdlib>
 #pragma once
+#include "EnglishWords.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -82,7 +83,7 @@ public:
     }
 
     size_t load_system_dictionary(const std::filesystem::path& dict_path = "/usr/share/dict/words",
-                                  size_t max_words = 60000) {
+                                  size_t max_words = 1000000) {
         std::ifstream in(dict_path);
         if (!in) return 0;
         size_t loaded = 0;
@@ -141,7 +142,7 @@ public:
         return out;
     }
 
-    [[nodiscard]] std::vector<MisspelledSpan> check_text(std::string_view text) const {
+    [[nodiscard]] std::vector<MisspelledSpan> check_text(std::string_view text, bool with_suggestions = true) const {
         std::vector<MisspelledSpan> spans;
         size_t i = 0;
         while (i < text.size()) {
@@ -152,8 +153,11 @@ public:
                     ++end;
                 }
                 const std::string_view token = text.substr(i, end - i);
-                if (!is_known_word(token)) {
-                    spans.push_back({i, end - i, std::string(token), suggest(token, 3)});
+                // Words with non-English letters are left alone
+                const bool foreign = (end < text.size() && (static_cast<unsigned char>(text[end]) & 0x80U) != 0) ||
+                                     (i > 0 && (static_cast<unsigned char>(text[i - 1]) & 0x80U) != 0);
+                if (!foreign && !is_known_word(token)) {
+                    spans.push_back({i, end - i, std::string(token), with_suggestions ? suggest(token, 3) : std::vector<std::string>{}});
                 }
                 i = end;
             } else {
@@ -191,6 +195,24 @@ private:
     }
 
     void seed_core_vocabulary() {
+        std::string word;
+        std::string ending;
+        size_t shared = 0;
+        const auto commit = [&] {
+            if (ending.empty() && word.empty()) return;
+            word = word.substr(0, shared) + ending;
+            dictionary_.insert(normalize(word));
+        };
+        for (const char* const* chunk = kEnglishWordChunks; *chunk != nullptr; ++chunk) {
+            for (const char* c = *chunk; *c != '\0'; ++c) {
+                const bool digit = *c >= '0' && *c <= '9';
+                if (!digit && !(*c >= 'A' && *c <= 'Z')) { ending.push_back(*c); continue; }
+                commit();
+                shared = static_cast<size_t>(digit ? *c - '0' : *c - 'A' + 10);
+                ending.clear();
+            }
+        }
+        commit();
         static constexpr const char* kCoreWords[] = {
             "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
             "in", "is", "it", "its", "of", "on", "or", "that", "the", "this", "to", "with",

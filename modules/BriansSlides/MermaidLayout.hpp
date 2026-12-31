@@ -20,6 +20,7 @@ struct DiagramNode {
 struct DiagramEdge {
     std::string from_id;
     std::string to_id;
+    std::string label{};
     Vec2 start_pt{0.0f, 0.0f};
     Vec2 end_pt{0.0f, 0.0f};
 };
@@ -42,11 +43,14 @@ public:
             std::string id(raw_token);
             std::string label(raw_token);
 
-            const size_t open_b = raw_token.find('[');
-            const size_t close_b = raw_token.rfind(']');
-            if (open_b != std::string_view::npos && close_b != std::string_view::npos && close_b > open_b) {
+            // A[text], A(text), A((text)), A{text}, each optionally with "quoted" text
+            const size_t open_b = raw_token.find_first_of("[({");
+            if (open_b != std::string_view::npos) {
                 id = std::string(trim(raw_token.substr(0, open_b)));
-                label = std::string(trim(raw_token.substr(open_b + 1, close_b - open_b - 1)));
+                std::string_view inner = raw_token.substr(open_b);
+                while (!inner.empty() && std::string_view("[({\"/").find(inner.front()) != std::string_view::npos) inner.remove_prefix(1);
+                while (!inner.empty() && std::string_view("])}\"/").find(inner.back()) != std::string_view::npos) inner.remove_suffix(1);
+                label = std::string(trim(inner));
             }
             if (id.empty()) return {};
 
@@ -70,24 +74,70 @@ public:
                 : mermaid_src.substr(pos, next - pos);
             stmt = trim(stmt);
 
-            if (stmt.starts_with("graph ")) {
-                if (stmt.find("LR") != std::string_view::npos) scene.left_to_right = true;
+            if (stmt.starts_with("graph") || stmt.starts_with("flowchart")) {
+                scene.left_to_right = stmt.find("LR") != std::string_view::npos || stmt.find("RL") != std::string_view::npos;
             } else {
-                const size_t arrow = stmt.find("-->");
-                if (arrow != std::string_view::npos) {
-                    std::string src_id = ensure_node(stmt.substr(0, arrow));
-                    std::string dst_id = ensure_node(stmt.substr(arrow + 3));
-                    if (!src_id.empty() && !dst_id.empty()) {
-                        scene.edges.push_back(DiagramEdge{src_id, dst_id, {}, {}});
-                        const size_t s_idx = node_lookup[src_id];
-                        const size_t d_idx = node_lookup[dst_id];
-                        scene.nodes[d_idx].layer = std::max(scene.nodes[d_idx].layer, scene.nodes[s_idx].layer + 1);
+                // A --> B -->|label| C is a chain of edges
+                std::string prev;
+                std::string label;
+                std::string_view rest = stmt;
+                while (!rest.empty()) {
+                    size_t arrow = std::string_view::npos;
+                    size_t arrow_len = 3;
+                    for (const std::string_view kind : {"-->", "---", "==>", "-.->"}) {
+                        const size_t at = rest.find(kind);
+                        if (at < arrow) { arrow = at; arrow_len = kind.size(); }
+                    }
+                    if (prev.empty() && arrow == std::string_view::npos && rest.find_first_of("[({") == std::string_view::npos) break; // Not a node
+                    const std::string id = ensure_node(rest.substr(0, arrow));
+                    if (!prev.empty() && !id.empty()) scene.edges.push_back(DiagramEdge{prev, id, label, {}, {}});
+                    prev = id;
+                    label.clear();
+                    if (arrow == std::string_view::npos) break;
+                    rest = trim(rest.substr(arrow + arrow_len));
+                    if (rest.starts_with('|')) {
+                        const size_t end = rest.find('|', 1);
+                        if (end == std::string_view::npos) break;
+                        label = std::string(trim(rest.substr(1, end - 1)));
+                        rest = trim(rest.substr(end + 1));
                     }
                 }
             }
 
             if (next == std::string_view::npos) break;
             pos = next + 1;
+        }
+
+        // Edges that lead back to a node still being visited close a loop: they do not count for the layers
+        std::vector<std::vector<size_t>> out_edges(scene.nodes.size());
+        for (size_t i = 0; i < scene.edges.size(); ++i) out_edges[node_lookup[scene.edges[i].from_id]].push_back(i);
+        std::vector<uint8_t> state(scene.nodes.size(), 0); // 1 = being visited, 2 = finished
+        std::vector<bool> back(scene.edges.size(), false);
+        for (size_t root = 0; root < scene.nodes.size(); ++root) {
+            if (state[root] != 0) continue;
+            std::vector<std::pair<size_t, size_t>> path{{root, 0}};
+            state[root] = 1;
+            while (!path.empty()) {
+                const size_t n = path.back().first;
+                if (path.back().second == out_edges[n].size()) { state[n] = 2; path.pop_back(); continue; }
+                const size_t e = out_edges[n][path.back().second++];
+                const size_t to = node_lookup[scene.edges[e].to_id];
+                if (state[to] == 1) back[e] = true;
+                else if (state[to] == 0) { state[to] = 1; path.emplace_back(to, 0); }
+            }
+        }
+
+        // Longest path from a root
+        for (size_t pass = 0; pass + 1 < scene.nodes.size(); ++pass) {
+            bool moved = false;
+            for (size_t i = 0; i < scene.edges.size(); ++i) {
+                if (back[i]) continue;
+                const auto& e = scene.edges[i];
+                const auto& from = scene.nodes[node_lookup[e.from_id]];
+                auto& to = scene.nodes[node_lookup[e.to_id]];
+                if (to.layer < from.layer + 1) { to.layer = from.layer + 1; moved = true; }
+            }
+            if (!moved) break;
         }
 
         // Assign Vec2 coordinates by DAG layer

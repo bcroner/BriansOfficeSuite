@@ -1,101 +1,85 @@
-#include "AstroExporter.hpp"
-#include "EleventyExporter.hpp"
-#include "HugoExporter.hpp"
-#include "JekyllExporter.hpp"
-#include "MdxExporter.hpp"
-#include "RevealHtmlExporter.hpp"
-#include "IpynbExporter.hpp"
-#include "GemtextExporter.hpp"
-#include "ReaderHtmlExporter.hpp"
-#include "TypstExporter.hpp"
-#include "ManPageExporter.hpp"
-#include "PodExporter.hpp"
-#include "CreoleExporter.hpp"
-#include "BbCodeExporter.hpp"
-#include "TextileExporter.hpp"
-#include "OrgModeExporter.hpp"
-#include "MediaWikiExporter.hpp"
-#include "RstExporter.hpp"
+#pragma once
 #include "AsciiDocExporter.hpp"
-#include "XhtmlBookExporter.hpp"
-#include "LookupBranchFunctions.hpp"
-#include "LatexExporter.hpp"
-#include "FinancialFormulaFunctions.hpp"
-#include "StatFormulaFunctions.hpp"
-#include "WordPageLayout.hpp"
-#include "RtfExporter.hpp"
-#include "SlideHtmlExporter.hpp"
-#include "ConditionalFormatting.hpp"
-#include "DateFormulaFunctions.hpp"
-#include "CellValidation.hpp"
-#include "MathFormulaFunctions.hpp"
+#include "AstroExporter.hpp"
+#include "BbCodeExporter.hpp"
+#include "CreoleExporter.hpp"
+#include "EleventyExporter.hpp"
+#include "GemtextExporter.hpp"
 #include "HtmlExporter.hpp"
-#include "LogicalFormulaFunctions.hpp"
-#include "TextFormulaFunctions.hpp"
+#include "HugoExporter.hpp"
+#include "IpynbExporter.hpp"
+#include "JekyllExporter.hpp"
+#include "LatexExporter.hpp"
+#include "ManPageExporter.hpp"
+#include "MarkdownTable.hpp"
 #include "MarkdownTocGenerator.hpp"
-#include "ConditionalAggFunctions.hpp"
+#include "MdxExporter.hpp"
+#include "MediaWikiExporter.hpp"
+#include "OrgModeExporter.hpp"
+#include "PodExporter.hpp"
+#include "ReaderHtmlExporter.hpp"
+#include "RevealHtmlExporter.hpp"
+#include "RstExporter.hpp"
+#include "RtfExporter.hpp"
+#include "TextileExporter.hpp"
+#include "TypstExporter.hpp"
+#include "WordEngine.hpp"
+#include "WordPageLayout.hpp"
+#include "XhtmlBookExporter.hpp"
+#include "BDBCatalog.hpp"
+#include "BriansDBDriver.hpp"
+#include "CellNumberFormat.hpp"
+#include "CellValidation.hpp"
+#include "ColumnStore.hpp"
+#include "ConditionalFormat.hpp"
+#include "ConditionalFormatting.hpp"
+#include "CsvCodec.hpp"
+#include "FormulaEngine.hpp"
 #include "LiveChartSync.hpp"
-#include "LookupFunctions.hpp"
 #include "PivotTable.hpp"
+#include "SheetChart.hpp"
+#include "SheetSortFilter.hpp"
+#include "WorkbookDocument.hpp"
+#include "MermaidLayout.hpp"
+#include "SlideDeck.hpp"
+#include "SlideHtmlExporter.hpp"
 #include "SlideMasterTheme.hpp"
-#include "CrashRecoveryDaemon.hpp"
+#include "SlideProperties.hpp"
 #include "SlideTransitions.hpp"
 #include "MailAttachmentVault.hpp"
-#include <chrono>
-#include "SpellChecker.hpp"
-#include "CellNumberFormat.hpp"
-#include "MarkdownTable.hpp"
-#include "ConditionalFormat.hpp"
-#include "SheetSortFilter.hpp"
-#include "CsvCodec.hpp"
-#include "FindReplaceEngine.hpp"
-#include "WorkbookDocument.hpp"
-#include "CrossSheetEvaluator.hpp"
-#include "SystemClipboard.hpp"
-#pragma once
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <filesystem>
-#include <cstdlib>
-#include <iostream>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <unordered_map>
-#include <variant>
-#include <vector>
-#include "EditCommands.hpp"
-#include "PDFExporter.hpp"
-#include "WordEngine.hpp"
-#include "ColumnStore.hpp"
-#include "DependencyGraph.hpp"
-#include "BriansDBDriver.hpp"
-#include "BDBCatalog.hpp"
-#include "SlideDeck.hpp"
-#include "MermaidLayout.hpp"
 #include "MailEngine.hpp"
 #include "MailNetClient.hpp"
 #include "MailPreviewRenderer.hpp"
-#include "TriadOSBackend.hpp"
-#include "SheetChart.hpp"
-#include "NativeFileDialog.hpp"
+#include "MimeCodec.hpp"
+#include "OpenXml.hpp"
+#include "PDFExporter.hpp"
+#include "CrashRecoveryDaemon.hpp"
+#include "CryptoBox.hpp"
+#include "EditCommands.hpp"
+#include "FindReplaceEngine.hpp"
 #include "IGDCCodecBridge.hpp"
-
-#if __has_include(<SDL2/SDL.h>)
-  #include <SDL2/SDL.h>
-  #define BOS_HAS_SDL2 1
-#elif __has_include(<SDL.h>)
-  #include <SDL.h>
-  #define BOS_HAS_SDL2 1
-#endif
-
-#if __has_include(<imgui.h>)
-  #include <imgui.h>
-  #define BOS_HAS_IMGUI 1
-#endif
+#include "NativeFileDialog.hpp"
+#include "SpellChecker.hpp"
+#include "SystemClipboard.hpp"
+#include "TriadOSBackend.hpp"
+#include "Version.hpp"
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <variant>
+#include <vector>
 
 namespace bos::ui {
 
@@ -118,19 +102,20 @@ struct DockPanel {
 
 struct WorkspaceModels {
     bos::word::WordDocument* word_doc{nullptr};
-    bos::sheets::ColumnStore* sheet_store{nullptr};
-    bos::sheets::DependencyGraph* dep_graph{nullptr};
+    bos::sheets::ColumnStore* sheet_store{nullptr}; // Always the active tab of the shell's own workbook
     bos::sheets::BriansDBDriver* sql_driver{nullptr};
     bos::slides::SlideDeckDocument* slide_deck{nullptr};
     bos::mail::MailStoreDocument* mail_store{nullptr};
 };
 
 class WorkspaceShell {
+    friend class WorkspaceGui; // The window (WorkspaceGui.hpp)
+
 public:
     explicit WorkspaceShell(std::filesystem::path custom_dict_path = bos::core::SpellChecker::default_custom_dict_path())
         : custom_dict_path_(std::move(custom_dict_path)) {
         formula_bar_buf_.fill('\0');
-        word_editor_buf_.fill('\0');
+        word_editor_text_.clear();
         slide_title_buf_.fill('\0');
         mermaid_editor_buf_.fill('\0');
         mail_from_buf_.fill('\0');
@@ -140,6 +125,7 @@ public:
         mail_search_buf_.fill('\0');
         (void)spell_checker_.load_custom_dictionary(custom_dict_path_);
         sync_formula_bar_from_selection();
+        copy_to_buf(slide_date_buf_, slide_date_text_);
     }
 
     void set_custom_dictionary_path(std::filesystem::path filepath) {
@@ -151,11 +137,12 @@ public:
         return custom_dict_path_;
     }
 
-    void bind_models(WorkspaceModels models) noexcept {
+    WorkspaceShell(const WorkspaceShell&) = delete;
+    WorkspaceShell& operator=(const WorkspaceShell&) = delete;
+
+    void bind_models(WorkspaceModels models) {
         models_ = models;
-        if (!models_.sheet_store) {
-            models_.sheet_store = &workbook_.active_sheet().store;
-        }
+        models_.sheet_store = &workbook_.active_sheet().store;
         sync_formula_bar_from_selection();
         sync_word_buffer_from_model();
         sync_slide_buffers_from_model();
@@ -184,55 +171,254 @@ public:
         copy_to_buf(mail_body_buf_, body);
     }
 
-    bool send_composed_mail(bool attempt_network_smtp = false) {
-        if (!models_.mail_store) return false;
-        bos::mail::MailMessage msg;
-        msg.message_id = "<bos-" + std::to_string(models_.mail_store->message_count() + 1) + "@brians.dev>";
-        msg.from = mail_from_buf_.data();
-        msg.to = mail_to_buf_.data();
-        msg.subject = mail_subj_buf_.data();
-        msg.body_plain = mail_body_buf_.data();
+    enum class MailFolder : uint8_t {
+        Inbox   = 0,
+        Starred = 1,
+        Sent    = 2,
+        Drafts  = 3,
+        Archive = 4
+    };
 
-        if (msg.to.empty() || msg.subject.empty()) {
-            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Error: Recipient and Subject required");
-            return false;
+    // --- BriansMail account: kept in ~/.briansofficesuite; the password never is ---
+    struct MailAccount {
+        std::string address;
+        std::string imap_host;
+        uint16_t imap_port{993};
+        std::string smtp_host;
+        uint16_t smtp_port{465};
+        std::string username; // Empty: same as the address
+        std::string password; // Only in memory
+        bool starttls{false};
+        std::string ca_file;
+    };
+
+    void set_mail_account(MailAccount account) {
+        mail_account_ = std::move(account);
+        copy_to_buf(mail_from_buf_, mail_account_.address);
+    }
+    [[nodiscard]] const MailAccount& mail_account() const noexcept { return mail_account_; }
+
+    bool save_mail_account(const std::filesystem::path& file) const {
+        std::error_code ec;
+        std::filesystem::create_directories(file.parent_path(), ec);
+        std::ofstream out(file, std::ios::trunc);
+        const auto& a = mail_account_;
+        out << "address=" << a.address << "\nimap_host=" << a.imap_host << "\nimap_port=" << a.imap_port << "\nsmtp_host=" << a.smtp_host
+            << "\nsmtp_port=" << a.smtp_port << "\nusername=" << a.username << "\nstarttls=" << (a.starttls ? 1 : 0) << "\nca_file=" << a.ca_file << "\n";
+        return out.good();
+    }
+    bool load_mail_account(const std::filesystem::path& file) {
+        std::ifstream in(file);
+        if (!in) return false;
+        MailAccount a;
+        for (std::string line; std::getline(in, line);) {
+            const size_t eq = line.find('=');
+            if (eq == std::string::npos) continue;
+            const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
+            const auto port = static_cast<uint16_t>(std::atoi(value.c_str()));
+            if (key == "address") a.address = value;
+            else if (key == "imap_host") a.imap_host = value;
+            else if (key == "imap_port") a.imap_port = port;
+            else if (key == "smtp_host") a.smtp_host = value;
+            else if (key == "smtp_port") a.smtp_port = port;
+            else if (key == "username") a.username = value;
+            else if (key == "starttls") a.starttls = value == "1";
+            else if (key == "ca_file") a.ca_file = value;
         }
-
-        if (attempt_network_smtp) {
-            bos::mail::ServerEndpoint ep{
-                smtp_host_buf_.data(), smtp_port_, msg.from, "", bos::mail::SecurityMode::ImplicitTLS
-            };
-            bos::mail::SMTPClient client;
-            const bool net_ok = client.send_message(ep, msg);
-            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(),
-                          net_ok ? "Sent via TLS SMTP & archived locally" : "Archived locally (SMTP offline)");
-        } else {
-            std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(), "Message saved to Sent (.bos)");
-        }
-
-        std::string extra_hdrs;
-        if (mail_cc_buf_[0] != '\0') extra_hdrs += "Cc: " + std::string(mail_cc_buf_.data()) + "\n";
-        if (mail_bcc_buf_[0] != '\0') extra_hdrs += "Bcc: " + std::string(mail_bcc_buf_.data()) + "\n";
-        if (!extra_hdrs.empty()) msg.body_plain = extra_hdrs + "\n" + msg.body_plain;
-        mail_cc_buf_[0] = '\0';
-        mail_bcc_buf_[0] = '\0';
-        models_.mail_store->add_message(std::move(msg));
-        mail_subj_buf_.fill('\0');
-        mail_body_buf_.fill('\0');
+        a.password = mail_account_.password;
+        set_mail_account(std::move(a));
         return true;
     }
 
-    bool sync_remote_inbox(std::string_view username, std::string_view password) {
+    // The message in the compose form, or nullopt (with a status message) if it is incomplete
+    [[nodiscard]] std::optional<bos::mail::MailMessage> composed_message() {
+        bos::mail::MailMessage msg;
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        msg.from = mail_from_buf_.data();
+        msg.to = mail_to_buf_.data();
+        msg.cc = mail_cc_buf_.data();
+        msg.bcc = mail_bcc_buf_.data();
+        msg.subject = mail_subj_buf_.data();
+        msg.body_plain = mail_body_buf_.data();
+        msg.in_reply_to = compose_in_reply_to_;
+        msg.attachments = compose_attachments_;
+        msg.timestamp_unix_ms = static_cast<uint64_t>(now);
+        const auto own = bos::mail::mime::addresses(msg.from);
+        const size_t salt = std::hash<std::string>{}(msg.to + msg.subject + msg.body_plain) ^ models_.mail_store->message_count();
+        msg.message_id = "<" + std::to_string(now) + "." + std::to_string(salt) + "@" + (own.empty() ? "bos.local" : own[0].substr(own[0].rfind('@') + 1)) + ">";
+        msg.is_read = true;
+        msg.props["folder"] = "sent";
+        if (bos::mail::mime::addresses(msg.to + "," + msg.cc + "," + msg.bcc).empty() || msg.subject.empty()) {
+            set_mail_status("Error: Recipient and Subject required");
+            return std::nullopt;
+        }
+        return msg;
+    }
+
+    // Files a message under Sent and empties the compose form
+    void finish_composed_mail(bos::mail::MailMessage msg) {
+        models_.mail_store->add_message(std::move(msg));
+        for (size_t i = 0; i < mail_drafts_.size(); ++i) if (mail_drafts_[i].id == active_draft_id_) { mail_drafts_.erase(mail_drafts_.begin() + static_cast<std::ptrdiff_t>(i)); break; }
+        clear_mail_compose();
+    }
+
+    void clear_mail_compose() {
+        for (auto* buf : {&mail_to_buf_, &mail_cc_buf_, &mail_bcc_buf_}) buf->fill('\0');
+        mail_subj_buf_.fill('\0');
+        mail_body_buf_.fill('\0');
+        compose_attachments_.clear();
+        compose_in_reply_to_.clear();
+        active_draft_id_ = 0;
+        compose_mode_ = false;
+    }
+
+    bool attach_file_to_compose(const std::filesystem::path& path) {
+        bos::mail::MailAttachmentVault vault;
+        if (!vault.attach_file(0, path)) return false;
+        const auto& a = vault.get_attachments(0).front();
+        compose_attachments_.push_back({a.filename, a.mime_type, a.bytes});
+        return true;
+    }
+
+    [[nodiscard]] bos::mail::ServerEndpoint smtp_endpoint() const {
+        const auto& a = mail_account_;
+        return {a.smtp_host, a.smtp_port, a.username.empty() ? a.address : a.username, a.password, a.starttls ? bos::mail::SecurityMode::StartTLS : bos::mail::SecurityMode::ImplicitTLS, a.ca_file};
+    }
+    [[nodiscard]] bos::mail::ServerEndpoint imap_endpoint() const {
+        const auto& a = mail_account_;
+        return {a.imap_host, a.imap_port, a.username.empty() ? a.address : a.username, a.password, a.starttls ? bos::mail::SecurityMode::StartTLS : bos::mail::SecurityMode::ImplicitTLS, a.ca_file};
+    }
+
+    // Files the composed message under Sent; with `over_network` it is sent first and
+    // stays in the form if that fails.
+    bool send_composed_mail(bool over_network = false) {
         if (!models_.mail_store) return false;
-        bos::mail::ServerEndpoint ep{
-            imap_host_buf_.data(), imap_port_, std::string(username), std::string(password),
-            bos::mail::SecurityMode::ImplicitTLS
-        };
+        auto msg = composed_message();
+        if (!msg) return false;
+        if (over_network) {
+            bos::mail::SMTPClient client;
+            if (!client.send_message(smtp_endpoint(), *msg)) {
+                set_mail_status("Not sent: " + client.error());
+                return false;
+            }
+        }
+        finish_composed_mail(std::move(*msg));
+        set_mail_status(over_network ? "Message sent" : "Message saved to Sent (.bos)");
+        return true;
+    }
+
+    bool sync_remote_inbox() {
+        if (!models_.mail_store) return false;
         bos::mail::IMAPClient client;
-        const bool ok = client.sync_inbox(ep, *models_.mail_store, 25);
-        std::snprintf(mail_status_buf_.data(), mail_status_buf_.size(),
-                      ok ? "IMAP TLS Sync Complete" : "IMAP Sync Unreachable (Offline Mode)");
+        const size_t before = models_.mail_store->message_count();
+        const bool ok = client.sync_inbox(imap_endpoint(), *models_.mail_store);
+        set_mail_status(ok ? std::to_string(models_.mail_store->message_count() - before) + " new message(s)" : "Could not fetch mail: " + client.error());
         return ok;
+    }
+
+    void set_mail_status(std::string_view text) { copy_to_buf(mail_status_buf_, text); }
+
+    // --- Which message is meant: list positions and store positions differ once a filter is on ---
+    [[nodiscard]] const bos::mail::MailMessage* selected_mail() const {
+        const auto msgs = filtered_mail_messages();
+        return msgs.empty() ? nullptr : msgs[std::min(selected_mail_idx_, msgs.size() - 1)];
+    }
+    [[nodiscard]] std::optional<size_t> selected_mail_store_index() const {
+        const auto* m = selected_mail();
+        return m == nullptr ? std::nullopt : std::optional(static_cast<size_t>(m - models_.mail_store->messages().data()));
+    }
+    void select_mail_by_store_index(size_t store_index) {
+        const auto msgs = filtered_mail_messages();
+        for (size_t i = 0; i < msgs.size(); ++i) {
+            if (static_cast<size_t>(msgs[i] - models_.mail_store->messages().data()) == store_index) selected_mail_idx_ = i;
+        }
+    }
+
+    // Sent by the user: filed as sent, or from the account's own address
+    [[nodiscard]] bool is_own_mail(const bos::mail::MailMessage& m) const {
+        if (const auto f = m.props.find("folder"); f != m.props.end()) return f->second == "sent";
+        const auto self = bos::mail::mime::addresses(mail_from_buf_.data()), from = bos::mail::mime::addresses(m.from);
+        return !self.empty() && !from.empty() && to_lower_copy(self[0]) == to_lower_copy(from[0]);
+    }
+
+    [[nodiscard]] bool mail_in_folder(size_t i, MailFolder folder) const {
+        const auto& m = models_.mail_store->messages()[i];
+        if (folder == MailFolder::Drafts) return false; // Drafts are not messages yet
+        if (is_mail_archived(i) || folder == MailFolder::Archive) return is_mail_archived(i) && folder == MailFolder::Archive;
+        if (folder == MailFolder::Starred) return is_mail_starred(i);
+        const bool own = is_own_mail(m);
+        if (folder == MailFolder::Sent) return own;
+        return !own || to_lower_copy(m.to) == to_lower_copy(m.from); // Notes to self are incoming as well
+    }
+
+    // Stars, archive, priority, reminders, drafts etc. are saved inside the mail store
+    void store_mail_properties() {
+        if (!models_.mail_store) return;
+        auto& msgs = models_.mail_store->messages();
+        for (size_t i = 0; i < msgs.size(); ++i) {
+            auto& p = msgs[i].props;
+            const auto set = [&](const char* key, bool on, const std::string& value = "1") { if (on) p[key] = value; else p.erase(key); };
+            set("star", is_mail_starred(i));
+            set("archive", is_mail_archived(i));
+            set("priority", mail_priority(i) != MailPriority::Normal, std::to_string(static_cast<int>(mail_priority(i))));
+            const auto snooze = mail_snooze_reminder(i);
+            set("snooze", snooze.has_value(), snooze.value_or(""));
+            msgs[i].is_read = !is_mail_unread(i);
+        }
+        auto& d = models_.mail_store->properties();
+        d.clear();
+        d["signature"] = mail_signature_;
+        bos::core::ByteWriter drafts;
+        drafts.u32(static_cast<uint32_t>(mail_drafts_.size()));
+        for (const auto& m : mail_drafts_) for (const auto* f : {&m.to, &m.subject, &m.body, &m.cc, &m.bcc}) drafts.str(*f);
+        const auto draft_bytes = drafts.take();
+        d["drafts"] = std::string(draft_bytes.begin(), draft_bytes.end());
+        bos::core::ByteWriter contacts;
+        contacts.u32(static_cast<uint32_t>(mail_contacts_.size()));
+        for (const auto& c : mail_contacts_) { contacts.str(c.name); contacts.str(c.email); }
+        const auto contact_bytes = contacts.take();
+        d["contacts"] = std::string(contact_bytes.begin(), contact_bytes.end());
+    }
+
+    void load_mail_properties() {
+        if (!models_.mail_store) return;
+        starred_mail_indices_.clear();
+        archived_mail_indices_.clear();
+        mail_priorities_.clear();
+        snoozed_mail_reminders_.clear();
+        explicitly_read_mail_indices_.clear();
+        explicitly_unread_mail_indices_.clear();
+        mail_drafts_.clear();
+        mail_contacts_.clear();
+        selected_mail_idx_ = 0;
+        const auto& msgs = models_.mail_store->messages();
+        for (size_t i = 0; i < msgs.size(); ++i) {
+            const auto& p = msgs[i].props;
+            if (p.contains("star")) starred_mail_indices_.insert(i);
+            if (p.contains("archive")) archived_mail_indices_.insert(i);
+            if (const auto it = p.find("priority"); it != p.end()) mail_priorities_[i] = it->second == "1" ? MailPriority::High : MailPriority::Low;
+            if (const auto it = p.find("snooze"); it != p.end()) snoozed_mail_reminders_[i] = it->second;
+        }
+        const auto& d = models_.mail_store->properties();
+        mail_signature_ = bos::slides::property(d, "signature");
+        const auto reader = [&](const std::string& text) { return bos::core::ByteReader({reinterpret_cast<const uint8_t*>(text.data()), text.size()}); };
+        uint32_t n = 0;
+        const std::string drafts = bos::slides::property(d, "drafts"), contacts = bos::slides::property(d, "contacts");
+        if (auto in = reader(drafts); in.u32(n)) {
+            for (uint32_t i = 0; i < n; ++i) {
+                MailDraft m;
+                if (!in.str(m.to) || !in.str(m.subject) || !in.str(m.body) || !in.str(m.cc) || !in.str(m.bcc)) break;
+                m.id = next_draft_id_++;
+                mail_drafts_.push_back(std::move(m));
+            }
+        }
+        if (auto in = reader(contacts); in.u32(n)) {
+            for (uint32_t i = 0; i < n; ++i) {
+                MailContact c;
+                if (!in.str(c.name) || !in.str(c.email)) break;
+                mail_contacts_.push_back(std::move(c));
+            }
+        }
     }
 
     [[nodiscard]] std::string mail_status_message() const {
@@ -254,17 +440,18 @@ public:
     }
 
     bool write_autosave_snapshot() {
+        if (pending_crash_recovery_) return false; // Would overwrite the snapshot that can still be restored
         bool ok = false;
         if (models_.word_doc) {
             ok |= recovery_daemon_.write_slot_with("word", [&](const auto& p) { return write_doc_bos(p, *models_.word_doc); });
         }
-        ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) {
-            return export_active_sheet_csv(p.string());
-        });
+        ok |= recovery_daemon_.write_slot_with("sheets", [&](const auto& p) { return write_doc_bos(p, workbook_document()); });
         if (models_.slide_deck) {
+            store_slide_properties();
             ok |= recovery_daemon_.write_slot_with("slides", [&](const auto& p) { return write_doc_bos(p, *models_.slide_deck); });
         }
         if (models_.mail_store) {
+            store_mail_properties();
             ok |= recovery_daemon_.write_slot_with("mail", [&](const auto& p) { return write_doc_bos(p, *models_.mail_store); });
         }
         return ok;
@@ -277,6 +464,17 @@ public:
         return false;
     }
 
+    // True if the automatic copy of the mail is encrypted and `password` does not open it.
+    // Restoring without it would lose that mail: the next automatic copy replaces the file.
+    [[nodiscard]] bool recovery_password_missing(const std::string& password) const {
+        const auto path = recovery_daemon_.slot_path("mail");
+        const auto header = bos::core::IGDCCodecBridge::read_header(path);
+        if (!header || (header->flags & 2U) == 0) return false;
+        bos::mail::MailStoreDocument probe;
+        probe.set_encryption_key(password);
+        return !read_doc_bos(path, probe);
+    }
+
     bool recover_from_crash_snapshot() {
         bool restored = false;
         if (models_.word_doc) {
@@ -286,18 +484,18 @@ public:
             }
         }
         if (recovery_daemon_.restore_slot_with("sheets", [&](const auto& p) {
-            return import_active_sheet_csv(p.string());
-        })) {
-            models_.sheet_store = &workbook_.active_sheet().store;
-            recalculate_cross_sheet_cascade();
-            sync_formula_bar_from_selection();
+            bos::sheets::WorkbookDocument wb;
+            if (!read_doc_bos(p, wb)) return false;
+            adopt_workbook(std::move(wb));
+            return true;
+        })) restored = true;
+        if (models_.slide_deck && recovery_daemon_.restore_slot_with("slides", [&](const auto& p) { return read_doc_bos(p, *models_.slide_deck); })) {
+            load_slide_properties();
             restored = true;
         }
-        if (models_.slide_deck) {
-            restored |= recovery_daemon_.restore_slot_with("slides", [&](const auto& p) { return read_doc_bos(p, *models_.slide_deck); });
-        }
-        if (models_.mail_store) {
-            restored |= recovery_daemon_.restore_slot_with("mail", [&](const auto& p) { return read_doc_bos(p, *models_.mail_store); });
+        if (models_.mail_store && recovery_daemon_.restore_slot_with("mail", [&](const auto& p) { return read_doc_bos(p, *models_.mail_store); })) {
+            load_mail_properties();
+            restored = true;
         }
         if (restored) {
             pending_crash_recovery_ = false;
@@ -412,24 +610,23 @@ public:
         }
         if (positions.empty()) return 0;
 
-        // Apply replacements from back to front so earlier indices stay valid on Undo/Redo stack
-        for (auto it = positions.rbegin(); it != positions.rend(); ++it) {
-            const size_t idx = *it;
-            models_.word_doc->history().push_and_execute(
-                std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, idx, find_str.size())
-            );
-            if (!replace_str.empty()) {
-                models_.word_doc->history().push_and_execute(
-                    std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, idx, std::string(replace_str))
-                );
-            }
-        }
-        word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
-        sync_word_buffer_from_model();
+        std::string after = text;
+        (void)bos::core::FindReplaceEngine::replace_all_in_string(after, find_str, replace_str);
+        edit_word_text(after);
+        word_caret_pos_ = std::min(word_caret_pos_, after.size());
         return positions.size();
     }
 
-    // --- BriansWord Document Print Preview & Page Break (---) Pagination ---
+    // Changes the document to `after` as one undoable step
+    void edit_word_text(std::string_view after) {
+        if (!models_.word_doc) return;
+        const std::string before = models_.word_doc->buffer().str();
+        if (before == after) return;
+        models_.word_doc->history().push_and_execute(bos::core::ReplaceTextCommand::between(*models_.word_doc, before, after));
+        sync_word_buffer_from_model();
+    }
+
+    // --- BriansWord Print Preview & Pagination ---
     void set_word_print_preview(bool enabled) noexcept {
         word_print_preview_ = enabled;
         const size_t total = word_page_count();
@@ -836,15 +1033,6 @@ public:
         return true;
     }
 
-    // --- BriansMail Starred / Flagged Messages & Folder Filter (Inbox, Starred, Sent) ---
-    enum class MailFolder : uint8_t {
-        Inbox   = 0,
-        Starred = 1,
-        Sent    = 2,
-        Drafts  = 3,
-        Archive = 4
-    };
-
     // --- BriansMail CC / BCC Recipients Support in Compose Mode ---
     struct MailCcBccRecord {
         std::string cc;
@@ -865,9 +1053,10 @@ public:
     }
 
     [[nodiscard]] std::optional<MailCcBccRecord> mail_cc_bcc_for_message(size_t store_msg_index) const {
-        const auto it = mail_cc_bcc_map_.find(store_msg_index);
-        if (it == mail_cc_bcc_map_.end()) return std::nullopt;
-        return it->second;
+        if (!models_.mail_store || store_msg_index >= models_.mail_store->message_count()) return std::nullopt;
+        const auto& m = models_.mail_store->messages()[store_msg_index];
+        if (m.cc.empty() && m.bcc.empty()) return std::nullopt;
+        return MailCcBccRecord{m.cc, m.bcc};
     }
 
     // --- BriansMail Signature Auto-Append in Compose Mode ---
@@ -962,20 +1151,7 @@ public:
         const auto* m = msgs[idx];
         if (!m) return {};
 
-        std::string eml;
-        eml.reserve(m->body_plain.size() + 320);
-        eml += "Date: Sun, 27 Dec 2026 16:36:00 -0800\r\n";
-        eml += "From: " + m->from + "\r\n";
-        eml += "To: " + m->to + "\r\n";
-        eml += "Subject: " + m->subject + "\r\n";
-        eml += "Message-ID: <bos-msg-" + std::to_string(idx + 1) + "@triados.org>\r\n";
-        eml += "MIME-Version: 1.0\r\n";
-        eml += "Content-Type: text/plain; charset=UTF-8\r\n";
-        eml += "Content-Transfer-Encoding: 8bit\r\n";
-        eml += "\r\n";
-        eml += m->body_plain;
-        if (!eml.ends_with("\n")) eml += "\r\n";
-        return eml;
+        return bos::mail::MIMEParser::build_rfc5322(*m, true);
     }
 
     bool export_selected_mail_eml(const std::filesystem::path& output_path) const {
@@ -1264,22 +1440,8 @@ public:
             return mail_drafts_.size();
         }
         if (!models_.mail_store) return 0;
-        const auto all_msgs = models_.mail_store->search("");
         size_t cnt = 0;
-        for (size_t i = 0; i < all_msgs.size(); ++i) {
-            const auto* m = all_msgs[i];
-            if (!m) continue;
-            const bool is_arch = (archived_mail_indices_.count(i) > 0);
-            if (folder == MailFolder::Archive) {
-                if (is_arch) ++cnt;
-                continue;
-            }
-            if (is_arch) continue;
-            const bool is_sent = (m->from == "brian@triados.org");
-            if (folder == MailFolder::Inbox && !is_sent) ++cnt;
-            else if (folder == MailFolder::Starred && starred_mail_indices_.count(i) > 0) ++cnt;
-            else if (folder == MailFolder::Sent && is_sent) ++cnt;
-        }
+        for (size_t i = 0; i < models_.mail_store->message_count(); ++i) cnt += mail_in_folder(i, folder) ? 1U : 0U;
         return cnt;
     }
 
@@ -1412,6 +1574,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         std::string to;
         std::string subject;
         std::string body;
+        std::string cc{};
+        std::string bcc{};
     };
 
     void set_mail_compose_fields(std::string_view to, std::string_view subject, std::string_view body) {
@@ -1435,6 +1599,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                     mail_drafts_[i].to = to_str;
                     mail_drafts_[i].subject = subj_str;
                     mail_drafts_[i].body = body_str;
+                    mail_drafts_[i].cc = mail_cc_buf_.data();
+                    mail_drafts_[i].bcc = mail_bcc_buf_.data();
                     return i;
                 }
             }
@@ -1442,7 +1608,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
         const uint64_t new_id = next_draft_id_++;
         active_draft_id_ = new_id;
-        mail_drafts_.push_back(MailDraft{new_id, to_str, subj_str, body_str});
+        mail_drafts_.push_back(MailDraft{new_id, to_str, subj_str, body_str, mail_cc_buf_.data(), mail_bcc_buf_.data()});
         return mail_drafts_.size() - 1;
     }
 
@@ -1454,6 +1620,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         copy_to_buf(mail_to_buf_, d.to);
         copy_to_buf(mail_subj_buf_, d.subject);
         copy_to_buf(mail_body_buf_, d.body);
+        copy_to_buf(mail_cc_buf_, d.cc);
+        copy_to_buf(mail_bcc_buf_, d.bcc);
         return true;
     }
 
@@ -1488,7 +1656,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             ? m->subject
             : ("Re: " + m->subject);
         copy_to_buf(mail_subj_buf_, subj);
-        const std::string quoted = "\n\n> On thread, " + m->from + " wrote:\n> " + m->body_plain;
+        compose_in_reply_to_ = m->message_id;
+        std::string quoted = "\n\n" + (m->timestamp_unix_ms != 0 ? "On " + bos::mail::mime::format_date(m->timestamp_unix_ms) + ", " : std::string()) + m->from + " wrote:\n> ";
+        for (char c : m->body_plain) { quoted.push_back(c); if (c == '\n') quoted += "> "; }
         copy_to_buf(mail_body_buf_, quoted);
         apply_mail_signature_to_compose();
         return true;
@@ -1510,6 +1680,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         const std::string fwd_body = "\n\n---------- Forwarded message ----------\nFrom: " + m->from +
                                      "\nSubject: " + m->subject + "\n\n" + m->body_plain;
         copy_to_buf(mail_body_buf_, fwd_body);
+        compose_in_reply_to_.clear();
+        compose_attachments_ = m->attachments;
         apply_mail_signature_to_compose();
         return true;
     }
@@ -1537,8 +1709,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (models_.mail_store) {
             for (const auto* m : models_.mail_store->search("")) {
                 if (!m) continue;
-                for (const auto& addr : {m->from, m->to}) {
-                    if (addr.empty()) continue;
+                std::vector<std::string> known = bos::mail::mime::addresses(m->from);
+                for (auto& a : bos::mail::mime::addresses(m->to + "," + m->cc)) known.push_back(std::move(a));
+                for (const auto& addr : known) {
                     const bool exists = std::any_of(merged.begin(), merged.end(), [&](const MailContact& c) {
                         return to_lower_copy(c.email) == to_lower_copy(addr);
                     });
@@ -1585,14 +1758,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             return true;
         }
         if (!models_.mail_store) return false;
-        const auto all_msgs = models_.mail_store->search("");
-        if (store_msg_index >= all_msgs.size() || all_msgs[store_msg_index] == nullptr) return false;
-
-        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
-        const std::string from_low = to_lower_copy(all_msgs[store_msg_index]->from);
-        const bool is_sent = (!self_addr.empty() && from_low == self_addr) ||
-                             (self_addr.empty() && from_low.find("brian@") != std::string::npos);
-        return !is_sent;
+        if (store_msg_index >= models_.mail_store->message_count()) return false;
+        const auto& m = models_.mail_store->messages()[store_msg_index];
+        return !m.is_read && !is_own_mail(m);
     }
 
     void mark_all_mail_read() {
@@ -1605,28 +1773,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     [[nodiscard]] size_t unread_mail_count(MailFolder folder) const {
         if (!models_.mail_store) return 0;
-        const auto all_msgs = models_.mail_store->search("");
-        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
         size_t count = 0;
-
-        for (size_t i = 0; i < all_msgs.size(); ++i) {
-            const auto* m = all_msgs[i];
-            if (m == nullptr) continue;
-            const bool is_sent = (!self_addr.empty() && to_lower_copy(m->from) == self_addr) ||
-                                 (self_addr.empty() && to_lower_copy(m->from).find("brian@") != std::string::npos);
-
-            const bool is_arch = (archived_mail_indices_.count(i) > 0);
-            if (active_mail_folder_ == MailFolder::Archive) {
-                if (!is_arch) continue;
-            } else if (is_arch) {
-                continue;
-            }
-            if (folder == MailFolder::Starred && !is_mail_starred(i)) continue;
-            if (folder == MailFolder::Sent && !is_sent) continue;
-            if (folder == MailFolder::Inbox && is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
-
-            if (is_mail_unread(i)) ++count;
-        }
+        for (size_t i = 0; i < models_.mail_store->message_count(); ++i) count += mail_in_folder(i, folder) && is_mail_unread(i) ? 1U : 0U;
         return count;
     }
 
@@ -1657,33 +1805,29 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         std::vector<const bos::mail::MailMessage*> out;
         if (!models_.mail_store || active_mail_folder_ == MailFolder::Drafts) return out;
 
-        const auto all_msgs = models_.mail_store->search(mail_search_buf_.data());
-        const std::string self_addr = to_lower_copy(mail_from_buf_.data());
-
-        std::unordered_set<std::string> seen_thread_keys;
-        for (size_t i = 0; i < all_msgs.size(); ++i) {
-            const auto* m = all_msgs[i];
-            if (m == nullptr) continue;
-
-            const bool is_sent = (!self_addr.empty() && to_lower_copy(m->from) == self_addr) ||
-                                 (self_addr.empty() && to_lower_copy(m->from).find("brian@") != std::string::npos);
-
-            if (active_mail_folder_ == MailFolder::Starred) {
-                if (!is_mail_starred(i)) continue;
-            } else if (active_mail_folder_ == MailFolder::Sent) {
-                if (!is_sent) continue;
-            } else {
-                if (is_sent && to_lower_copy(m->to) != to_lower_copy(m->from)) continue;
+        const auto& all = models_.mail_store->messages();
+        const std::string needle = to_lower_copy(mail_search_buf_.data());
+        std::vector<size_t> order;
+        for (size_t i = 0; i < all.size(); ++i) {
+            const auto& m = all[i];
+            if (!mail_in_folder(i, active_mail_folder_)) continue;
+            if (!needle.empty() && to_lower_copy(m.subject + "\n" + m.from + "\n" + m.to + "\n" + m.body_plain).find(needle) == std::string::npos) continue;
+            if (!mail_sender_domain_filter_.empty()) {
+                const auto from = bos::mail::mime::addresses(m.from);
+                if (from.empty() || !to_lower_copy(from[0]).ends_with(mail_sender_domain_filter_)) continue;
             }
             const MailPriority p = mail_priority(i);
             if (active_mail_priority_filter_ == MailPriorityFilter::HighOnly && p != MailPriority::High) continue;
             if (active_mail_priority_filter_ == MailPriorityFilter::NormalOnly && p != MailPriority::Normal) continue;
             if (active_mail_priority_filter_ == MailPriorityFilter::LowOnly && p != MailPriority::Low) continue;
-            if (mail_thread_grouping_) {
-                const std::string tkey = normalize_mail_thread_subject(m->subject);
-                if (!seen_thread_keys.insert(tkey).second) continue;
-            }
-            out.push_back(m);
+            order.push_back(i);
+        }
+        // Newest first; messages without a date keep their place behind the dated ones
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return all[a].timestamp_unix_ms > all[b].timestamp_unix_ms; });
+        std::unordered_set<std::string> seen_threads;
+        for (size_t i : order) {
+            if (mail_thread_grouping_ && !seen_threads.insert(normalize_mail_thread_subject(all[i].subject)).second) continue;
+            out.push_back(&all[i]);
         }
         return out;
     }
@@ -1740,26 +1884,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
         for (size_t s_idx = 0; s_idx < workbook_.sheet_count() && hits.size() < max_hits; ++s_idx) {
             const auto& tab = workbook_.sheets()[s_idx];
-            for (size_t r = 0; r < 128 && hits.size() < max_hits; ++r) {
-                for (uint32_t c = 0; c < 32 && hits.size() < max_hits; ++c) {
-                    std::string cell_txt = inspect_workbook_cell_text(s_idx, c, r);
-                    if (cell_txt.empty()) {
-                        const auto v = tab.store.get_cell(c, r);
-                        if (std::holds_alternative<double>(v)) {
-                            cell_txt = format_sheet_cell_display(s_idx, c, r);
-                        }
-                    }
-                    if (!cell_txt.empty() && to_lower_copy(cell_txt).find(q_low) != std::string::npos) {
-                        hits.push_back({
-                            ActiveApp::Sheets,
-                            "SHEETS",
-                            tab.name + "!" + format_cell_coord(c, r),
-                            cell_txt,
-                            s_idx, c, r
-                        });
-                    }
-                }
-            }
+            tab.store.for_each_cell([&](uint32_t c, size_t r, const bos::sheets::CellValue&) {
+                if (hits.size() >= max_hits) return;
+                const std::string shown = format_sheet_cell_display(s_idx, c, r), text = inspect_workbook_cell_text(s_idx, c, r);
+                if (to_lower_copy(shown).find(q_low) == std::string::npos && to_lower_copy(text).find(q_low) == std::string::npos) return;
+                hits.push_back({ActiveApp::Sheets, "SHEETS", tab.name + "!" + format_cell_coord(c, r), shown == text ? shown : shown + "  " + text, s_idx, c, r});
+            });
         }
 
         if (models_.slide_deck) {
@@ -1788,12 +1918,13 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
         if (models_.mail_store) {
             const auto msgs = models_.mail_store->search(query);
-            for (size_t i = 0; i < msgs.size() && hits.size() < max_hits; ++i) {
+            for (size_t k = 0; k < msgs.size() && hits.size() < max_hits; ++k) {
+                const size_t i = static_cast<size_t>(msgs[k] - models_.mail_store->messages().data());
                 hits.push_back({
                     ActiveApp::Mail,
                     "MAIL",
-                    msgs[i]->subject,
-                    msgs[i]->from + " - " + msgs[i]->body_plain.substr(0, 40),
+                    msgs[k]->subject,
+                    msgs[k]->from + " - " + msgs[k]->body_plain.substr(0, 40),
                     i, 0, 0
                 });
             }
@@ -1820,7 +1951,13 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         } else if (hit.app == ActiveApp::Slides) {
             select_slide_with_transition(hit.primary_index);
         } else if (hit.app == ActiveApp::Mail) {
-            selected_mail_idx_ = hit.primary_index;
+            set_mail_search_query("");
+            clear_mail_sender_domain_filter();
+            active_mail_priority_filter_ = MailPriorityFilter::All;
+            for (const auto folder : {MailFolder::Inbox, MailFolder::Sent, MailFolder::Archive}) {
+                if (hit.primary_index < models_.mail_store->message_count() && mail_in_folder(hit.primary_index, folder)) { set_mail_folder(folder); break; }
+            }
+            select_mail_by_store_index(hit.primary_index);
         }
         close_global_search();
     }
@@ -1865,7 +2002,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         sync_live_charts();
 
         if (models_.slide_deck->slides().empty() && create_new_slide_if_empty) {
-            add_new_slide(live_chart_.title, "Auto-exported vector chart from BriansSheets");
+            add_new_slide(live_chart_.title);
         }
         if (models_.slide_deck->slides().empty()) return false;
 
@@ -1878,11 +2015,16 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             if (i > 0) payload += ",";
             char num_buf[64];
             std::snprintf(num_buf, sizeof(num_buf), "%.6g", live_chart_.points[i].value);
-            payload += live_chart_.points[i].label + ":" + num_buf;
+            std::string label = live_chart_.points[i].label;
+            for (char& c : label) if (c == ',' || c == '|') c = ' '; // Separators of this format
+            payload += label + ":" + num_buf;
         }
 
         bos::slides::SlideElement el{};
+        el.position = {60.0f, 130.0f};
+        el.size = {slide_width() - 120.0f, 520.0f};
         el.content = std::move(payload);
+        push_slide_undo();
         models_.slide_deck->add_element(target_idx, std::move(el));
         exported_slide_charts_[target_idx] = live_chart_;
 
@@ -1963,11 +2105,14 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     // --- BriansSheets Pivot Table & Group-By Aggregation (SUM, AVG, COUNT) ---
     size_t generate_pivot_table(const bos::sheets::PivotSpec& spec) {
-        if (!models_.sheet_store) return 0;
-        const size_t rows_written = bos::sheets::PivotTableEngine::materialize(*models_.sheet_store, spec);
-        recalculate_cross_sheet_cascade();
-        sync_formula_bar_from_selection();
-        return rows_written;
+        bos::sheets::ColumnStore scratch = *models_.sheet_store;
+        const size_t groups = bos::sheets::PivotTableEngine::materialize(scratch, spec);
+        std::vector<CellEdit> edits;
+        for (size_t r = spec.dest_row; r <= spec.dest_row + groups; ++r) {
+            for (uint32_t c = spec.dest_col; c <= spec.dest_col + 1; ++c) edits.push_back({{workbook_.active_index(), c, r}, {{}, scratch.get_cell(c, r), {}}});
+        }
+        edit_cells(edits);
+        return groups;
     }
 
     // --- Split-Pane Dual-App Workspace Mode (Side-by-Side) ---
@@ -2065,6 +2210,16 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.insert_toc", "BriansWord: Generate Table of Contents", "BriansWord"},
             {"word.print_preview", "BriansWord: Toggle Print Preview", "BriansWord"},
             {"word.page_break", "BriansWord: Insert Page Break (---)", "BriansWord"},
+            {"file.save", "Save Active Document", "File"},
+            {"file.open", "Open File...", "File"},
+            {"edit.undo", "Undo", "Edit"},
+            {"edit.redo", "Redo", "Edit"},
+            {"word.export_pdf", "BriansWord: Export PDF (.pdf)", "BriansWord"},
+            {"word.export_docx", "BriansWord: Export Microsoft Word (.docx)", "BriansWord"},
+            {"sheets.export_xlsx", "BriansSheets: Export Microsoft Excel (.xlsx)", "BriansSheets"},
+            {"slides.export_pdf", "BriansSlides: Export PDF (.pdf)", "BriansSlides"},
+            {"slides.export_html", "BriansSlides: Export HTML5 Slideshow (.html)", "BriansSlides"},
+            {"slides.delete", "BriansSlides: Delete Active Slide", "BriansSlides"},
             {"word.export_html", "BriansWord: Export Standalone HTML5", "BriansWord"},
             {"word.export_md", "BriansWord: Export Markdown (.md)", "BriansWord"},
             {"word.export_txt", "BriansWord: Export Plain Text (.txt)", "BriansWord"},
@@ -2092,6 +2247,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             {"word.export_ipynb", "BriansWord: Export Jupyter Notebook (.ipynb)", "BriansWord"},
             {"mail.export_md", "BriansMail: Export Selected Message to Markdown (.md)", "BriansMail"},
             {"mail.export_eml", "BriansMail: Export Selected Message to EML (.eml)", "BriansMail"},
+            {"mail.reply", "BriansMail: Reply to Selected Message", "BriansMail"},
             {"mail.mark_all_read", "BriansMail: Mark All Filtered Messages Read", "BriansMail"},
             {"sheets.autosum", "BriansSheets: Auto-Sum Selection (Alt+=)", "BriansSheets"},
             {"sheets.export_chart_slide", "Export Live Chart to BriansSlides", "BriansSheets"},
@@ -2121,6 +2277,27 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return filtered_palette_cmds_;
     }
 
+    // Where command-palette exports are written (default: ~/Documents, else the home folder)
+    void set_export_directory(std::filesystem::path dir) { export_dir_ = std::move(dir); }
+    [[nodiscard]] const std::filesystem::path& last_export_path() const noexcept { return last_export_path_; }
+
+    [[nodiscard]] std::filesystem::path export_target(const std::string& filename) {
+        std::error_code ec;
+        std::filesystem::path dir = export_dir_;
+        if (dir.empty()) {
+            dir = bos::core::CrashRecoveryDaemon::default_recovery_dir().parent_path().parent_path();
+            if (std::filesystem::is_directory(dir / "Documents", ec)) dir /= "Documents";
+        }
+        last_export_path_ = dir / filename;
+        return last_export_path_;
+    }
+
+    [[nodiscard]] static std::string today_text() {
+        const auto today = bos::sheets::FormulaEngine::parse("=TODAY()");
+        const bos::sheets::WorkbookStore empty;
+        return bos::sheets::FormulaEngine::evaluate(*today, {&empty, 0, 0, 0, nullptr}).cells[0].to_text();
+    }
+
     bool execute_palette_command(std::string_view cmd_id) {
         close_command_palette();
         if (cmd_id == "app.word") { disable_split_pane(); switch_workspace(ActiveApp::Word); return true; }
@@ -2134,33 +2311,44 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (cmd_id == "word.insert_toc") { switch_workspace(ActiveApp::Word); return insert_word_table_of_contents(); }
         if (cmd_id == "word.print_preview") { switch_workspace(ActiveApp::Word); set_word_print_preview(!word_print_preview()); return true; }
         if (cmd_id == "word.page_break") { switch_workspace(ActiveApp::Word); return insert_word_page_break(); }
-        if (cmd_id == "word.export_html") { switch_workspace(ActiveApp::Word); return export_word_html("briansword_export.html"); }
-        if (cmd_id == "word.export_md") { switch_workspace(ActiveApp::Word); return export_word_markdown("briansword_export.md"); }
-        if (cmd_id == "word.export_txt") { switch_workspace(ActiveApp::Word); return export_word_plaintext("briansword_export.txt"); }
-        if (cmd_id == "word.export_rtf") { switch_workspace(ActiveApp::Word); return export_word_rtf("briansword_export.rtf"); }
-        if (cmd_id == "word.export_tex") { switch_workspace(ActiveApp::Word); return export_word_latex("briansword_export.tex"); }
-        if (cmd_id == "word.export_xhtml") { switch_workspace(ActiveApp::Word); return export_word_xhtml("briansword_chapter.xhtml"); }
-        if (cmd_id == "word.export_adoc") { switch_workspace(ActiveApp::Word); return export_word_asciidoc("briansword_export.adoc"); }
-        if (cmd_id == "word.export_rst") { switch_workspace(ActiveApp::Word); return export_word_rst("briansword_export.rst"); }
-        if (cmd_id == "word.export_wiki") { switch_workspace(ActiveApp::Word); return export_word_mediawiki("briansword_export.wiki"); }
-        if (cmd_id == "word.export_org") { switch_workspace(ActiveApp::Word); return export_word_org("briansword_export.org"); }
-        if (cmd_id == "word.export_textile") { switch_workspace(ActiveApp::Word); return export_word_textile("briansword_export.textile"); }
-        if (cmd_id == "word.export_bbcode") { switch_workspace(ActiveApp::Word); return export_word_bbcode("briansword_export.bbcode"); }
-        if (cmd_id == "word.export_creole") { switch_workspace(ActiveApp::Word); return export_word_creole("briansword_export.creole"); }
-        if (cmd_id == "word.export_pod") { switch_workspace(ActiveApp::Word); return export_word_pod("briansword_export.pod"); }
-        if (cmd_id == "word.export_man") { switch_workspace(ActiveApp::Word); return export_word_manpage("briansword.1"); }
-        if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst("briansword_export.typ"); }
-        if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html("briansword_reader.html"); }
-        if (cmd_id == "word.export_reveal_html") { switch_workspace(ActiveApp::Word); return export_word_reveal_html("briansword_slides.html"); }
-        if (cmd_id == "word.export_mdx") { switch_workspace(ActiveApp::Word); return export_word_mdx("briansword_docs.mdx"); }
-        if (cmd_id == "word.export_jekyll") { switch_workspace(ActiveApp::Word); return export_word_jekyll("2026-12-27-briansword-post.md"); }
-        if (cmd_id == "word.export_hugo") { switch_workspace(ActiveApp::Word); return export_word_hugo("briansword_hugo.md"); }
-        if (cmd_id == "word.export_eleventy") { switch_workspace(ActiveApp::Word); return export_word_eleventy("briansword_11ty.md"); }
-        if (cmd_id == "word.export_astro") { switch_workspace(ActiveApp::Word); return export_word_astro("briansword_astro.md"); }
-        if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext("briansword_capsule.gmi"); }
-        if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb("briansword_notebook.ipynb"); }
-        if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown("briansmail_message.md"); }
-        if (cmd_id == "mail.export_eml") { switch_workspace(ActiveApp::Mail); return export_selected_mail_eml("briansmail_message.eml"); }
+        if (cmd_id == "file.save") return save_workspace_bos(active_document_path());
+        if (cmd_id == "file.open") return open_workspace_bos();
+        if (cmd_id == "edit.undo") return undo();
+        if (cmd_id == "edit.redo") return redo();
+        if (cmd_id == "word.export_pdf") { switch_workspace(ActiveApp::Word); return export_word_to_pdf(export_target("briansword_export.pdf")); }
+        if (cmd_id == "word.export_docx") { switch_workspace(ActiveApp::Word); return export_word_docx(export_target("briansword_export.docx")); }
+        if (cmd_id == "sheets.export_xlsx") { switch_workspace(ActiveApp::Sheets); return bos::formats::OpenXml::export_xlsx(workbook_document(), export_target("brianssheets_export.xlsx")); }
+        if (cmd_id == "slides.export_pdf") { switch_workspace(ActiveApp::Slides); return export_slides_to_pdf(export_target("briansslides_export.pdf")); }
+        if (cmd_id == "slides.export_html") { switch_workspace(ActiveApp::Slides); return export_slides_html(export_target("briansslides_export.html")); }
+        if (cmd_id == "slides.delete") { switch_workspace(ActiveApp::Slides); return delete_active_slide(); }
+        if (cmd_id == "word.export_html") { switch_workspace(ActiveApp::Word); return export_word_html(export_target("briansword_export.html")); }
+        if (cmd_id == "word.export_md") { switch_workspace(ActiveApp::Word); return export_word_markdown(export_target("briansword_export.md")); }
+        if (cmd_id == "word.export_txt") { switch_workspace(ActiveApp::Word); return export_word_plaintext(export_target("briansword_export.txt")); }
+        if (cmd_id == "word.export_rtf") { switch_workspace(ActiveApp::Word); return export_word_rtf(export_target("briansword_export.rtf")); }
+        if (cmd_id == "word.export_tex") { switch_workspace(ActiveApp::Word); return export_word_latex(export_target("briansword_export.tex")); }
+        if (cmd_id == "word.export_xhtml") { switch_workspace(ActiveApp::Word); return export_word_xhtml(export_target("briansword_chapter.xhtml")); }
+        if (cmd_id == "word.export_adoc") { switch_workspace(ActiveApp::Word); return export_word_asciidoc(export_target("briansword_export.adoc")); }
+        if (cmd_id == "word.export_rst") { switch_workspace(ActiveApp::Word); return export_word_rst(export_target("briansword_export.rst")); }
+        if (cmd_id == "word.export_wiki") { switch_workspace(ActiveApp::Word); return export_word_mediawiki(export_target("briansword_export.wiki")); }
+        if (cmd_id == "word.export_org") { switch_workspace(ActiveApp::Word); return export_word_org(export_target("briansword_export.org")); }
+        if (cmd_id == "word.export_textile") { switch_workspace(ActiveApp::Word); return export_word_textile(export_target("briansword_export.textile")); }
+        if (cmd_id == "word.export_bbcode") { switch_workspace(ActiveApp::Word); return export_word_bbcode(export_target("briansword_export.bbcode")); }
+        if (cmd_id == "word.export_creole") { switch_workspace(ActiveApp::Word); return export_word_creole(export_target("briansword_export.creole")); }
+        if (cmd_id == "word.export_pod") { switch_workspace(ActiveApp::Word); return export_word_pod(export_target("briansword_export.pod")); }
+        if (cmd_id == "word.export_man") { switch_workspace(ActiveApp::Word); return export_word_manpage(export_target("briansword.1")); }
+        if (cmd_id == "word.export_typst") { switch_workspace(ActiveApp::Word); return export_word_typst(export_target("briansword_export.typ")); }
+        if (cmd_id == "word.export_reader_html") { switch_workspace(ActiveApp::Word); return export_word_reader_html(export_target("briansword_reader.html")); }
+        if (cmd_id == "word.export_reveal_html") { switch_workspace(ActiveApp::Word); return export_word_reveal_html(export_target("briansword_slides.html")); }
+        if (cmd_id == "word.export_mdx") { switch_workspace(ActiveApp::Word); return export_word_mdx(export_target("briansword_docs.mdx")); }
+        if (cmd_id == "word.export_jekyll") { switch_workspace(ActiveApp::Word); return export_word_jekyll(export_target(today_text() + "-briansword-post.md")); }
+        if (cmd_id == "word.export_hugo") { switch_workspace(ActiveApp::Word); return export_word_hugo(export_target("briansword_hugo.md")); }
+        if (cmd_id == "word.export_eleventy") { switch_workspace(ActiveApp::Word); return export_word_eleventy(export_target("briansword_11ty.md")); }
+        if (cmd_id == "word.export_astro") { switch_workspace(ActiveApp::Word); return export_word_astro(export_target("briansword_astro.md")); }
+        if (cmd_id == "word.export_gmi") { switch_workspace(ActiveApp::Word); return export_word_gemtext(export_target("briansword_capsule.gmi")); }
+        if (cmd_id == "word.export_ipynb") { switch_workspace(ActiveApp::Word); return export_word_ipynb(export_target("briansword_notebook.ipynb")); }
+        if (cmd_id == "mail.export_md") { switch_workspace(ActiveApp::Mail); return export_selected_mail_markdown(export_target("briansmail_message.md")); }
+        if (cmd_id == "mail.export_eml") { switch_workspace(ActiveApp::Mail); return export_selected_mail_eml(export_target("briansmail_message.eml")); }
+        if (cmd_id == "mail.reply") { switch_workspace(ActiveApp::Mail); return reply_to_selected_mail(); }
         if (cmd_id == "mail.mark_all_read") { switch_workspace(ActiveApp::Mail); (void)mark_all_filtered_mail_read(); return true; }
         if (cmd_id == "sheets.autosum") { switch_workspace(ActiveApp::Sheets); return trigger_auto_sum(); }
         if (cmd_id == "sheets.export_chart_slide") { return export_live_chart_to_slide(true); }
@@ -2414,10 +2602,12 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     }
 
     void set_slide_master_accent_color(uint32_t argb) noexcept {
+        slide_accent_custom_ = true;
         slide_master_typo_.accent_argb = argb;
     }
 
     void reset_slide_master_typography() noexcept {
+        slide_accent_custom_ = false;
         slide_master_typo_ = SlideMasterTypography{};
     }
 
@@ -2484,31 +2674,41 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                                      std::string secondary_text = "") {
         if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
         const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        push_slide_undo();
         slide_layouts_[idx] = kind;
+        const float w = slide_width();
 
-        auto& slide = const_cast<bos::slides::Slide&>(models_.slide_deck->slides()[idx]);
+        auto& slide = models_.slide_deck->slides()[idx];
         slide.elements.clear();
 
         if (kind == SlideLayoutKind::Title) {
             if (!primary_text.empty()) {
                 bos::slides::SlideElement el{};
                 el.kind = bos::slides::ElementKind::TextBox;
+                el.position = {80.0f, 260.0f};
+                el.size = {w - 160.0f, 240.0f};
                 el.content = std::move(primary_text);
                 slide.elements.push_back(std::move(el));
             }
         } else if (kind == SlideLayoutKind::TwoColumn) {
             bos::slides::SlideElement left_el{};
             left_el.kind = bos::slides::ElementKind::TextBox;
+            left_el.position = {50.0f, 130.0f};
+            left_el.size = {w / 2 - 70.0f, 520.0f};
             left_el.content = primary_text.empty() ? "Left Column: Key Metrics" : std::move(primary_text);
             slide.elements.push_back(std::move(left_el));
 
             bos::slides::SlideElement right_el{};
             right_el.kind = bos::slides::ElementKind::TextBox;
+            right_el.position = {w / 2 + 20.0f, 130.0f};
+            right_el.size = {w / 2 - 70.0f, 520.0f};
             right_el.content = secondary_text.empty() ? "Right Column: Analysis" : std::move(secondary_text);
             slide.elements.push_back(std::move(right_el));
         } else if (kind == SlideLayoutKind::FullChart) {
             bos::slides::SlideElement chart_el{};
             chart_el.kind = bos::slides::ElementKind::MermaidDiagram;
+            chart_el.position = {40.0f, 110.0f};
+            chart_el.size = {w - 80.0f, 560.0f};
             chart_el.content = primary_text.empty() ? "Full-Bleed Telemetry Chart" : std::move(primary_text);
             slide.elements.push_back(std::move(chart_el));
         }
@@ -2523,35 +2723,22 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     // --- BriansSlides Export Presentation Deck to Standalone HTML5 Slideshow ---
     [[nodiscard]] std::string render_slides_html5() const {
         if (!models_.slide_deck) return {};
-        return bos::slides::SlideHtmlExporter::to_html5_slideshow(
-            *models_.slide_deck, slide_speaker_notes_, (slide_master_theme() == bos::slides::SlideThemeKind::Blueprint ? "Blueprint" : (slide_master_theme() == bos::slides::SlideThemeKind::SolarizedLight ? "Solarized Light" : "Dark Nebula")));
+        return bos::slides::SlideHtmlExporter::to_html5_slideshow(*models_.slide_deck, slide_speaker_notes_, slide_styles());
     }
 
     bool export_slides_html(const std::filesystem::path& output_path) const {
         if (!models_.slide_deck) return false;
-        return bos::slides::SlideHtmlExporter::export_file(
-            output_path, *models_.slide_deck, slide_speaker_notes_, (slide_master_theme() == bos::slides::SlideThemeKind::Blueprint ? "Blueprint" : (slide_master_theme() == bos::slides::SlideThemeKind::SolarizedLight ? "Solarized Light" : "Dark Nebula")));
+        return bos::slides::SlideHtmlExporter::export_file(output_path, *models_.slide_deck, slide_speaker_notes_, slide_styles());
     }
 
     // --- BriansSlides Duplicate Slide & Reorder Slide Up/Down Controls ---
     bool duplicate_active_slide() {
         if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
         const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        push_slide_undo();
         if (!models_.slide_deck->duplicate_slide(idx)) return false;
-
-        if (auto nit = slide_speaker_notes_.find(idx); nit != slide_speaker_notes_.end()) {
-            slide_speaker_notes_[idx + 1] = nit->second;
-        }
-        if (auto tit = slide_transitions_.find(idx); tit != slide_transitions_.end()) {
-            slide_transitions_[idx + 1] = tit->second;
-        }
-        if (auto cit = exported_slide_charts_.find(idx); cit != exported_slide_charts_.end()) {
-            exported_slide_charts_[idx + 1] = cit->second;
-        }
-        if (auto bit = slide_backgrounds_.find(idx); bit != slide_backgrounds_.end()) {
-            slide_backgrounds_[idx + 1] = bit->second;
-        }
         active_slide_idx_ = idx + 1;
+        load_slide_properties(); // Notes, background and transition travel inside the copied slide
         return true;
     }
 
@@ -2561,9 +2748,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
         const size_t a = active_slide_idx_;
         const size_t b = a - 1;
+        push_slide_undo();
         if (!models_.slide_deck->move_slide(a, b)) return false;
-        swap_slide_metadata(a, b);
         active_slide_idx_ = b;
+        load_slide_properties();
         return true;
     }
 
@@ -2573,39 +2761,17 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
         const size_t a = active_slide_idx_;
         const size_t b = a + 1;
+        push_slide_undo();
         if (!models_.slide_deck->move_slide(a, b)) return false;
-        swap_slide_metadata(a, b);
         active_slide_idx_ = b;
+        load_slide_properties();
         return true;
-    }
-
-    void swap_slide_metadata(size_t a, size_t b) {
-        auto swap_map_entry = [](auto& m, size_t k1, size_t k2) {
-            const auto it1 = m.find(k1);
-            const auto it2 = m.find(k2);
-            const bool has1 = (it1 != m.end());
-            const bool has2 = (it2 != m.end());
-            if (has1 && has2) {
-                std::swap(it1->second, it2->second);
-            } else if (has1) {
-                auto v = std::move(it1->second);
-                m.erase(it1);
-                m[k2] = std::move(v);
-            } else if (has2) {
-                auto v = std::move(it2->second);
-                m.erase(it2);
-                m[k1] = std::move(v);
-            }
-        };
-        swap_map_entry(slide_speaker_notes_, a, b);
-        swap_map_entry(slide_transitions_, a, b);
-        swap_map_entry(exported_slide_charts_, a, b);
-        swap_map_entry(slide_backgrounds_, a, b);
     }
 
     // --- BriansSlides Slide Master Themes (Dark Nebula, Solarized Light, Blueprint) ---
     void set_slide_master_theme(bos::slides::SlideThemeKind kind) noexcept {
         active_slide_theme_ = kind;
+        if (!slide_accent_custom_) slide_master_typo_.accent_argb = slide_master_palette().accent_argb;
     }
 
     [[nodiscard]] bos::slides::SlideThemeKind slide_master_theme() const noexcept {
@@ -2617,13 +2783,14 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     }
 
     // --- BriansSlides Transition Effects (Fade, SlideLeft, Zoom) & Auto-Advance Rehearsal ---
-    void set_slide_transition(size_t slide_idx, bos::slides::TransitionEffect effect, uint32_t duration_ms = 400) {
-        slide_transitions_[slide_idx] = {effect, duration_ms};
+    // duration_ms 0 means the deck's default duration
+    void set_slide_transition(size_t slide_idx, bos::slides::TransitionEffect effect, uint32_t duration_ms = 0) {
+        slide_transitions_[slide_idx] = {effect, duration_ms != 0 ? duration_ms : slide_transition_duration_ms_};
     }
 
     [[nodiscard]] bos::slides::SlideTransitionSpec get_slide_transition(size_t slide_idx) const {
         auto it = slide_transitions_.find(slide_idx);
-        return (it != slide_transitions_.end()) ? it->second : bos::slides::SlideTransitionSpec{};
+        return (it != slide_transitions_.end()) ? it->second : bos::slides::SlideTransitionSpec{bos::slides::TransitionEffect::Fade, slide_transition_duration_ms_};
     }
 
     void select_slide_with_transition(size_t index) {
@@ -2662,7 +2829,6 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         if (!rehearsal_mode_active_ || !models_.slide_deck) return false;
 
         rehearsal_accum_ms_ += dt_ms;
-        advance_presenter_timer_seconds(dt_ms / 1000ULL);
         if (rehearsal_accum_ms_ >= rehearsal_interval_ms_) {
             rehearsal_recorded_ms_[active_slide_idx_] = rehearsal_accum_ms_;
             rehearsal_accum_ms_ = 0;
@@ -2751,6 +2917,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     // --- BriansWord Spellcheck & Custom Dictionary ---
     void add_word_to_custom_dictionary(std::string_view word) {
         spell_checker_.add_custom_word(word);
+        spelling_valid_ = false;
         if (!custom_dict_path_.empty()) {
             (void)spell_checker_.save_custom_dictionary(custom_dict_path_);
         }
@@ -2758,7 +2925,14 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     [[nodiscard]] std::vector<bos::core::MisspelledSpan> check_word_spelling() const {
         if (!models_.word_doc || !spellcheck_enabled_) return {};
-        return spell_checker_.check_text(models_.word_doc->buffer().str());
+        // Checked again only when the text or the dictionary has changed
+        std::string text = models_.word_doc->buffer().str();
+        if (!spelling_valid_ || text != spelling_text_) {
+            spelling_spans_ = spell_checker_.check_text(text, false);
+            spelling_text_ = std::move(text);
+            spelling_valid_ = true;
+        }
+        return spelling_spans_;
     }
 
     bool apply_spelling_correction(const bos::core::MisspelledSpan& span, std::string_view replacement) {
@@ -2766,14 +2940,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         const std::string cur = models_.word_doc->buffer().str();
         if (span.offset + span.length > cur.size()) return false;
 
-        models_.word_doc->history().push_and_execute(
-            std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, span.offset, span.length)
-        );
-        if (!replacement.empty()) {
-            models_.word_doc->history().push_and_execute(
-                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, span.offset, std::string(replacement))
-            );
-        }
+        std::string after = cur;
+        after.replace(span.offset, span.length, replacement);
+        edit_word_text(after);
         word_caret_pos_ = span.offset + replacement.size();
         sync_word_buffer_from_model();
         return true;
@@ -2876,8 +3045,11 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     bool export_word_to_pdf(const std::filesystem::path& filepath = "BriansWord_Export.pdf") const {
         if (!models_.word_doc) return false;
-        return bos::core::PDFExporter::export_word_markdown_pdf(
-            "BriansWord Document", models_.word_doc->buffer().str(), filepath);
+        return bos::formats::PDFExporter::export_word(models_.word_doc->metadata().title, models_.word_doc->buffer().str(), filepath);
+    }
+
+    bool export_word_docx(const std::filesystem::path& filepath) const {
+        return models_.word_doc && bos::formats::OpenXml::export_docx(*models_.word_doc, filepath);
     }
 
     // --- BriansSheets Freeze Panes (Frozen Header Rows & Columns) ---
@@ -3027,8 +3199,23 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     // --- BriansSheets Multi-Column Sorting (A->Z / Z->A) & Auto-Filter ---
     bool sort_active_sheet(const std::vector<bos::sheets::SortKey>& keys, bool has_header = true) {
         if (!models_.sheet_store || keys.empty()) return false;
-        bos::sheets::SheetSortFilterEngine::sort_range(*models_.sheet_store, keys, has_header ? 1 : 0);
-        recalculate_cross_sheet_cascade();
+        const auto [cols, rows] = models_.sheet_store->used_extent();
+        const size_t first = has_header ? 1 : 0;
+        if (rows <= first + 1) return true;
+        const auto order = bos::sheets::SheetSortFilterEngine::sorted_rows(*models_.sheet_store, keys, first, rows - 1);
+        const size_t sheet = workbook_.active_index();
+        std::vector<CellEdit> edits;
+        for (size_t i = 0; i < order.size(); ++i) {
+            if (order[i] == first + i) continue;
+            for (uint32_t c = 0; c < cols; ++c) {
+                CellContent content = cell_content({sheet, c, order[i]});
+                if (!content.formula.empty()) {
+                    content.formula = bos::sheets::FormulaEngine::shift_references(content.formula, 0, static_cast<int64_t>(first + i) - static_cast<int64_t>(order[i]));
+                }
+                edits.push_back({{sheet, c, first + i}, std::move(content)});
+            }
+        }
+        edit_cells(edits);
         return true;
     }
 
@@ -3085,18 +3272,151 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         std::vector<std::vector<std::string>> grid;
         if (!bos::sheets::CsvCodec::read_file_grid(*target, grid, delim)) return false;
 
-        const uint32_t orig_col = selected_col_;
-        const size_t orig_row = selected_row_;
-
+        // The file replaces the contents of the active tab
+        const size_t sheet = workbook_.active_index();
+        std::map<bos::sheets::FormulaKey, CellContent> cells;
+        models_.sheet_store->for_each_cell([&](uint32_t c, size_t r, const bos::sheets::CellValue&) { cells[{sheet, c, r}] = {}; });
         for (size_t r = 0; r < grid.size(); ++r) {
             for (uint32_t c = 0; c < grid[r].size(); ++c) {
-                if (grid[r][c].empty()) continue;
-                select_sheet_cell(c, r);
-                (void)commit_formula_bar(grid[r][c]);
+                if (!grid[r][c].empty()) cells[{sheet, c, r}] = parse_cell_input(grid[r][c]);
             }
         }
-        select_sheet_cell(orig_col, orig_row);
+        edit_cells({cells.begin(), cells.end()});
         return true;
+    }
+
+    // --- BriansDB (.bdb) browser and query builder ---
+    void refresh_bdb_browser(const std::filesystem::path& dir) {
+        bdb_scan_dir_ = dir;
+        bdb_files_ = bos::sheets::BDBCatalog::scan_directory(dir);
+        selected_bdb_idx_ = 0;
+        if (!bdb_files_.empty()) select_bdb_file(0);
+        if (models_.sql_driver) models_.sql_driver->set_search_directory(dir);
+    }
+
+    void select_bdb_file(size_t index) {
+        if (index >= bdb_files_.size()) return;
+        selected_bdb_idx_ = index;
+        selected_bdb_table_idx_ = 0;
+        query_spec_ = {};
+        query_spec_.db_path = bdb_files_[index].full_path.string();
+        if (!bdb_files_[index].tables.empty()) {
+            query_spec_.table_name = bdb_files_[index].tables[0].table_name;
+            query_spec_.selected_columns = bdb_files_[index].tables[0].columns;
+        }
+    }
+
+    [[nodiscard]] const std::vector<bos::sheets::BDBFileEntry>& bdb_files() const noexcept { return bdb_files_; }
+
+    // Puts the built =SQL(...) formula into the selected cell
+    bool execute_query_builder_into_selection() {
+        const std::string formula = bos::sheets::BDBCatalog::build_sql_formula(query_spec_);
+        return !formula.empty() && commit_formula_bar(formula);
+    }
+
+    // Writes the active tab as a .bdb table: the first row holds the column names
+    bool export_active_sheet_bdb(const std::filesystem::path& path) const {
+        const auto& tab = workbook_.active_sheet();
+        const auto [cols, rows] = tab.store.used_extent();
+        if (cols == 0 || rows == 0) return false;
+        bos::sheets::SQLResultTable table;
+        for (uint32_t c = 0; c < cols; ++c) {
+            const std::string name = inspect_value_text(tab.store.get_cell(c, 0));
+            table.column_names.push_back(name.empty() ? bos::sheets::FormulaEngine::column_name(c) : name);
+        }
+        for (size_t r = 1; r < rows; ++r) {
+            std::vector<bos::sheets::SQLFieldValue> row;
+            for (uint32_t c = 0; c < cols; ++c) row.push_back(tab.store.get_cell(c, r));
+            table.rows.push_back(std::move(row));
+        }
+        return bos::sheets::BriansDBDriver::write_binary_bdb_file(path, tab.name, table);
+    }
+
+    // --- Cell editing: every change goes through edit_cells, is undoable and recalculates ---
+    struct CellContent {
+        std::string formula; // "=..." or empty
+        bos::sheets::CellValue value;
+        std::optional<bos::sheets::CellNumberFormat> format;
+    };
+    using CellEdit = std::pair<bos::sheets::FormulaKey, CellContent>;
+
+    [[nodiscard]] CellContent cell_content(const bos::sheets::FormulaKey& k) const {
+        CellContent out;
+        const std::string key = k.str();
+        if (const auto f = workbook_formulas_.find(key); f != workbook_formulas_.end()) out.formula = f->second;
+        else if (!calculator_.is_spilled(k)) out.value = workbook_.sheets()[k.sheet].store.get_cell(k.col, k.row);
+        if (const auto f = cell_number_formats_.find(key); f != cell_number_formats_.end()) out.format = f->second;
+        return out;
+    }
+
+    // What typing `text` into a cell means: formula, number, 12%, $1,234.50, TRUE or text.
+    // A leading apostrophe keeps anything as text.
+    [[nodiscard]] static CellContent parse_cell_input(std::string_view text) {
+        CellContent out;
+        if (text.empty()) return out;
+        if (text.front() == '\'') { out.value = std::string(text.substr(1)); return out; }
+        if (text.front() == '=' && text.size() > 1) { out.formula = std::string(text); return out; }
+        std::string plain(text);
+        if (const auto n = bos::sheets::CsvCodec::parse_plain_number(plain)) { out.value = *n; return out; }
+        const bool percent = plain.ends_with('%');
+        const bool dollar = plain.starts_with('$') || plain.starts_with("-$");
+        if (percent) plain.pop_back();
+        if (dollar) plain.erase(plain.find('$'), 1);
+        const size_t comma = plain.find(',');
+        // Commas count only as thousands separators: 1,234,567.5 but not 1,2,3 or 1234,5
+        bool grouped = comma != std::string::npos;
+        if (grouped) {
+            const size_t first = plain.starts_with('-') ? 1 : 0;
+            const size_t end = std::min(plain.find('.'), plain.size());
+            size_t group = 0;
+            bool leading = true;
+            for (size_t i = first; i < end; ++i) {
+                if (plain[i] != ',') { ++group; continue; }
+                grouped = grouped && (leading ? group >= 1 && group <= 3 : group == 3);
+                leading = false;
+                group = 0;
+            }
+            grouped = grouped && comma < end && group == 3 && plain.find(',', end) == std::string::npos;
+        }
+        if (grouped) std::erase(plain, ',');
+        if (!plain.empty() && (percent || dollar || comma != std::string::npos)) {
+            if (const auto n = bos::sheets::CsvCodec::parse_plain_number(plain)) {
+                const size_t dot = plain.find('.');
+                const auto places = static_cast<uint8_t>(dot == std::string::npos ? 0 : std::min<size_t>(plain.size() - dot - 1, 6));
+                out.value = percent ? *n / 100.0 : *n;
+                out.format = bos::sheets::CellNumberFormat{percent ? bos::sheets::NumberStyleKind::Percentage : dollar ? bos::sheets::NumberStyleKind::Currency : bos::sheets::NumberStyleKind::Fixed, places, '$'};
+                return out;
+            }
+        }
+        const std::string up = to_upper_copy(text);
+        out.value = up == "TRUE" || up == "FALSE" ? up : std::string(text);
+        return out;
+    }
+
+    void edit_cells(const std::vector<CellEdit>& edits) {
+        if (edits.empty()) return;
+        SheetUndo undo;
+        for (const auto& [key, content] : edits) undo.push_back({key, cell_content(key), content});
+        for (const auto& [key, content] : edits) put_cell(key, content);
+        sheet_undo_.push_back(std::move(undo));
+        if (sheet_undo_.size() > 200) sheet_undo_.erase(sheet_undo_.begin());
+        sheet_redo_.clear();
+        recalculate_workbook();
+    }
+
+    bool sheet_undo() { return replay_sheet_edit(sheet_undo_, sheet_redo_, true); }
+    bool sheet_redo() { return replay_sheet_edit(sheet_redo_, sheet_undo_, false); }
+
+    // Undo and redo for whichever app is active
+    bool undo() {
+        if (active_app_ == ActiveApp::Word) return word_undo();
+        if (active_app_ == ActiveApp::Sheets) return sheet_undo();
+        return active_app_ == ActiveApp::Slides && slide_undo();
+    }
+    bool redo() {
+        if (active_app_ == ActiveApp::Word) return word_redo();
+        if (active_app_ == ActiveApp::Sheets) return sheet_redo();
+        return active_app_ == ActiveApp::Slides && slide_redo();
     }
 
     // --- Find & Replace Engine (Cmd+F / Cmd+H) across BriansWord & BriansSheets ---
@@ -3136,23 +3456,23 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
 
         if (active_app_ == ActiveApp::Sheets) {
-            const size_t total_sheets = workbook_.sheet_count();
-            for (size_t s_off = 0; s_off < total_sheets; ++s_off) {
-                const size_t s_idx = (workbook_.active_index() + s_off) % total_sheets;
-                for (size_t r = 0; r < 256; ++r) {
-                    for (uint32_t c = 0; c < 32; ++c) {
-                        if (s_off == 0 && (r < selected_row_ || (r == selected_row_ && c <= selected_col_))) {
-                            continue;
-                        }
-                        const std::string cell_repr = inspect_workbook_cell_text(s_idx, c, r);
-                        if (cell_repr.find(needle) != std::string::npos) {
-                            (void)select_sheet_tab(s_idx);
-                            select_sheet_cell(c, r);
-                            copy_to_buf(find_status_buf_, "Matched " + workbook_.sheets()[s_idx].name + "!" + selected_cell_label());
-                            return true;
-                        }
-                    }
-                }
+            // From the cell after the selection through all tabs and back to it
+            const size_t start = workbook_.active_index();
+            const auto after_selection = [&](size_t r, uint32_t c) { return r > selected_row_ || (r == selected_row_ && c > selected_col_); };
+            for (size_t step = 0; step <= workbook_.sheet_count(); ++step) {
+                const size_t s_idx = (start + step) % workbook_.sheet_count();
+                std::optional<std::pair<size_t, uint32_t>> best;
+                workbook_.sheets()[s_idx].store.for_each_cell([&](uint32_t c, size_t r, const bos::sheets::CellValue&) {
+                    if (step == 0 && !after_selection(r, c)) return;
+                    if (step == workbook_.sheet_count() && after_selection(r, c)) return;
+                    if (best && *best <= std::make_pair(r, c)) return;
+                    if (inspect_workbook_cell_text(s_idx, c, r).find(needle) != std::string::npos) best = {r, c};
+                });
+                if (!best) continue;
+                (void)select_sheet_tab(s_idx);
+                select_sheet_cell(best->second, best->first);
+                copy_to_buf(find_status_buf_, "Matched " + workbook_.sheets()[s_idx].name + "!" + selected_cell_label());
+                return true;
             }
             copy_to_buf(find_status_buf_, "No cell matches");
             return false;
@@ -3172,18 +3492,9 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 copy_to_buf(find_status_buf_, "0 replacements");
                 return 0;
             }
-            for (size_t i = matches.size(); i > 0; --i) {
-                const auto& m = matches[i - 1];
-                models_.word_doc->history().push_and_execute(
-                    std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, m.offset, m.length)
-                );
-                if (!repl.empty()) {
-                    models_.word_doc->history().push_and_execute(
-                        std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, m.offset, std::string(repl))
-                    );
-                }
-            }
-            sync_word_buffer_from_model();
+            std::string after = original;
+            (void)bos::core::FindReplaceEngine::replace_all_in_string(after, needle, repl);
+            edit_word_text(after);
             word_caret_pos_ = std::min(word_caret_pos_, models_.word_doc->buffer().str().size());
             copy_to_buf(find_status_buf_, "Replaced " + std::to_string(matches.size()) + " match(es)");
             return matches.size();
@@ -3191,28 +3502,21 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
         if (active_app_ == ActiveApp::Sheets) {
             size_t replaced_cells = 0;
-            const size_t prev_tab = workbook_.active_index();
-            const uint32_t prev_col = selected_col_;
-            const size_t prev_row = selected_row_;
-
+            std::vector<CellEdit> edits;
             for (size_t s_idx = 0; s_idx < workbook_.sheet_count(); ++s_idx) {
-                for (size_t r = 0; r < 256; ++r) {
-                    for (uint32_t c = 0; c < 32; ++c) {
-                        std::string current = inspect_workbook_cell_text(s_idx, c, r);
-                        if (current.empty() || current.find(needle) == std::string::npos) continue;
-
-                        const size_t n = bos::core::FindReplaceEngine::replace_all_in_string(current, needle, repl);
-                        if (n > 0) {
-                            (void)select_sheet_tab(s_idx);
-                            select_sheet_cell(c, r);
-                            (void)commit_formula_bar(current);
-                            replaced_cells += n;
-                        }
-                    }
-                }
+                workbook_.sheets()[s_idx].store.for_each_cell([&](uint32_t c, size_t r, const bos::sheets::CellValue&) {
+                    const bos::sheets::FormulaKey key{s_idx, c, r};
+                    if (calculator_.is_spilled(key)) return;
+                    std::string text = inspect_workbook_cell_text(s_idx, c, r);
+                    const size_t n = bos::core::FindReplaceEngine::replace_all_in_string(text, needle, repl);
+                    if (n == 0) return;
+                    replaced_cells += n;
+                    CellContent content = parse_cell_input(text);
+                    if (!content.format) content.format = cell_content(key).format;
+                    edits.push_back({key, std::move(content)});
+                });
             }
-            (void)select_sheet_tab(prev_tab);
-            select_sheet_cell(prev_col, prev_row);
+            edit_cells(edits);
             copy_to_buf(find_status_buf_, "Replaced " + std::to_string(replaced_cells) + " cell match(es)");
             return replaced_cells;
         }
@@ -3220,24 +3524,30 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     }
 
     // --- Cross-Platform & TriadOS IPC Clipboard (Cmd+C / Cmd+V) ---
-    bool copy_active_selection_to_clipboard() const {
+    bool copy_active_selection_to_clipboard() {
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
             return bos::core::SystemClipboard::copy_text(models_.word_doc->buffer().str());
         }
         if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
-            const std::string key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
-            auto fit = workbook_formulas_.find(key);
-            if (fit != workbook_formulas_.end()) {
-                return bos::core::SystemClipboard::copy_text(fit->second);
+            const auto [c0, r0, c1, r1] = selection_bounds();
+            const size_t sheet = workbook_.active_index();
+            std::string text;
+            sheet_clipboard_ = {};
+            sheet_clipboard_.col = c0;
+            sheet_clipboard_.row = r0;
+            for (size_t r = r0; r <= r1; ++r) {
+                sheet_clipboard_.rows.emplace_back();
+                for (uint32_t c = c0; c <= c1; ++c) {
+                    if (c > c0) text.push_back('\t');
+                    const auto v = models_.sheet_store->get_cell(c, r);
+                    if (std::holds_alternative<double>(v)) text += bos::sheets::CsvCodec::number_text(std::get<double>(v));
+                    else if (std::holds_alternative<std::string>(v)) text += tsv_field(std::get<std::string>(v));
+                    sheet_clipboard_.rows.back().push_back(cell_content({sheet, c, r}));
+                }
+                if (r < r1) text.push_back('\n');
             }
-            auto val = models_.sheet_store->get_cell(selected_col_, selected_row_);
-            if (std::holds_alternative<double>(val)) {
-                return bos::core::SystemClipboard::copy_text(std::to_string(std::get<double>(val)));
-            }
-            if (std::holds_alternative<std::string>(val)) {
-                return bos::core::SystemClipboard::copy_text(std::get<std::string>(val));
-            }
-            return bos::core::SystemClipboard::copy_text("");
+            sheet_clipboard_.text = text;
+            return bos::core::SystemClipboard::copy_text(text);
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
@@ -3264,13 +3574,81 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             return true;
         }
         if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
-            return commit_formula_bar(text);
+            return paste_text_into_sheet(text);
         }
         if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            add_new_slide("Pasted Slide", text);
+            add_new_slide("Pasted Slide");
+            add_text_element(text);
             return true;
         }
         return false;
+    }
+
+    // Pastes a block of cells at the selection. A block copied here keeps its formulas,
+    // with their relative references moved along.
+    bool paste_text_into_sheet(const std::string& text) {
+        if (text.empty()) return false;
+        const auto [c0, r0, c1, r1] = selection_bounds();
+        const size_t sheet = workbook_.active_index();
+        std::vector<CellEdit> edits;
+        const auto put = [&](uint32_t c, size_t r, CellContent content) {
+            if (c0 + c < bos::sheets::kMaxSheetCols && r0 + r < bos::sheets::kMaxSheetRows) edits.push_back({{sheet, c0 + c, r0 + r}, std::move(content)});
+        };
+        std::string normalized = text;
+        std::erase(normalized, '\r');
+        while (normalized.ends_with('\n')) normalized.pop_back();
+        std::string own = sheet_clipboard_.text;
+        while (own.ends_with('\n')) own.pop_back();
+        if (!sheet_clipboard_.rows.empty() && own == normalized) {
+            for (size_t r = 0; r < sheet_clipboard_.rows.size(); ++r) {
+                for (uint32_t c = 0; c < sheet_clipboard_.rows[r].size(); ++c) {
+                    CellContent content = sheet_clipboard_.rows[r][c];
+                    if (!content.formula.empty()) {
+                        content.formula = bos::sheets::FormulaEngine::shift_references(content.formula, static_cast<int64_t>(c0) - sheet_clipboard_.col,
+                                                                                       static_cast<int64_t>(r0) - static_cast<int64_t>(sheet_clipboard_.row));
+                    }
+                    put(c, r, std::move(content));
+                }
+            }
+        } else {
+            const auto grid = bos::sheets::CsvCodec::parse_grid(normalized, '\t');
+            for (size_t r = 0; r < grid.size(); ++r) for (uint32_t c = 0; c < grid[r].size(); ++c) put(c, r, parse_cell_input(grid[r][c]));
+        }
+        edit_cells(edits);
+        return !edits.empty();
+    }
+
+    // Repeats the top (or left) cells of the selection over the rest of it
+    bool fill_selection(bool down) {
+        const auto [c0, r0, c1, r1] = selection_bounds();
+        const size_t sheet = workbook_.active_index();
+        std::vector<CellEdit> edits;
+        for (size_t r = down ? r0 + 1 : r0; r <= r1; ++r) {
+            for (uint32_t c = down ? c0 : c0 + 1; c <= c1; ++c) {
+                CellContent content = cell_content({sheet, down ? c : c0, down ? r0 : r});
+                if (!content.formula.empty()) {
+                    content.formula = bos::sheets::FormulaEngine::shift_references(content.formula, down ? 0 : static_cast<int64_t>(c) - c0,
+                                                                                   down ? static_cast<int64_t>(r) - static_cast<int64_t>(r0) : 0);
+                }
+                edits.push_back({{sheet, c, r}, std::move(content)});
+            }
+        }
+        edit_cells(edits);
+        return !edits.empty();
+    }
+
+    void clear_selection() {
+        const auto [c0, r0, c1, r1] = selection_bounds();
+        std::vector<CellEdit> edits;
+        for (size_t r = r0; r <= r1; ++r) {
+            for (uint32_t c = c0; c <= c1; ++c) {
+                const bos::sheets::FormulaKey key{workbook_.active_index(), c, r};
+                CellContent content;
+                content.format = cell_content(key).format;
+                edits.push_back({key, std::move(content)});
+            }
+        }
+        edit_cells(edits);
     }
 
     // --- Live BriansMail Search Filter & HTML/Markdown Preview API ---
@@ -3288,7 +3666,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         const auto msgs = filtered_mail_messages();
         if (msgs.empty()) return {};
         const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
-        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
+        return bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_html.empty() ? msgs[idx]->body_plain : msgs[idx]->body_html);
     }
 
     // --- Multi-Sheet Workbook Tabs (Sheet1, Sheet2, + Add Sheet) ---
@@ -3297,6 +3675,17 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         models_.sheet_store = &workbook_.active_sheet().store;
         sync_formula_bar_from_selection();
         return idx;
+    }
+
+    // Renames a tab and every formula reference to it
+    bool rename_sheet_tab(size_t index, const std::string& name) {
+        const auto clash = workbook_.find_sheet(name);
+        if (index >= workbook_.sheet_count() || name.empty() || name.find_first_of("'!") != std::string::npos || (clash && *clash != index)) return false;
+        const std::string old = workbook_.sheets()[index].name;
+        for (auto& [key, formula] : workbook_formulas_) formula = bos::sheets::FormulaEngine::rename_sheet(formula, old, name);
+        workbook_.sheet_at(index).name = name;
+        recalculate_workbook();
+        return true;
     }
 
     bool select_sheet_tab(size_t index) {
@@ -3310,7 +3699,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     bool export_slides_to_pdf(const std::filesystem::path& filepath = "BriansSlides_Export.pdf") const {
         if (!models_.slide_deck) return false;
-        return bos::core::PDFExporter::export_slides_pdf(*models_.slide_deck, filepath);
+        return bos::formats::PDFExporter::export_slides(*models_.slide_deck, slide_styles(), filepath);
     }
 
     // --- Native .bos Container Save / Open Dialogs (Cmd+S / Cmd+O) ---
@@ -3324,56 +3713,145 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return bos::core::IGDCCodecBridge::load_document(doc, target_path);
     }
 
+    // Saves the document of the active app. The file kind follows the extension, so
+    // Word also writes .docx/.md/.txt and Sheets also writes .xlsx/.csv/.tsv.
     bool save_workspace_bos(std::string_view path_override = "") {
-        auto target = bos::core::NativeFileDialog::save_bos_dialog("Workspace.bos", path_override);
+        static constexpr const char* kNames[] = {"Document.bos", "Workbook.bos", "Slides.bos", "Mail.bos"};
+        const auto target = bos::core::NativeFileDialog::save_bos_dialog(kNames[static_cast<size_t>(active_app_)], path_override);
         if (!target) return false;
-        last_bos_path_ = target->string();
+        const std::string ext = to_lower_copy(target->extension().string());
+        bool ok = false;
+        bool native = false;
         if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            return write_doc_bos(*target, *models_.word_doc);
+            if (ext == ".docx") ok = export_word_docx(*target);
+            else if (ext == ".md" || ext == ".txt") ok = export_word_markdown(*target);
+            else { stamp_metadata(*models_.word_doc, *target); native = true; ok = write_doc_bos(*target, *models_.word_doc); }
+        } else if (active_app_ == ActiveApp::Sheets) {
+            auto wb = workbook_document();
+            if (ext == ".xlsx") ok = bos::formats::OpenXml::export_xlsx(wb, *target);
+            else if (ext == ".csv" || ext == ".tsv") ok = export_active_sheet_csv(target->string());
+            else { stamp_metadata(wb, *target); native = true; ok = write_doc_bos(*target, wb); }
+        } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
+            store_slide_properties();
+            stamp_metadata(*models_.slide_deck, *target);
+            native = true;
+            ok = write_doc_bos(*target, *models_.slide_deck);
+        } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
+            store_mail_properties();
+            stamp_metadata(*models_.mail_store, *target);
+            native = true;
+            ok = write_doc_bos(*target, *models_.mail_store);
         }
-        if (active_app_ == ActiveApp::Sheets) {
-            bos::sheets::WorkbookDocument wb_doc("BriansSheets Workbook");
-            wb_doc.workbook() = workbook_;
-            wb_doc.formulas() = workbook_formulas_;
-            return write_doc_bos(*target, wb_doc);
+        if (ok && native) {
+            last_bos_path_ = target->string();
+            document_paths_[static_cast<size_t>(active_app_)] = last_bos_path_;
         }
-        if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            return write_doc_bos(*target, *models_.slide_deck);
+        return ok;
+    }
+
+    // Opens a file into the active app. .docx/.md/.txt, .xlsx/.csv/.tsv and .eml/.mbox
+    // files and any .bos file switch to the app they belong to.
+    bool open_workspace_bos(std::string_view path_override = "") {
+        const auto target = bos::core::NativeFileDialog::open_bos_dialog(path_override);
+        if (!target) return false;
+        const std::string ext = to_lower_copy(target->extension().string());
+        const auto opened = [&](ActiveApp app, bool native) {
+            switch_workspace(app);
+            document_paths_[static_cast<size_t>(app)] = native ? target->string() : std::string();
+            if (native) last_bos_path_ = target->string();
+            return true;
+        };
+        if (models_.word_doc && (ext == ".docx" || ext == ".md" || ext == ".txt")) {
+            if (ext == ".docx") {
+                if (!bos::formats::OpenXml::import_docx(*target, *models_.word_doc)) return false;
+            } else {
+                std::ifstream in(*target, std::ios::binary);
+                if (!in) return false;
+                models_.word_doc->buffer() = bos::word::PieceTable(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+                models_.word_doc->history().clear();
+            }
+            models_.word_doc->metadata().title = target->stem().string();
+            word_caret_pos_ = 0;
+            return opened(ActiveApp::Word, false);
         }
-        if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return write_doc_bos(*target, *models_.mail_store);
+        if (ext == ".xlsx" || ext == ".csv" || ext == ".tsv") {
+            bos::sheets::WorkbookDocument wb;
+            if (ext == ".xlsx") {
+                if (!bos::formats::OpenXml::import_xlsx(*target, wb)) return false;
+            } else {
+                std::vector<std::vector<std::string>> grid;
+                if (!bos::sheets::CsvCodec::read_file_grid(*target, grid, ext == ".tsv" ? '\t' : ',')) return false;
+                bos::sheets::CsvCodec::load_grid(wb.workbook().active_sheet().store, grid);
+            }
+            adopt_workbook(std::move(wb));
+            return opened(ActiveApp::Sheets, false);
+        }
+        if (models_.mail_store && ext == ".eml") {
+            std::ifstream in(*target, std::ios::binary);
+            if (!in) return false;
+            models_.mail_store->ingest_raw_mime(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+            switch_workspace(ActiveApp::Mail);
+            return true;
+        }
+
+        const auto header = bos::core::IGDCCodecBridge::read_header(*target);
+        if (!header) return false;
+        if (header->doc_type == bos::core::DocumentType::Word && models_.word_doc) {
+            if (!read_doc_bos(*target, *models_.word_doc)) return false;
+            models_.word_doc->history().clear();
+            word_caret_pos_ = 0;
+            return opened(ActiveApp::Word, true);
+        }
+        if (header->doc_type == bos::core::DocumentType::Sheets) {
+            bos::sheets::WorkbookDocument wb;
+            if (!read_doc_bos(*target, wb)) return false;
+            adopt_workbook(std::move(wb));
+            return opened(ActiveApp::Sheets, true);
+        }
+        if (header->doc_type == bos::core::DocumentType::Slides && models_.slide_deck) {
+            if (!read_doc_bos(*target, *models_.slide_deck)) return false;
+            load_slide_properties();
+            slide_undo_.clear();
+            slide_redo_.clear();
+            return opened(ActiveApp::Slides, true);
+        }
+        if (header->doc_type == bos::core::DocumentType::Mail && models_.mail_store) {
+            if (!read_doc_bos(*target, *models_.mail_store)) return false;
+            load_mail_properties();
+            return opened(ActiveApp::Mail, true);
         }
         return false;
     }
 
-    bool open_workspace_bos(std::string_view path_override = "") {
-        auto target = bos::core::NativeFileDialog::open_bos_dialog(path_override);
-        if (!target) return false;
-        last_bos_path_ = target->string();
-        if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            if (!read_doc_bos(*target, *models_.word_doc)) return false;
-            sync_word_buffer_from_model();
-            return true;
-        }
-        if (active_app_ == ActiveApp::Sheets) {
-            bos::sheets::WorkbookDocument wb_doc;
-            if (!read_doc_bos(*target, wb_doc)) return false;
-            workbook_ = std::move(wb_doc.workbook());
-            workbook_formulas_ = std::move(wb_doc.formulas());
-            models_.sheet_store = &workbook_.active_sheet().store;
-            recalculate_cross_sheet_cascade();
-            return true;
-        }
-        if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            if (!read_doc_bos(*target, *models_.slide_deck)) return false;
-            active_slide_idx_ = 0;
-            sync_slide_buffers_from_model();
-            return true;
-        }
-        if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            return read_doc_bos(*target, *models_.mail_store);
-        }
-        return false;
+    // File the active document was saved to or opened from; empty if none yet
+    [[nodiscard]] const std::string& active_document_path() const noexcept { return document_paths_[static_cast<size_t>(active_app_)]; }
+
+    void set_mail_encryption_password(std::string password) {
+        if (models_.mail_store) models_.mail_store->set_encryption_key(std::move(password));
+    }
+
+    [[nodiscard]] bos::sheets::WorkbookDocument workbook_document() const {
+        bos::sheets::WorkbookDocument wb;
+        wb.workbook() = workbook_;
+        wb.formulas() = workbook_formulas_;
+        wb.number_formats() = cell_number_formats_;
+        wb.properties()["frozen"] = std::to_string(frozen_rows_) + ":" + std::to_string(frozen_cols_);
+        return wb;
+    }
+
+    void adopt_workbook(bos::sheets::WorkbookDocument wb) {
+        workbook_ = std::move(wb.workbook());
+        workbook_formulas_ = std::move(wb.formulas());
+        cell_number_formats_ = std::move(wb.number_formats());
+        unsigned long long rows = 0, cols = 0;
+        if (std::sscanf(bos::slides::property(wb.properties(), "frozen").c_str(), "%llu:%llu", &rows, &cols) != 2) rows = cols = 0;
+        set_frozen_panes(static_cast<size_t>(rows), static_cast<uint32_t>(cols));
+        calculator_.reset();
+        sheet_undo_.clear();
+        sheet_redo_.clear();
+        models_.sheet_store = &workbook_.active_sheet().store;
+        select_sheet_cell(0, 0);
+        recalculate_workbook();
     }
 
     [[nodiscard]] const std::string& last_bos_file_path() const noexcept { return last_bos_path_; }
@@ -3398,7 +3876,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             !models_.slide_deck || models_.slide_deck->slides().empty()) {
             return false;
         }
-        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slides = models_.slide_deck->slides();
         auto& slide = slides[std::min(active_slide_idx_, slides.size() - 1)];
         if (*selected_slide_element_ >= slide.elements.size()) return false;
 
@@ -3414,7 +3892,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     bool update_selected_element_geometry(float x, float y, float w, float h) {
         if (!selected_slide_element_ || !models_.slide_deck || models_.slide_deck->slides().empty()) return false;
-        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slides = models_.slide_deck->slides();
         auto& slide = slides[std::min(active_slide_idx_, slides.size() - 1)];
         if (*selected_slide_element_ >= slide.elements.size()) return false;
         slide.elements[*selected_slide_element_].position = {x, y};
@@ -3435,21 +3913,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return bos::sheets::SheetChartEngine::extract_series(*models_.sheet_store, active_chart_spec_);
     }
 
-    void commit_word_editor_text(std::string_view updated_text) {
-        if (!models_.word_doc) return;
-        const size_t current_len = models_.word_doc->buffer().length();
-        if (current_len > 0) {
-            models_.word_doc->history().push_and_execute(
-                std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, 0, current_len)
-            );
-        }
-        if (!updated_text.empty()) {
-            models_.word_doc->history().push_and_execute(
-                std::make_unique<bos::core::InsertTextCommand>(*models_.word_doc, 0, std::string(updated_text))
-            );
-        }
-        sync_word_buffer_from_model();
-    }
+    void commit_word_editor_text(std::string_view updated_text) { edit_word_text(updated_text); }
 
     bool word_undo() {
         if (!models_.word_doc || !models_.word_doc->history().undo()) return false;
@@ -3463,11 +3927,160 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return true;
     }
 
+    [[nodiscard]] float slide_width() const noexcept { return slide_aspect_ratio_ == SlideAspectRatio::Classic4x3 ? 960.0f : 1280.0f; }
+
+    // --- Slide undo: whole-deck snapshots, taken before each change ---
+    void push_slide_undo() {
+        if (!models_.slide_deck) return;
+        store_slide_properties();
+        slide_undo_.push_back({models_.slide_deck->slides(), models_.slide_deck->properties(), active_slide_idx_});
+        if (slide_undo_.size() > 100) slide_undo_.erase(slide_undo_.begin());
+        slide_redo_.clear();
+    }
+    bool slide_undo() { return swap_slide_state(slide_undo_, slide_redo_); }
+    bool slide_redo() { return swap_slide_state(slide_redo_, slide_undo_); }
+
+    bool delete_active_slide() {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
+        push_slide_undo(); // Also writes notes, transitions etc. into the slides
+        const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
+        (void)models_.slide_deck->remove_slide(idx);
+        active_slide_idx_ = idx > 0 ? idx - 1 : 0;
+        load_slide_properties();
+        return true;
+    }
+
+    bool add_text_element(std::string text) {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return false;
+        push_slide_undo();
+        auto& slide = models_.slide_deck->slides()[std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1)];
+        const float y = 130.0f + 40.0f * static_cast<float>(slide.elements.size() % 8);
+        slide.add_textbox({60.0f, y}, {slide_width() - 120.0f, 240.0f}, std::move(text));
+        selected_slide_element_ = slide.elements.size() - 1;
+        return true;
+    }
+
+    bool delete_selected_element() {
+        if (!models_.slide_deck || models_.slide_deck->slides().empty() || !selected_slide_element_) return false;
+        auto& slide = models_.slide_deck->slides()[std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1)];
+        if (*selected_slide_element_ >= slide.elements.size()) return false;
+        push_slide_undo();
+        slide.elements.erase(slide.elements.begin() + static_cast<std::ptrdiff_t>(*selected_slide_element_));
+        selected_slide_element_.reset();
+        return true;
+    }
+
+    // The look of every slide, as drawn in the window, in PDFs and in HTML
+    [[nodiscard]] std::vector<bos::slides::SlideStyle> slide_styles() const {
+        if (!models_.slide_deck) return {};
+        const_cast<WorkspaceShell*>(this)->store_slide_properties();
+        return bos::slides::styles_from_properties(*models_.slide_deck);
+    }
+
+    // Copies the shell's slide settings into the deck, which is what gets saved
+    void store_slide_properties() {
+        if (!models_.slide_deck) return;
+        auto& d = models_.slide_deck->properties();
+        const auto flag = [](bool b) { return std::string(b ? "1" : "0"); };
+        d["theme"] = std::to_string(static_cast<int>(active_slide_theme_));
+        d["aspect"] = slide_aspect_ratio_ == SlideAspectRatio::Classic4x3 ? "4:3" : "16:9";
+        if (slide_accent_custom_) d["accent"] = bos::slides::color_text(slide_master_typo_.accent_argb); else d.erase("accent");
+        if (slide_subtitle_color_override_) d["body_color"] = bos::slides::color_text(*slide_subtitle_color_override_); else d.erase("body_color");
+        d["title_scale"] = std::to_string(slide_master_typo_.title_font_scale);
+        d["body_scale"] = std::to_string(slide_master_typo_.body_font_scale);
+        d["title_align"] = std::to_string(static_cast<int>(slide_title_alignment_));
+        d["frame"] = flag(slide_frame_visible_);
+        d["progress_bar"] = flag(slide_progress_bar_visible_);
+        d["numbers"] = flag(show_slide_numbers_);
+        d["bullet"] = std::to_string(static_cast<int>(slide_bullet_style_));
+        d["footer"] = slide_footer_text_;
+        d["watermark"] = slide_watermark_;
+        if (slide_date_visible_) d["date"] = slide_date_text_; else d.erase("date");
+        auto& slides = models_.slide_deck->slides();
+        for (size_t i = 0; i < slides.size(); ++i) {
+            auto& p = slides[i].props;
+            p.clear();
+            if (const auto n = slide_speaker_notes_.find(i); n != slide_speaker_notes_.end() && !n->second.empty()) p["notes"] = n->second;
+            if (const auto t = slide_transitions_.find(i); t != slide_transitions_.end()) {
+                p["transition"] = std::to_string(static_cast<int>(t->second.effect)) + ":" + std::to_string(t->second.duration_ms);
+            }
+            if (const auto b = slide_backgrounds_.find(i); b != slide_backgrounds_.end()) {
+                p["bg_top"] = bos::slides::color_text(b->second.top_argb);
+                p["bg_bottom"] = bos::slides::color_text(b->second.bottom_argb);
+                p["bg_preset"] = std::to_string(static_cast<int>(b->second.gradient));
+            }
+            if (const auto l = slide_layouts_.find(i); l != slide_layouts_.end()) p["layout"] = std::to_string(static_cast<int>(l->second));
+        }
+    }
+
+    void load_slide_properties() {
+        if (!models_.slide_deck) return;
+        using bos::slides::property;
+        const auto& d = models_.slide_deck->properties();
+        const auto number = [&](const char* key, int fallback) { const std::string v = property(d, key); return v.empty() ? fallback : std::atoi(v.c_str()); };
+        active_slide_theme_ = static_cast<bos::slides::SlideThemeKind>(std::clamp(number("theme", 0), 0, 2));
+        slide_aspect_ratio_ = property(d, "aspect") == "4:3" ? SlideAspectRatio::Classic4x3 : SlideAspectRatio::Widescreen16x9;
+        slide_accent_custom_ = d.contains("accent");
+        slide_master_typo_ = {};
+        slide_master_typo_.accent_argb = bos::slides::color_property(d, "accent", slide_master_palette().accent_argb);
+        slide_master_typo_.title_font_scale = static_cast<uint8_t>(std::clamp(number("title_scale", 2), 1, 4));
+        slide_master_typo_.body_font_scale = static_cast<uint8_t>(std::clamp(number("body_scale", 1), 1, 3));
+        slide_subtitle_color_override_.reset();
+        if (d.contains("body_color")) slide_subtitle_color_override_ = bos::slides::color_property(d, "body_color", 0);
+        slide_title_alignment_ = static_cast<SlideTitleAlignment>(std::clamp(number("title_align", 0), 0, 2));
+        slide_frame_visible_ = number("frame", 1) != 0;
+        slide_progress_bar_visible_ = number("progress_bar", 1) != 0;
+        show_slide_numbers_ = number("numbers", 1) != 0;
+        slide_bullet_style_ = static_cast<SlideBulletStyle>(std::clamp(number("bullet", 0), 0, 2));
+        slide_footer_text_ = property(d, "footer");
+        set_slide_watermark(property(d, "watermark"));
+        slide_date_visible_ = d.contains("date");
+        if (slide_date_visible_) set_slide_date_text(property(d, "date"));
+
+        slide_speaker_notes_ = bos::slides::notes_from_properties(*models_.slide_deck);
+        slide_transitions_.clear();
+        slide_backgrounds_.clear();
+        slide_layouts_.clear();
+        exported_slide_charts_.clear();
+        const auto& slides = models_.slide_deck->slides();
+        for (size_t i = 0; i < slides.size(); ++i) {
+            const auto& p = slides[i].props;
+            int effect = 0;
+            unsigned ms = 0;
+            if (std::sscanf(property(p, "transition").c_str(), "%d:%u", &effect, &ms) == 2) {
+                slide_transitions_[i] = {static_cast<bos::slides::TransitionEffect>(std::clamp(effect, 0, 3)), ms};
+            }
+            if (p.contains("bg_top")) {
+                slide_backgrounds_[i] = {true, static_cast<SlideGradientPreset>(std::clamp(std::atoi(property(p, "bg_preset", "0").c_str()), 0, 4)),
+                                         bos::slides::color_property(p, "bg_top", 0xFF0F172AU), bos::slides::color_property(p, "bg_bottom", 0xFF0F172AU)};
+            }
+            if (p.contains("layout")) slide_layouts_[i] = static_cast<SlideLayoutKind>(std::clamp(std::atoi(property(p, "layout").c_str()), 0, 2));
+            for (const auto& el : slides[i].elements) {
+                const auto chart = bos::slides::SlideScene::parse_chart(el.content);
+                if (!chart) continue;
+                bos::sheets::LiveChartSeries series;
+                series.title = chart->title;
+                series.kind = chart->kind == "LINE" ? bos::sheets::LiveChartKind::Line : chart->kind == "PIE" ? bos::sheets::LiveChartKind::Pie : bos::sheets::LiveChartKind::Bar;
+                for (const auto& [label, value] : chart->points) {
+                    series.points.push_back({label, value, 0.0});
+                    series.max_value = std::max(series.max_value, value);
+                    series.total_value += value;
+                }
+                exported_slide_charts_[i] = std::move(series);
+            }
+        }
+        selected_slide_element_.reset();
+        active_slide_idx_ = slides.empty() ? 0 : std::min(active_slide_idx_, slides.size() - 1);
+        sync_slide_buffers_from_model();
+        sync_slide_notes_buffer();
+    }
+
     size_t add_new_slide(std::string title, std::string initial_mermaid = "") {
         if (!models_.slide_deck) return 0;
+        push_slide_undo();
         auto& slide = models_.slide_deck->add_slide(std::move(title));
         if (!initial_mermaid.empty()) {
-            slide.add_mermaid({60.0f, 180.0f}, {700.0f, 420.0f}, std::move(initial_mermaid));
+            slide.add_mermaid({60.0f, 130.0f}, {slide_width() - 120.0f, 520.0f}, std::move(initial_mermaid));
         }
         active_slide_idx_ = models_.slide_deck->slides().size() - 1;
         sync_slide_buffers_from_model();
@@ -3487,7 +4100,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     void update_active_slide(std::string_view new_title, std::string_view new_mermaid) {
         if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
-        auto& slides = const_cast<std::vector<bos::slides::Slide>&>(models_.slide_deck->slides());
+        auto& slides = models_.slide_deck->slides();
         auto& slide = slides[active_slide_idx_];
         slide.title = std::string(new_title);
 
@@ -3500,7 +4113,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
             }
         }
         if (!updated_existing && !new_mermaid.empty()) {
-            slide.add_mermaid({60.0f, 180.0f}, {700.0f, 420.0f}, std::string(new_mermaid));
+            slide.add_mermaid({60.0f, 130.0f}, {slide_width() - 120.0f, 520.0f}, std::string(new_mermaid));
         }
         sync_slide_buffers_from_model();
     }
@@ -3526,166 +4139,35 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return col_str + std::to_string(selected_row_ + 1);
     }
 
-    [[nodiscard]] bos::sheets::LookupFormulaEngine::SheetResolver make_workbook_sheet_resolver() const {
-        return [this](std::string_view sheet_name) -> const bos::sheets::ColumnStore* {
-            const std::string target = to_lower_copy(sheet_name);
-            for (const auto& tab : workbook_.sheets()) {
-                if (to_lower_copy(tab.name) == target) {
-                    return &tab.store;
-                }
-            }
-            return nullptr;
-        };
-    }
-
+    // Puts `input` into the selected cell. Returns false if a validation rule refuses
+    // it or a formula cannot be read (the cell then shows #ERROR!).
     bool commit_formula_bar(std::string_view input) {
-        if (!cell_validation_.validate_input(workbook_.active_index(), selected_col_, selected_row_, input)) {
-            return false;
-        }
-        if (models_.sheet_store && !input.empty() && input.front() == '=') {
-            const auto resolver = make_workbook_sheet_resolver();
-            if (const auto lb_res = bos::sheets::LookupBranchEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                lb_res.has_value()) {
-                if (std::holds_alternative<double>(*lb_res)) {
-                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*lb_res));
-                } else if (std::holds_alternative<std::string>(*lb_res)) {
-                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*lb_res));
-                } else {
-                    models_.sheet_store->clear_cell(selected_col_, selected_row_);
-                }
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto fin_res = bos::sheets::FinancialFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                fin_res.has_value()) {
-                models_.sheet_store->set_number(selected_col_, selected_row_, *fin_res);
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto stat_res = bos::sheets::StatFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                stat_res.has_value()) {
-                models_.sheet_store->set_number(selected_col_, selected_row_, *stat_res);
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto date_res = bos::sheets::DateFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                date_res.has_value()) {
-                if (std::holds_alternative<std::string>(*date_res)) {
-                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*date_res));
-                } else if (std::holds_alternative<double>(*date_res)) {
-                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*date_res));
-                }
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto math_res = bos::sheets::MathFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                math_res.has_value()) {
-                models_.sheet_store->set_number(selected_col_, selected_row_, *math_res);
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto logic_res = bos::sheets::LogicalFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                logic_res.has_value()) {
-                if (std::holds_alternative<std::string>(*logic_res)) {
-                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*logic_res));
-                } else if (std::holds_alternative<double>(*logic_res)) {
-                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*logic_res));
-                }
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto txt_res = bos::sheets::TextFormulaEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                txt_res.has_value()) {
-                const std::string low_in = to_lower_copy(input);
-                if (low_in.starts_with("=len(") || low_in.starts_with("=find(") || low_in.starts_with("=search(") || low_in.starts_with("=exact(") || low_in.starts_with("=arabic(") || low_in.starts_with("=decimal(")) {
-                    models_.sheet_store->set_number(selected_col_, selected_row_, static_cast<double>(std::atoi(txt_res->c_str())));
-                } else {
-                    models_.sheet_store->set_string(selected_col_, selected_row_, *txt_res);
-                }
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto agg_res = bos::sheets::ConditionalAggEngine::try_evaluate(input, *models_.sheet_store, resolver);
-                agg_res.has_value()) {
-                models_.sheet_store->set_number(selected_col_, selected_row_, *agg_res);
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-            if (const auto cell_res = bos::sheets::LookupFormulaEngine::try_evaluate_cell(input, *models_.sheet_store, resolver);
-                cell_res.has_value()) {
-                if (std::holds_alternative<std::string>(*cell_res)) {
-                    models_.sheet_store->set_string(selected_col_, selected_row_, std::get<std::string>(*cell_res));
-                } else if (std::holds_alternative<double>(*cell_res)) {
-                    models_.sheet_store->set_number(selected_col_, selected_row_, std::get<double>(*cell_res));
-                }
-                recalculate_cross_sheet_cascade();
-                sync_formula_bar_from_selection();
-                return true;
-            }
-        }
-        if (!models_.sheet_store) return false;
-        copy_to_buf(formula_bar_buf_, input);
-
-        std::string text(input);
-        if (text.empty()) {
-            if (models_.dep_graph) {
-                models_.dep_graph->remove_formula(selected_col_, selected_row_);
-                models_.sheet_store->clear_cell(selected_col_, selected_row_);
-                models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
-            } else {
-                models_.sheet_store->clear_cell(selected_col_, selected_row_);
-            }
-            raw_formulas_.erase(pack_coord(selected_col_, selected_row_));
-            return true;
-        }
-
-        if (text.front() == '=') {
-    raw_formulas_[pack_coord(selected_col_, selected_row_)] = text;
-        const std::string wb_key = make_sheet_cell_key(workbook_.active_index(), selected_col_, selected_row_);
-        if (!text.empty() && text.front() == '=') {
-            workbook_formulas_[wb_key] = std::string(text);
-        } else {
-            workbook_formulas_.erase(wb_key);
-        }
-            if (models_.dep_graph) {
-                return models_.dep_graph->set_formula(
-                    *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
-                );
-            }
-            return bos::sheets::FormulaEvaluator::evaluate_into_cell(
-                *models_.sheet_store, selected_col_, selected_row_, text, models_.sql_driver
-            );
-        }
-
-        raw_formulas_.erase(pack_coord(selected_col_, selected_row_));
-        char* end_ptr = nullptr;
-        const double num = std::strtod(text.c_str(), &end_ptr);
-        if (end_ptr != text.c_str() && *end_ptr == '\0') {
-            if (models_.dep_graph) {
-                models_.dep_graph->update_number_and_recalculate(
-                    *models_.sheet_store, selected_col_, selected_row_, num, models_.sql_driver
-                );
-            } else {
-                models_.sheet_store->set_number(selected_col_, selected_row_, num);
-            }
-        } else {
-            if (models_.dep_graph) models_.dep_graph->remove_formula(selected_col_, selected_row_);
-            models_.sheet_store->set_string(selected_col_, selected_row_, std::move(text));
-            if (models_.dep_graph) {
-                models_.dep_graph->propagate_from({selected_col_, selected_row_}, *models_.sheet_store, models_.sql_driver);
-            }
-        }
-        recalculate_cross_sheet_cascade();
-        return true;
+        const size_t sheet = workbook_.active_index();
+        if (!cell_validation_.validate_input(sheet, selected_col_, selected_row_, input)) return false;
+        const bos::sheets::FormulaKey key{sheet, selected_col_, selected_row_};
+        CellContent content = parse_cell_input(input);
+        const auto old = cell_content(key);
+        if (old.format && (!content.format || old.format->kind != bos::sheets::NumberStyleKind::General)) content.format = old.format;
+        const bool valid = content.formula.empty() || bos::sheets::FormulaEngine::parse(content.formula) != nullptr;
+        edit_cells({{key, std::move(content)}});
+        return valid;
     }
+
+    // Text to edit in the selected cell: its formula, or its value in full precision
+    [[nodiscard]] std::string cell_edit_text(size_t sheet, uint32_t col, size_t row) const {
+        const auto f = workbook_formulas_.find(make_sheet_cell_key(sheet, col, row));
+        if (f != workbook_formulas_.end()) return f->second;
+        if (sheet >= workbook_.sheet_count()) return {};
+        const auto v = workbook_.sheets()[sheet].store.get_cell(col, row);
+        if (std::holds_alternative<double>(v)) return bos::sheets::CsvCodec::number_text(std::get<double>(v));
+        if (!std::holds_alternative<std::string>(v)) return {};
+        // Text that would turn into something else when typed again gets its apostrophe back
+        const std::string& text = std::get<std::string>(v);
+        const CellContent again = parse_cell_input(text);
+        return !again.formula.empty() || again.value != v ? "'" + text : text;
+    }
+
+    [[nodiscard]] const std::unordered_map<std::string, std::string>& workbook_formulas() const noexcept { return workbook_formulas_; }
 
     [[nodiscard]] std::vector<bos::slides::VectorDiagramScene> build_active_slide_diagrams() const {
         std::vector<bos::slides::VectorDiagramScene> scenes;
@@ -3700,768 +4182,6 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
         return scenes;
     }
-
-    void render_imgui_panels() {
-#if defined(BOS_HAS_IMGUI)
-        ImGuiViewport* viewport = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos(viewport->WorkPos);
-        ImGui::SetNextWindowSize(viewport->WorkSize);
-        ImGui::Begin("BriansOfficeSuite Workspace", nullptr,
-                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar);
-
-        if (ImGui::BeginMenuBar()) {
-            if (ImGui::Selectable("BriansWord", active_app_ == ActiveApp::Word, 0, ImVec2(130, 0))) {
-                switch_workspace(ActiveApp::Word);
-            }
-            if (ImGui::Selectable("BriansSheets", active_app_ == ActiveApp::Sheets, 0, ImVec2(140, 0))) {
-                switch_workspace(ActiveApp::Sheets);
-            }
-            if (ImGui::Selectable("BriansSlides", active_app_ == ActiveApp::Slides, 0, ImVec2(140, 0))) {
-                switch_workspace(ActiveApp::Slides);
-            }
-            if (ImGui::Selectable("BriansMail", active_app_ == ActiveApp::Mail, 0, ImVec2(130, 0))) {
-                switch_workspace(ActiveApp::Mail);
-            }
-            ImGui::Separator();
-            if (ImGui::Button("Save .bos", ImVec2(95, 0))) {
-                save_workspace_bos();
-            }
-            if (ImGui::Button("Open .bos", ImVec2(95, 0))) {
-                open_workspace_bos();
-            }
-            if (ImGui::Button("Copy", ImVec2(64, 0))) {
-                copy_active_selection_to_clipboard();
-            }
-            if (ImGui::Button("Paste", ImVec2(64, 0))) {
-                paste_clipboard_into_active();
-            }
-            if (ImGui::Button("Find/Replace", ImVec2(105, 0))) {
-                find_replace_open_ = !find_replace_open_;
-            }
-            ImGui::EndMenuBar();
-        }
-
-        if (find_replace_open_) {
-            ImGui::SetNextItemWidth(180.0f);
-            ImGui::InputTextWithHint("##FindInput", "Find...", find_term_buf_.data(), find_term_buf_.size());
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(180.0f);
-            ImGui::InputTextWithHint("##ReplaceInput", "Replace with...", replace_term_buf_.data(), replace_term_buf_.size());
-            ImGui::SameLine();
-            if (ImGui::Button("Find Next", ImVec2(90, 0))) {
-                (void)find_next_match();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Replace All", ImVec2(95, 0))) {
-                (void)replace_all_matches();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("X", ImVec2(26, 0))) {
-                close_find_replace();
-            }
-            if (find_status_buf_[0] != '\0') {
-                ImGui::SameLine();
-                ImGui::TextDisabled("%s", find_status_buf_.data());
-            }
-            ImGui::Separator();
-        }
-
-        if (active_app_ == ActiveApp::Word && models_.word_doc) {
-            bool wrap_on = word_layout_.word_wrap_enabled;
-            if (ImGui::Checkbox("Word Wrap", &wrap_on)) set_word_wrap_enabled(wrap_on);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Margin: Narrow")) set_word_page_margin(bos::word::PageMarginPreset::Narrow);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Margin: Normal")) set_word_page_margin(bos::word::PageMarginPreset::Normal);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Margin: Wide")) set_word_page_margin(bos::word::PageMarginPreset::Wide);
-            ImGui::SameLine();
-            bool pp_on = word_print_preview_;
-            if (ImGui::Checkbox("Print Preview", &pp_on)) set_word_print_preview(pp_on);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Page Break (---)")) (void)insert_word_page_break();
-            {
-                const auto st_hud = word_document_stats();
-                ImGui::Text("Words: %zu | Paras: %zu | Sentences: %zu | Read: ~%zu min (%zus)",
-                            st_hud.word_count, st_hud.paragraph_count, st_hud.sentence_count,
-                            st_hud.reading_time_minutes, st_hud.reading_time_seconds);
-            }
-            if (word_print_preview_) {
-                const size_t total_pg = word_page_count();
-                if (ImGui::SmallButton("Prev Page") && word_current_page_ > 0) set_current_word_page(word_current_page_ - 1);
-                ImGui::SameLine();
-                ImGui::Text("Page %zu of %zu", word_current_page_ + 1, total_pg);
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Next Page")) set_current_word_page(word_current_page_ + 1);
-            }
-            if (ImGui::SmallButton("Insert TOC")) {
-                (void)insert_word_table_of_contents();
-            }
-            ImGui::SameLine();
-            {
-                const auto st = compute_word_stats();
-                ImGui::TextDisabled("Words: %zu  |  Chars: %zu (%zu no-space)  |  Lines: %zu  |  Read Time: ~%zus",
-                                    st.words, st.chars_with_spaces, st.chars_no_spaces, st.lines, st.reading_seconds);
-            }
-            if (ImGui::Button("Insert Table (3x3)", ImVec2(145, 0))) {
-                (void)insert_word_table(2, 3);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
-                (void)export_word_to_pdf("BriansWord_Export.pdf");
-            }
-            const auto md_tables = parsed_word_tables();
-            for (size_t t = 0; t < md_tables.size(); ++t) {
-                const auto& tbl = md_tables[t];
-                const int cols = static_cast<int>(std::max<size_t>(1, tbl.headers.size()));
-                std::string tbl_id = "##WordPipeTbl" + std::to_string(t);
-                if (ImGui::BeginTable(tbl_id.c_str(), cols, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
-                    for (const auto& h : tbl.headers) ImGui::TableSetupColumn(h.c_str());
-                    ImGui::TableHeadersRow();
-                    for (const auto& r : tbl.rows) {
-                        ImGui::TableNextRow();
-                        for (int c = 0; c < cols; ++c) {
-                            ImGui::TableSetColumnIndex(c);
-                            const char* txt = (static_cast<size_t>(c) < r.size()) ? r[c].c_str() : "";
-                            ImGui::TextUnformatted(txt);
-                        }
-                    }
-                    ImGui::EndTable();
-                }
-            }
-            if (ImGui::Button("Undo", ImVec2(80, 0))) word_undo();
-            ImGui::SameLine();
-            if (ImGui::Button("Redo", ImVec2(80, 0))) word_redo();
-            ImGui::SameLine();
-            if (ImGui::Button("Export PDF-A", ImVec2(120, 0))) {
-                bos::core::PDFExporter::export_pdfa(*models_.word_doc, "BriansWord_Export.pdf");
-            }
-            ImGui::SameLine();
-            const auto eqs = models_.word_doc->buffer().extract_latex_blocks();
-            ImGui::Text("Chars: %zu | LaTeX Equations: %zu", models_.word_doc->buffer().length(), eqs.size());
-
-            if (ImGui::InputTextMultiline("##PieceTableEditor", word_editor_buf_.data(), word_editor_buf_.size(),
-                                          ImVec2(-1.0f, -1.0f))) {
-                commit_word_editor_text(word_editor_buf_.data());
-            }
-        } else if (active_app_ == ActiveApp::Sheets && models_.sheet_store) {
-            if (ImGui::SmallButton("Bind Bar Chart")) {
-                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Bar, 0, 1, 1, 4);
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Bind Line Chart")) {
-                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Line, 0, 1, 1, 4);
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Bind Pie Chart")) {
-                bind_live_chart("Live Range Chart", bos::sheets::LiveChartKind::Pie, 0, 1, 1, 4);
-            }
-            if (live_chart_enabled_) {
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Export Chart to Slide")) {
-                    (void)export_live_chart_to_slide(true);
-                }
-            }
-            for (size_t s = 0; s < workbook_.sheet_count(); ++s) {
-                if (s > 0) ImGui::SameLine();
-                const bool is_cur = (workbook_.active_index() == s);
-                if (ImGui::Selectable(workbook_.sheets()[s].name.c_str(), is_cur, 0, ImVec2(90, 0))) {
-                    select_sheet_tab(s);
-                }
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("+ Add Sheet", ImVec2(105, 0))) {
-                add_sheet_tab();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Export CSV", ImVec2(95, 0))) {
-                (void)export_active_sheet_csv();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Import CSV", ImVec2(95, 0))) {
-                (void)import_active_sheet_csv();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Sort A->Z", ImVec2(85, 0))) {
-                (void)sort_active_column(true, true);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Sort Z->A", ImVec2(85, 0))) {
-                (void)sort_active_column(false, true);
-            }
-            ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::InputTextWithHint("##SheetAutoFilter", "Auto-Filter active column...",
-                                         sheet_filter_buf_.data(), sheet_filter_buf_.size())) {
-                set_sheet_auto_filter(selected_col_, sheet_filter_buf_.data());
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Clear Filter", ImVec2(95, 0))) {
-                clear_sheet_auto_filter();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Auto-Sum", ImVec2(85, 0))) {
-                (void)trigger_auto_sum();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Highlight >50", ImVec2(110, 0))) {
-                add_conditional_format_rule({
-                    bos::sheets::CondRuleKind::GreaterThan,
-                    std::min(selection_anchor_col_, selected_col_),
-                    std::min(selection_anchor_row_, selected_row_),
-                    std::max(selection_anchor_col_, selected_col_),
-                    std::max(selection_anchor_row_, selected_row_),
-                    50.0, 0xFF14532DU, 0xFF7F1D1DU
-                });
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Color Scale", ImVec2(95, 0))) {
-                add_conditional_format_rule({
-                    bos::sheets::CondRuleKind::ColorScale,
-                    std::min(selection_anchor_col_, selected_col_),
-                    std::min(selection_anchor_row_, selected_row_),
-                    std::max(selection_anchor_col_, selected_col_),
-                    std::max(selection_anchor_row_, selected_row_),
-                    0.0, 0xFF10B981U, 0xFFEF4444U
-                });
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Freeze Top Row", ImVec2(115, 0))) {
-                set_frozen_panes(1, 0);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Freeze Panes", ImVec2(105, 0))) {
-                freeze_panes_at_selection();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Unfreeze", ImVec2(75, 0))) {
-                unfreeze_panes();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("$ Currency", ImVec2(90, 0))) {
-                set_selection_number_format({bos::sheets::NumberStyleKind::Currency, 2, '$'});
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("% Percent", ImVec2(85, 0))) {
-                set_selection_number_format({bos::sheets::NumberStyleKind::Percentage, 2, '$'});
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("1e+0 Sci", ImVec2(80, 0))) {
-                set_selection_number_format({bos::sheets::NumberStyleKind::Scientific, 2, '$'});
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(".0+", ImVec2(42, 0))) {
-                adjust_selection_decimal_places(1);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(".0-", ImVec2(42, 0))) {
-                adjust_selection_decimal_places(-1);
-            }
-            ImGui::SameLine();
-            ImGui::TextDisabled("Sel: %s", selected_range_label().c_str());
-            ImGui::Separator();
-
-            if (ImGui::CollapsingHeader("BriansDB (.bdb) Browser & Visual Query Builder")) {
-                if (ImGui::Button("Scan .bdb Files", ImVec2(140, 0))) {
-                    refresh_bdb_browser(bdb_scan_dir_);
-                }
-                ImGui::SameLine();
-                ImGui::Text("Found %zu .bdb file(s)", bdb_files_.size());
-
-                if (!bdb_files_.empty()) {
-                    ImGui::Columns(2, "BDBSplit", true);
-                    for (size_t f = 0; f < bdb_files_.size(); ++f) {
-                        if (ImGui::Selectable(bdb_files_[f].filename.c_str(), selected_bdb_idx_ == f)) {
-                            select_bdb_file(f);
-                        }
-                    }
-                    ImGui::NextColumn();
-                    const auto& active_db = bdb_files_[selected_bdb_idx_];
-                    ImGui::Text("Database: %s (%llu bytes)", active_db.filename.c_str(),
-                                static_cast<unsigned long long>(active_db.byte_size));
-                    for (size_t t = 0; t < active_db.tables.size(); ++t) {
-                        if (ImGui::Selectable(active_db.tables[t].table_name.c_str(), selected_bdb_table_idx_ == t)) {
-                            selected_bdb_table_idx_ = t;
-                            query_spec_.table_name = active_db.tables[t].table_name;
-                            query_spec_.selected_columns = active_db.tables[t].columns;
-                        }
-                    }
-                    if (ImGui::Button("Insert & Run =SQL() at Selected Cell", ImVec2(260, 0))) {
-                        execute_query_builder_into_selection();
-                    }
-                    ImGui::Columns(1);
-                }
-                ImGui::Separator();
-            }
-
-            const std::string cell_ref = selected_cell_label();
-            ImGui::Text("[%s] fx:", cell_ref.c_str());
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(-120.0f);
-            const bool enter_pressed = ImGui::InputText(
-                "##FormulaBar", formula_bar_buf_.data(), formula_bar_buf_.size(),
-                ImGuiInputTextFlags_EnterReturnsTrue
-            );
-            ImGui::SameLine();
-            if (ImGui::Button("Apply", ImVec2(100, 0)) || enter_pressed) {
-                commit_formula_bar(formula_bar_buf_.data());
-            }
-
-            if (ImGui::BeginTable("SheetGrid", 9, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
-                ImGui::TableSetupScrollFreeze(static_cast<int>(frozen_cols_ + 1), static_cast<int>(frozen_rows_));
-                ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 36.0f);
-                const char* col_headers[] = {"A", "B", "C", "D", "E", "F", "G", "H"};
-                for (int c = 0; c < 8; ++c) ImGui::TableSetupColumn(col_headers[c]);
-                ImGui::TableHeadersRow();
-
-                const auto vis_rows = visible_sheet_rows(16);
-                for (size_t r_sz : vis_rows) {
-                    const int r = static_cast<int>(r_sz);
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::Text("%d", r + 1);
-
-                    for (int c = 0; c < 8; ++c) {
-                        ImGui::TableSetColumnIndex(c + 1);
-                    if (auto bg = evaluate_cell_highlight_argb(static_cast<uint32_t>(c), static_cast<size_t>(r))) {
-                        const uint32_t a = (*bg >> 24) & 0xFFU;
-                        const uint32_t red = (*bg >> 16) & 0xFFU;
-                        const uint32_t grn = (*bg >> 8) & 0xFFU;
-                        const uint32_t blu = *bg & 0xFFU;
-                        ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(red, grn, blu, a));
-                    }
-                        const uint32_t ucol = static_cast<uint32_t>(c);
-                        const size_t urow = static_cast<size_t>(r);
-                        const bool is_selected = (selected_col_ == ucol && selected_row_ == urow);
-
-                        std::array<char, 128> cell_text{};
-                        auto val = models_.sheet_store->get_cell(ucol, urow);
-                        if (std::holds_alternative<double>(val)) {
-                            std::snprintf(cell_text.data(), cell_text.size(), "%.6g", std::get<double>(val));
-                        } else if (std::holds_alternative<std::string>(val)) {
-                            std::snprintf(cell_text.data(), cell_text.size(), "%s", std::get<std::string>(val).c_str());
-                        }
-
-                        std::array<char, 32> cell_id{};
-                        std::snprintf(cell_id.data(), cell_id.size(), "%s##cell_%d_%d", cell_text.data(), r, c);
-                        if (ImGui::Selectable(cell_id.data(), is_selected)) {
-                            select_sheet_cell(ucol, urow);
-                        }
-                    }
-                }
-                ImGui::EndTable();
-            }
-
-            if (ImGui::CollapsingHeader("Live Chart & Sparkline Builder", ImGuiTreeNodeFlags_DefaultOpen)) {
-                const char* chart_types[] = {"Bar", "Line", "Sparkline"};
-                int kind_idx = static_cast<int>(active_chart_spec_.kind);
-                if (ImGui::Combo("Chart Type", &kind_idx, chart_types, 3)) {
-                    active_chart_spec_.kind = static_cast<bos::sheets::ChartKind>(kind_idx);
-                    has_active_chart_ = true;
-                }
-                int lbl_c = static_cast<int>(active_chart_spec_.label_col);
-                int val_c = static_cast<int>(active_chart_spec_.value_col);
-                int r0 = static_cast<int>(active_chart_spec_.start_row);
-                int r1 = static_cast<int>(active_chart_spec_.end_row);
-                bool chart_dirty = false;
-                chart_dirty |= ImGui::InputInt("Label Col", &lbl_c);
-                chart_dirty |= ImGui::InputInt("Value Col", &val_c);
-                chart_dirty |= ImGui::InputInt("Start Row", &r0);
-                chart_dirty |= ImGui::InputInt("End Row", &r1);
-                if (chart_dirty) {
-                    active_chart_spec_.label_col = static_cast<uint32_t>(std::max(0, lbl_c));
-                    active_chart_spec_.value_col = static_cast<uint32_t>(std::max(0, val_c));
-                    active_chart_spec_.start_row = static_cast<size_t>(std::max(0, r0));
-                    active_chart_spec_.end_row = static_cast<size_t>(std::max(r0, r1));
-                    has_active_chart_ = true;
-                }
-                if (ImGui::Button("Render / Refresh Chart", ImVec2(190, 0))) {
-                    has_active_chart_ = true;
-                }
-                if (has_active_chart_) {
-                    const auto pts = compute_active_chart_points();
-                    std::vector<float> vals;
-                    vals.reserve(pts.size());
-                    for (const auto& pt : pts) vals.push_back(static_cast<float>(pt.value));
-                    if (!vals.empty()) {
-                        if (active_chart_spec_.kind == bos::sheets::ChartKind::Bar) {
-                            ImGui::PlotHistogram("##SheetBarPlot", vals.data(), static_cast<int>(vals.size()),
-                                                 0, active_chart_spec_.title.c_str(), FLT_MAX, FLT_MAX, ImVec2(-1.0f, 140.0f));
-                        } else {
-                            ImGui::PlotLines("##SheetLinePlot", vals.data(), static_cast<int>(vals.size()),
-                                             0, active_chart_spec_.title.c_str(), FLT_MAX, FLT_MAX, ImVec2(-1.0f, 140.0f));
-                        }
-                    }
-                }
-            }
-        } else if (active_app_ == ActiveApp::Slides && models_.slide_deck) {
-            if (ImGui::SmallButton("Duplicate Slide")) (void)duplicate_active_slide();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Layout: Title")) (void)apply_slide_layout_template(SlideLayoutKind::Title);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Layout: TwoColumn")) (void)apply_slide_layout_template(SlideLayoutKind::TwoColumn);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Layout: FullChart")) (void)apply_slide_layout_template(SlideLayoutKind::FullChart);
-            const auto cur_bg = slide_background_style();
-            float bg_rgb[3] = {
-                static_cast<float>((cur_bg.top_argb >> 16) & 0xFFU) / 255.0f,
-                static_cast<float>((cur_bg.top_argb >> 8) & 0xFFU) / 255.0f,
-                static_cast<float>(cur_bg.top_argb & 0xFFU) / 255.0f
-            };
-            if (ImGui::ColorEdit3("Slide BG", bg_rgb, ImGuiColorEditFlags_NoInputs)) {
-                const uint32_t r = static_cast<uint32_t>(std::clamp(bg_rgb[0], 0.0f, 1.0f) * 255.0f);
-                const uint32_t g = static_cast<uint32_t>(std::clamp(bg_rgb[1], 0.0f, 1.0f) * 255.0f);
-                const uint32_t b = static_cast<uint32_t>(std::clamp(bg_rgb[2], 0.0f, 1.0f) * 255.0f);
-                set_slide_background_color(0xFF000000U | (r << 16) | (g << 8) | b);
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Gradient: Indigo")) set_slide_gradient_preset(SlideGradientPreset::CosmicIndigo);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Gradient: Sunset")) set_slide_gradient_preset(SlideGradientPreset::SunsetHorizon);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Gradient: Aurora")) set_slide_gradient_preset(SlideGradientPreset::EmeraldAurora);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Reset BG")) clear_slide_background_override();
-            if (ImGui::SmallButton("Title Scale +")) set_slide_master_font_scales(static_cast<uint8_t>(slide_master_typo_.title_font_scale + 1), slide_master_typo_.body_font_scale);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Title Scale -")) set_slide_master_font_scales(static_cast<uint8_t>(slide_master_typo_.title_font_scale > 1 ? slide_master_typo_.title_font_scale - 1 : 1), slide_master_typo_.body_font_scale);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Accent: Emerald")) set_slide_master_accent_color(0xFF10B981U);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Accent: Amber")) set_slide_master_accent_color(0xFFF59E0BU);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Reset Master Style")) reset_slide_master_typography();
-            ImGui::SameLine();
-            bool sn_vis = show_slide_numbers_;
-            if (ImGui::Checkbox("Show Slide Numbers", &sn_vis)) set_slide_numbers_visible(sn_vis);
-            ImGui::SameLine();
-            bool ov_on = slide_overview_mode_;
-            if (ImGui::Checkbox("Slide Grid Overview", &ov_on)) set_slide_overview_mode(ov_on);
-            ImGui::SameLine();
-            bool notes_ov = slide_speaker_notes_visible_;
-            if (ImGui::Checkbox("Speaker Notes Overlay", &notes_ov)) set_slide_speaker_notes_visible(notes_ov);
-            ImGui::SameLine();
-            bool gg_on = slide_grid_guides_visible_;
-            if (ImGui::Checkbox("Alignment Guides", &gg_on)) set_slide_grid_guides_visible(gg_on);
-            if (slide_grid_guides_visible_) {
-                ImGui::SameLine();
-                int g_px = static_cast<int>(slide_grid_spacing_px_);
-                ImGui::SetNextItemWidth(100.0f);
-                if (ImGui::SliderInt("Grid (px)", &g_px, 16, 160)) {
-                    set_slide_grid_spacing_px(static_cast<int32_t>(g_px));
-                }
-            }
-            ImGui::SameLine();
-            bool pb_on = slide_progress_bar_visible_;
-            if (ImGui::Checkbox("Progress Bar", &pb_on)) set_slide_progress_bar_visible(pb_on);
-            ImGui::SameLine();
-            bool sf_on = slide_frame_visible_;
-            if (ImGui::Checkbox("Slide Frame", &sf_on)) set_slide_frame_visible(sf_on);
-            ImGui::SameLine();
-            bool dt_on = slide_date_visible_;
-            if (ImGui::Checkbox("Footer Date", &dt_on)) set_slide_date_visible(dt_on);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Subtitle: Cyan")) set_slide_subtitle_color(0xFF38BDF8U);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Subtitle: Amber")) set_slide_subtitle_color(0xFFF59E0BU);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Reset Subtitle Color")) clear_slide_subtitle_color();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Bullet: Disc")) set_slide_bullet_style(SlideBulletStyle::Disc);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Bullet: Square")) set_slide_bullet_style(SlideBulletStyle::Square);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Bullet: Arrow")) set_slide_bullet_style(SlideBulletStyle::Arrow);
-            if (slide_date_visible_) {
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(120.0f);
-                if (ImGui::InputText("##SlideDate", slide_date_buf_.data(), slide_date_buf_.size())) {
-                    slide_date_text_ = std::string(slide_date_buf_.data());
-                }
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Align: Left")) set_slide_title_alignment(SlideTitleAlignment::Left);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Align: Center")) set_slide_title_alignment(SlideTitleAlignment::Center);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Align: Right")) set_slide_title_alignment(SlideTitleAlignment::Right);
-            if (ImGui::InputText("Watermark", slide_watermark_buf_.data(), slide_watermark_buf_.size())) {
-                slide_watermark_ = std::string(slide_watermark_buf_.data());
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Watermark: CONFIDENTIAL")) set_slide_watermark("CONFIDENTIAL");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Clear Watermark")) clear_slide_watermark();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Aspect: 16:9")) set_slide_aspect_ratio(SlideAspectRatio::Widescreen16x9);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Aspect: 4:3")) set_slide_aspect_ratio(SlideAspectRatio::Classic4x3);
-            int dur_ms = static_cast<int>(slide_transition_duration_ms_);
-            ImGui::SetNextItemWidth(180.0f);
-            if (ImGui::SliderInt("Transition (ms)", &dur_ms, 50, 5000)) {
-                set_slide_transition_duration_ms(static_cast<uint32_t>(dur_ms));
-            }
-            ImGui::SameLine();
-            int t_scale = slide_title_scale();
-            ImGui::SetNextItemWidth(110.0f);
-            if (ImGui::SliderInt("Title Scale", &t_scale, 1, 4)) {
-                set_slide_title_scale(t_scale);
-            }
-            if (slide_overview_mode_ && models_.slide_deck) {
-                const auto& sls = models_.slide_deck->slides();
-                for (size_t ti = 0; ti < sls.size(); ++ti) {
-                    if (ti > 0 && (ti % 4) != 0) ImGui::SameLine();
-                    const std::string thumb_lbl = "#" + std::to_string(ti + 1) + " " + sls[ti].title + "##thumb_" + std::to_string(ti);
-                    if (ImGui::Button(thumb_lbl.c_str(), ImVec2(170.0f, 44.0f))) {
-                        active_slide_idx_ = ti;
-                        slide_overview_mode_ = false;
-                    }
-                }
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Move Up")) (void)move_active_slide_up();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Move Down")) (void)move_active_slide_down();
-            if (ImGui::SmallButton("Fade")) {
-                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::Fade, 400);
-                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("SlideLeft")) {
-                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::SlideLeft, 400);
-                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Zoom")) {
-                set_slide_transition(active_slide_idx_, bos::slides::TransitionEffect::Zoom, 400);
-                slide_animator_.trigger(get_slide_transition(active_slide_idx_));
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton(rehearsal_mode_active_ ? "Stop Rehearsal" : "Rehearse Auto-Advance")) {
-                if (rehearsal_mode_active_) stop_rehearsal_mode();
-                else start_rehearsal_mode(3000);
-            }
-            if (ImGui::Button(presenter_view_open_ ? "Exit Presenter View" : "Presenter View", ImVec2(150, 0))) {
-                set_presenter_view(!presenter_view_open_);
-            }
-            if (presenter_view_open_) {
-                ImGui::SameLine();
-                ImGui::Text("Timer: %s", formatted_presenter_clock().c_str());
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Start")) start_presenter_timer();
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Pause")) pause_presenter_timer();
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Reset")) reset_presenter_timer();
-
-                if (ImGui::InputTextMultiline("##SlideSpeakerNotes", slide_notes_buf_.data(), slide_notes_buf_.size(),
-                                              ImVec2(-1.0f, 84.0f))) {
-                    slide_speaker_notes_[active_slide_idx_] = std::string(slide_notes_buf_.data());
-                }
-            }
-            if (ImGui::Button("+ Add Slide", ImVec2(110, 0))) {
-                add_new_slide("New Slide", "graph TD; A[Start] --> B[End];");
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Export PDF", ImVec2(105, 0))) {
-                export_slides_to_pdf("BriansSlides_Export.pdf");
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("< Prev", ImVec2(75, 0)) && active_slide_idx_ > 0) {
-                select_slide(active_slide_idx_ - 1);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Next >", ImVec2(75, 0)) &&
-                active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
-                select_slide(active_slide_idx_ + 1);
-            }
-            ImGui::SameLine();
-            ImGui::Text("Slide %zu / %zu",
-                        models_.slide_deck->slides().empty() ? 0 : (active_slide_idx_ + 1),
-                        models_.slide_deck->slides().size());
-
-            if (!models_.slide_deck->slides().empty()) {
-                bool changed = false;
-                changed |= ImGui::InputText("Slide Title", slide_title_buf_.data(), slide_title_buf_.size());
-                changed |= ImGui::InputText("Mermaid Graph", mermaid_editor_buf_.data(), mermaid_editor_buf_.size());
-                if (changed) {
-                    update_active_slide(slide_title_buf_.data(), mermaid_editor_buf_.data());
-                }
-
-                const auto& cur_slide = models_.slide_deck->slides()[active_slide_idx_];
-                if (!cur_slide.elements.empty() && ImGui::CollapsingHeader("Element Inspector (Drag & Resize)", ImGuiTreeNodeFlags_DefaultOpen)) {
-                    size_t el_idx = selected_slide_element_.value_or(0);
-                    if (el_idx >= cur_slide.elements.size()) el_idx = 0;
-                    int sel_i = static_cast<int>(el_idx);
-                    if (ImGui::SliderInt("Element Index", &sel_i, 0, static_cast<int>(cur_slide.elements.size() - 1))) {
-                        el_idx = static_cast<size_t>(sel_i);
-                        selected_slide_element_ = el_idx;
-                    }
-                    const auto& el = cur_slide.elements[el_idx];
-                    float pos_x = el.position.x;
-                    float pos_y = el.position.y;
-                    float sz_w = el.size.x;
-                    float sz_h = el.size.y;
-                    bool geom_changed = false;
-                    geom_changed |= ImGui::DragFloat("Position X", &pos_x, 1.0f, 0.0f, 1280.0f);
-                    geom_changed |= ImGui::DragFloat("Position Y", &pos_y, 1.0f, 48.0f, 800.0f);
-                    geom_changed |= ImGui::DragFloat("Width", &sz_w, 1.0f, 20.0f, 1280.0f);
-                    geom_changed |= ImGui::DragFloat("Height", &sz_h, 1.0f, 20.0f, 800.0f);
-                    if (geom_changed) {
-                        selected_slide_element_ = el_idx;
-                        update_selected_element_geometry(pos_x, pos_y, sz_w, sz_h);
-                    }
-                }
-            }
-        } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Inbox) + "##fld_in").c_str())) set_mail_folder(MailFolder::Inbox);
-            ImGui::SameLine();
-            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Starred) + "##fld_st").c_str())) set_mail_folder(MailFolder::Starred);
-            ImGui::SameLine();
-            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Sent) + "##fld_se").c_str())) set_mail_folder(MailFolder::Sent);
-            ImGui::SameLine();
-            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Drafts) + "##fld_dr").c_str())) set_mail_folder(MailFolder::Drafts);
-            ImGui::SameLine();
-            if (ImGui::SmallButton((mail_folder_badge_label(MailFolder::Archive) + "##fld_ar").c_str())) set_mail_folder(MailFolder::Archive);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Archive / Unarchive")) toggle_mail_archived(selected_mail_idx_);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Snooze (Tomorrow 9 AM)")) snooze_mail_message(selected_mail_idx_, "Tomorrow 09:00");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Clear Snooze")) unsnooze_mail_message(selected_mail_idx_);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Tag: [ACTION]")) (void)prefix_selected_mail_subject("ACTION");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Tag: [APPROVED]")) (void)prefix_selected_mail_subject("APPROVED");
-            if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
-                ImGui::Text("Follow-Up Reminder: %s", snz->c_str());
-            }
-            {
-                const auto mstats = selected_mail_stats();
-                ImGui::Text("Message Stats: %zu words | %zu chars | Read: ~%zu min (%zus)",
-                            mstats.word_count, mstats.char_count,
-                            mstats.reading_time_minutes, mstats.reading_time_seconds);
-                ImGui::SetNextItemWidth(180.0f);
-                if (ImGui::InputText("Find in Message", mail_body_find_buf_.data(), mail_body_find_buf_.size())) {
-                    mail_body_find_query_ = std::string(mail_body_find_buf_.data());
-                }
-                if (!mail_body_find_query_.empty()) {
-                    ImGui::SameLine();
-                    ImGui::Text("Matches: %zu", count_selected_mail_matches());
-                    ImGui::SameLine();
-                    if (ImGui::SmallButton("Clear Find")) clear_mail_body_find_query();
-                }
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Save Draft")) (void)save_mail_draft();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Insert Signature")) apply_mail_signature_to_compose();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Toggle Star")) toggle_mail_starred(selected_mail_idx_);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Toggle Read/Unread")) toggle_mail_unread(selected_mail_idx_);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Mark All Read")) mark_all_mail_read();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Reply")) (void)reply_to_selected_mail();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Quick: GO")) (void)apply_mail_quick_reply(MailQuickReplyPreset::AcknowledgedGo);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Quick: Hold")) (void)apply_mail_quick_reply(MailQuickReplyPreset::HoldReview);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Quick: Approved")) (void)apply_mail_quick_reply(MailQuickReplyPreset::ApprovedSignOff);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Forward")) (void)forward_selected_mail();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Priority: High")) set_mail_priority(selected_mail_idx_, MailPriority::High);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Priority: Low")) set_mail_priority(selected_mail_idx_, MailPriority::Low);
-            ImGui::SameLine();
-            bool tg_on = mail_thread_grouping_;
-            if (ImGui::Checkbox("Thread Grouping", &tg_on)) set_mail_thread_grouping(tg_on);
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Domain: @triados.org")) set_mail_sender_domain_filter("@triados.org");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Clear Domain")) clear_mail_sender_domain_filter();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Auto-Tag Priorities")) (void)apply_mail_auto_priority_rules();
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Filter: High Only")) {
-                set_mail_priority_filter(active_mail_priority_filter_ == MailPriorityFilter::HighOnly
-                    ? MailPriorityFilter::All : MailPriorityFilter::HighOnly);
-            }
-            ImGui::Text("Unread Badges -> Inbox: %zu | Starred: %zu | Sent: %zu",
-                        unread_mail_count(MailFolder::Inbox),
-                        unread_mail_count(MailFolder::Starred),
-                        unread_mail_count(MailFolder::Sent));
-            const auto filtered = filtered_mail_messages();
-            if (!filtered.empty()) {
-                const size_t idx = std::min(selected_mail_idx_, filtered.size() - 1);
-                const uint64_t msg_id = filtered[idx]->id;
-                const auto& atts = mail_attachments_for(msg_id);
-                if (!atts.empty()) {
-                    ImGui::TextColored(ImVec4(0.38f, 0.78f, 0.98f, 1.0f),
-                                       "Attachments (%zu): %s (%zu bytes)",
-                                       atts.size(), atts[0].filename.c_str(), atts[0].bytes.size());
-                    ImGui::SameLine();
-                    if (ImGui::SmallButton("Extract First Attachment")) {
-                        (void)extract_mail_attachment(msg_id, 0, atts[0].filename);
-                    }
-                }
-            }
-            ImGui::SetNextItemWidth(340.0f);
-            if (ImGui::InputTextWithHint("##MailSearch", "Search subject, sender, or body...",
-                                         mail_search_buf_.data(), mail_search_buf_.size())) {
-                selected_mail_idx_ = 0;
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Clear", ImVec2(64, 0))) {
-                set_mail_search_query("");
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Fetch IMAP", ImVec2(105, 0))) {
-                fetch_imap_inbox();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Send SMTP", ImVec2(105, 0))) {
-                send_smtp_draft();
-            }
-            ImGui::Separator();
-
-            const auto msgs = filtered_mail_messages();
-            ImGui::Columns(2, "MailSplitPane", true);
-            for (size_t i = 0; i < msgs.size(); ++i) {
-                std::string label = msgs[i]->from + " | " + msgs[i]->subject + "##msg" + std::to_string(i);
-                if (ImGui::Selectable(label.c_str(), selected_mail_idx_ == i)) {
-                    selected_mail_idx_ = i;
-                }
-            }
-            ImGui::NextColumn();
-            if (!msgs.empty()) {
-                const size_t idx = std::min(selected_mail_idx_, msgs.size() - 1);
-                ImGui::Text("From: %s", msgs[idx]->from.c_str());
-                ImGui::Text("Subject: %s", msgs[idx]->subject.c_str());
-                ImGui::Separator();
-                const auto preview_lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
-                for (const auto& line : preview_lines) {
-                    if (line.kind == bos::mail::PreviewLineKind::Heading) {
-                        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "%s", line.text.c_str());
-                    } else if (line.kind == bos::mail::PreviewLineKind::Bullet) {
-                        ImGui::BulletText("%s", line.text.c_str() + 4);
-                    } else if (line.kind == bos::mail::PreviewLineKind::Quote) {
-                        ImGui::TextDisabled("%s", line.text.c_str());
-                    } else {
-                        ImGui::TextWrapped("%s", line.text.c_str());
-                    }
-                }
-            }
-            ImGui::Columns(1);
-        }
-
-        ImGui::End();
-#endif
-    }
-
 
     // Processes a single TriadOS pointer click or keyboard event via TriadHitTester
     void handle_triados_event(const TriadWindowEvent& ev) {
@@ -4480,7 +4200,8 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                     selected_row_ = cell->second;
                 }
             } else {
-                (void)drag_selected_element_to(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
+                const auto v = slide_view();
+                (void)drag_selected_element_to(static_cast<float>(ev.pointer_x - v.x) / v.scale, static_cast<float>(ev.pointer_y - v.y) / v.scale);
             }
             return;
         }
@@ -4516,10 +4237,11 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 } else if (nav > 0 && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
                     select_slide(active_slide_idx_ + 1);
                 } else {
-                    (void)select_slide_element_at(static_cast<float>(ev.pointer_x), static_cast<float>(ev.pointer_y));
+                    const auto v = slide_view();
+                    (void)select_slide_element_at(static_cast<float>(ev.pointer_x - v.x) / v.scale, static_cast<float>(ev.pointer_y - v.y) / v.scale);
                 }
             } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
-                const size_t msg_cnt = models_.mail_store->search("").size();
+                const size_t msg_cnt = std::min<size_t>(filtered_mail_messages().size(), 12);
                 if (auto row = TriadHitTester::hit_mail_row(ev.pointer_x, ev.pointer_y, msg_cnt)) {
                     selected_mail_idx_ = *row;
                 }
@@ -4528,25 +4250,14 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
 
         // Keyboard editing inside TriadOS framebuffer mode
-        if (active_app_ == ActiveApp::Sheets) {
-            std::string cur(formula_bar_buf_.data());
-            if (ev.kind == TriadEventKind::CharInput && ev.ascii_char != 0) {
-                cur.push_back(ev.ascii_char);
-                copy_to_buf(formula_bar_buf_, cur);
-            } else if (ev.kind == TriadEventKind::Backspace && !cur.empty()) {
-                cur.pop_back();
-                copy_to_buf(formula_bar_buf_, cur);
-            } else if (ev.kind == TriadEventKind::Enter) {
-                commit_formula_bar(cur);
-            }
-        } else if (active_app_ == ActiveApp::Word && models_.word_doc) {
+        if (active_app_ == ActiveApp::Word && models_.word_doc) {
             std::string cur = models_.word_doc->buffer().str();
             word_caret_pos_ = std::min(word_caret_pos_, cur.size());
 
             if (ev.kind == TriadEventKind::CursorLeft) {
-                if (word_caret_pos_ > 0) --word_caret_pos_;
+                word_caret_pos_ = previous_char(cur, word_caret_pos_);
             } else if (ev.kind == TriadEventKind::CursorRight) {
-                if (word_caret_pos_ < cur.size()) ++word_caret_pos_;
+                do { if (word_caret_pos_ < cur.size()) ++word_caret_pos_; } while (word_caret_pos_ < cur.size() && (static_cast<unsigned char>(cur[word_caret_pos_]) & 0xC0U) == 0x80U);
             } else if (ev.kind == TriadEventKind::CursorUp) {
                 word_caret_pos_ = move_caret_vertical(cur, word_caret_pos_, -1);
             } else if (ev.kind == TriadEventKind::CursorDown) {
@@ -4558,10 +4269,11 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 ++word_caret_pos_;
                 sync_word_buffer_from_model();
             } else if (ev.kind == TriadEventKind::Backspace && word_caret_pos_ > 0) {
+                const size_t from = previous_char(cur, word_caret_pos_);
                 models_.word_doc->history().push_and_execute(
-                    std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, word_caret_pos_ - 1, 1)
+                    std::make_unique<bos::core::DeleteTextCommand>(*models_.word_doc, from, word_caret_pos_ - from)
                 );
-                --word_caret_pos_;
+                word_caret_pos_ = from;
                 sync_word_buffer_from_model();
             } else if (ev.kind == TriadEventKind::Enter) {
                 models_.word_doc->history().push_and_execute(
@@ -4596,6 +4308,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
     }
 
     TriadOSWindowBackend& triados_backend() noexcept { return triados_backend_; }
+
+    // Where render_triados_frame puts the slide
+    struct SlideView { int32_t x; int32_t y; float scale; };
+    [[nodiscard]] SlideView slide_view() const noexcept { return {40, 100, 0.85f}; }
 
     // Renders the active workspace directly into the TriadOS ARGB8888 linear framebuffer
     TriadFramebufferSurface& render_triados_frame() {
@@ -4689,9 +4405,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                     fb.stroke_rect(cx, cy, 148, 26, is_sel ? 0xFF60A5FAU : 0xFF2B4C3FU);
                     auto val = models_.sheet_store->get_cell(static_cast<uint32_t>(c), static_cast<size_t>(r));
                     if (std::holds_alternative<double>(val)) {
-                        std::array<char, 64> num_buf{};
-                        std::snprintf(num_buf.data(), num_buf.size(), "%.4g", std::get<double>(val));
-                        fb.draw_text(cx + 8, cy + 5, num_buf.data(), 0xFFFFFFFFU, 1);
+                        fb.draw_text(cx + 8, cy + 5, format_sheet_cell_display(workbook_.active_index(), static_cast<uint32_t>(c), static_cast<size_t>(r)), 0xFFFFFFFFU, 1);
                     } else if (std::holds_alternative<std::string>(val)) {
                         fb.draw_text(cx + 8, cy + 5, std::get<std::string>(val), 0xFFD1FAE5U, 1);
                     }
@@ -4701,101 +4415,20 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 fb.render_sheet_chart(active_chart_spec_, compute_active_chart_points());
             }
         } else if (active_app_ == ActiveApp::Slides && models_.slide_deck && !models_.slide_deck->slides().empty()) {
-            if (slide_date_visible_ && !slide_date_text_.empty()) {
-                const auto d_sr = slide_stage_bounds();
-                fb.draw_text(d_sr.x + 14, d_sr.y + d_sr.h - 20, slide_date_text_.substr(0, 20), 0xFF94A3B8U, 1);
-            }
-            if (slide_progress_bar_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
-                const auto p_sr = slide_stage_bounds();
-                const int32_t bar_w = std::max<int32_t>(4, static_cast<int32_t>(static_cast<float>(p_sr.w - 4) * slide_progress_fraction()));
-                fb.fill_rect(p_sr.x + 2, p_sr.y + p_sr.h - 6, p_sr.w - 4, 4, 0xFF1E293BU);
-                fb.fill_rect(p_sr.x + 2, p_sr.y + p_sr.h - 6, bar_w, 4, slide_master_typo_.accent_argb);
-            }
-            if (slide_speaker_notes_visible_ && models_.slide_deck && !models_.slide_deck->slides().empty()) {
-                const size_t si = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
-                const auto nit = slide_speaker_notes_.find(si);
-                const std::string notes = (nit != slide_speaker_notes_.end()) ? nit->second : std::string{};
-                fb.fill_rect(68, 462, 664, 34, 0xFF020617U);
-                fb.draw_text(78, 474, "NOTES: " + (notes.empty() ? std::string("(none)") : notes.substr(0, 64)), 0xFF38BDF8U, 1);
-            }
-            const auto sr = slide_stage_bounds();
-            if (slide_frame_visible_) {
-                fb.fill_rect(sr.x, sr.y, sr.w, 2, slide_master_typo_.accent_argb);
-                fb.fill_rect(sr.x, sr.y + sr.h - 2, sr.w, 2, slide_master_typo_.accent_argb);
-                fb.fill_rect(sr.x, sr.y, 2, sr.h, slide_master_typo_.accent_argb);
-                fb.fill_rect(sr.x + sr.w - 2, sr.y, 2, sr.h, slide_master_typo_.accent_argb);
-            }
-            if (slide_grid_guides_visible_) {
-                const int32_t cx = sr.x + sr.w / 2;
-                const int32_t cy = sr.y + sr.h / 2;
-                fb.fill_rect(sr.x + sr.w / 3, sr.y + 2, 1, sr.h - 4, 0xFF334155U);
-                fb.fill_rect(sr.x + (2 * sr.w) / 3, sr.y + 2, 1, sr.h - 4, 0xFF334155U);
-                fb.fill_rect(sr.x + 2, sr.y + sr.h / 3, sr.w - 4, 1, 0xFF334155U);
-                fb.fill_rect(sr.x + 2, sr.y + (2 * sr.h) / 3, sr.w - 4, 1, 0xFF334155U);
-                fb.fill_rect(cx, sr.y + 2, 1, sr.h - 4, 0xFF38BDF8U);
-                fb.fill_rect(sr.x + 2, cy, sr.w - 4, 1, 0xFF38BDF8U);
-            }
-            if (!slide_watermark_.empty()) {
-                fb.fill_rect(510, 120, 218, 22, 0xFF334155U);
-                fb.fill_rect(511, 121, 216, 20, 0xFF1E293BU);
-                fb.draw_text(518, 127, slide_watermark_.substr(0, 24), 0xFF64748BU, 1);
-            }
-            if (auto cit = exported_slide_charts_.find(active_slide_idx_); cit != exported_slide_charts_.end()) {
-                const auto& sc = cit->second;
-                const auto pal = slide_master_palette();
-                const int32_t anim_dx = slide_animator_.compute_offset_x(1200);
-                const int32_t vx = 140 + anim_dx;
-                const int32_t vy = 165;
-                const int32_t vw = 980;
-                const int32_t vh = 360;
-                fb.fill_rect(vx, vy, vw, vh, pal.header_bg_argb);
-                fb.stroke_rect(vx, vy, vw, vh, pal.accent_argb);
-                fb.draw_text(vx + 16, vy + 12, "VECTOR CHART: " + sc.title, pal.title_text_argb, 1);
-
-                const size_t n = std::max<size_t>(1, sc.points.size());
-                const int32_t slot_w = std::max<int32_t>(36, (vw - 60) / static_cast<int32_t>(n));
-                for (size_t i = 0; i < sc.points.size(); ++i) {
-                    const double norm = (sc.max_value > 0.0)
-                        ? std::clamp(sc.points[i].value / sc.max_value, 0.0, 1.0)
-                        : 0.0;
-                    const int32_t bar_h = std::max<int32_t>(6, static_cast<int32_t>(norm * 240.0));
-                    const int32_t bx = vx + 30 + static_cast<int32_t>(i) * slot_w;
-                    const int32_t by = vy + vh - 36 - bar_h;
-                    fb.fill_rect(bx, by, slot_w - 14, bar_h, pal.accent_argb);
-                    fb.draw_text(bx, vy + vh - 24, sc.points[i].label, pal.body_text_argb, 1);
-                }
-            }
-            {
-                const auto theme_pal = slide_master_palette();
-                const int32_t anim_dx = slide_animator_.compute_offset_x(1200);
-                fb.fill_rect(28 + anim_dx, 72, 1224, 520, theme_pal.canvas_bg_argb);
-                fb.fill_rect(28 + anim_dx, 72, 1224, 54, theme_pal.header_bg_argb);
-                fb.stroke_rect(28 + anim_dx, 72, 1224, 520, theme_pal.border_argb);
-                if (theme_pal.draw_blueprint_grid) {
-                    for (int32_t gx = 60; gx < 1240; gx += 40) {
-                        fb.fill_rect(gx + anim_dx, 126, 1, 464, 0xFF1E3A8AU);
-                    }
-                    for (int32_t gy = 150; gy < 580; gy += 40) {
-                        fb.fill_rect(30 + anim_dx, gy, 1220, 1, 0xFF1E3A8AU);
-                    }
-                }
-            }
-            if (presenter_view_open_) {
-                const int32_t py = static_cast<int32_t>(fb.height()) - 170;
-                fb.fill_rect(28, py, static_cast<int32_t>(fb.width()) - 56, 140, 0xFF311042U);
-                fb.stroke_rect(28, py, static_cast<int32_t>(fb.width()) - 56, 140, 0xFFC084FCU);
-                fb.draw_text(40, py + 10, "PRESENTER VIEW | Timer: " + formatted_presenter_clock(), 0xFFF3E8FFU, 1);
-                const std::string notes = active_slide_notes();
-                fb.draw_text(40, py + 34, notes.empty() ? "(No speaker notes)" : notes, 0xFFE9D5FFU, 1);
-            }
             const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
-            const auto& slide = models_.slide_deck->slides()[idx];
-            fb.draw_text(28, 64, slide.title, 0xFFFFFFFFU, 2);
+            const auto view = slide_view();
+            const auto styles = slide_styles();
+            fb.render_slide(models_.slide_deck->slides()[idx], styles[idx], view.x + slide_animator_.compute_offset_x(1200), view.y, view.scale);
             fb.fill_rect(980, 60, 80, 28, 0xFF334155U);
             fb.draw_text(1002, 66, "Prev", 0xFFFFFFFFU, 1);
             fb.fill_rect(1070, 60, 80, 28, 0xFF334155U);
             fb.draw_text(1092, 66, "Next", 0xFFFFFFFFU, 1);
-            fb.render_slide_vectors(slide);
+            if (presenter_view_open_ || slide_speaker_notes_visible_) {
+                const int32_t py = static_cast<int32_t>(fb.height()) - 60;
+                fb.fill_rect(0, py, static_cast<int32_t>(fb.width()), 60, 0xFF020617U);
+                const std::string notes = active_slide_notes();
+                fb.draw_text(16, py + 8, (presenter_view_open_ ? "PRESENTER " + formatted_presenter_clock() + "  " : std::string()) + "NOTES: " + (notes.empty() ? "(none)" : notes), 0xFF38BDF8U, 1);
+            }
         } else if (active_app_ == ActiveApp::Mail && models_.mail_store) {
             const uint32_t pill_col = selected_mail_priority_argb();
             fb.fill_rect(648, 134, 88, 18, pill_col);
@@ -4812,7 +4445,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                          "MSG WORDS: " + std::to_string(mstats.word_count) +
                          "  READ: ~" + std::to_string(mstats.reading_time_minutes) + " MIN",
                          0xFF38BDF8U, 1);
-            if (const auto snz = mail_snooze_reminder(selected_mail_idx_); snz.has_value()) {
+            if (const auto snz = mail_snooze_reminder(selected_mail_store_index().value_or(SIZE_MAX)); snz.has_value()) {
                 fb.draw_text(480, 128, "SNOOZED: " + snz->substr(0, 18), 0xFFF59E0BU, 1);
             }
             const char* folder_lbl = (active_mail_folder_ == MailFolder::Inbox) ? "INBOX"
@@ -4831,7 +4464,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 const int32_t pane_w = std::max<int32_t>(220, static_cast<int32_t>(fb.width()) - 630);
                 const int32_t pane_h = std::max<int32_t>(180, static_cast<int32_t>(fb.height()) - 120);
                 fb.stroke_rect(600, 84, pane_w, pane_h, 0xFF78350FU);
-                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->from);
+                const auto lines = bos::mail::MailPreviewRenderer::render_body(msgs[idx]->body_html.empty() ? msgs[idx]->body_plain : msgs[idx]->body_html);
                 for (size_t l = 0; l < std::min<size_t>(lines.size(), 24); ++l) {
                     const uint32_t col = (lines[l].kind == bos::mail::PreviewLineKind::Heading)
                         ? 0xFF38BDF8U : 0xFFFEF3C7U;
@@ -4839,53 +4472,6 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
                 }
             }
         }
-                        #if defined(BOS_HAS_IMGUI)
-        if (pending_crash_recovery_) {
-            ImGui::TextColored(ImVec4(0.98f, 0.75f, 0.14f, 1.0f),
-                               "Crash Recovery: Unsaved .bos workspace snapshot detected!");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Restore Snapshot")) {
-                (void)recover_from_crash_snapshot();
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Dismiss")) {
-                finish_clean_session();
-            }
-            ImGui::Separator();
-        }
-#endif
-
-#if defined(BOS_HAS_IMGUI)
-        if (split_pane_enabled_) {
-            ImGui::Text("Split Focus: %s", right_pane_focused_ ? "Right Pane" : "Left Pane");
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Switch Pane Focus (Tab)")) {
-                toggle_split_pane_focus();
-            }
-            ImGui::Separator();
-        }
-#endif
-#if defined(BOS_HAS_IMGUI)
-        if (command_palette_open_) {
-            ImGui::SetNextItemWidth(340.0f);
-            if (ImGui::InputTextWithHint("##CommandPaletteInput", "Type a command (Cmd+K)...",
-                                         command_palette_buf_.data(), command_palette_buf_.size())) {
-                refresh_command_palette();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Close##CmdPal", ImVec2(60, 0))) close_command_palette();
-            for (size_t i = 0; i < filtered_palette_cmds_.size(); ++i) {
-                const auto& cmd = filtered_palette_cmds_[i];
-                std::string lbl = "[" + cmd.category + "] " + cmd.title + "##cp" + std::to_string(i);
-                if (ImGui::Selectable(lbl.c_str())) {
-                    (void)execute_palette_command(cmd.id);
-                    break;
-                }
-            }
-            ImGui::Separator();
-        }
-#endif
-
         if (global_search_open_) {
             fb.fill_rect(220, 120, 840, 320, 0xFF0F172AU);
             fb.stroke_rect(220, 120, 840, 320, 0xFF38BDF8U);
@@ -4945,138 +4531,6 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         return 0;
     }
 
-    int run_interactive_gpu_loop(bool launch_window) {
-        if (!launch_window) return 0;
-
-#if defined(__TRIADOS__)
-        return run_triados_compositor_loop();
-#elif defined(BOS_HAS_SDL2)
-        if (SDL_Init(SDL_INIT_VIDEO) != 0) {
-            std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
-            return 1;
-        }
-
-        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "metal");
-        SDL_Window* window = SDL_CreateWindow(
-            "BriansOfficeSuite v1.2.0 [Word | Sheets | Slides | Mail]",
-            SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-            1280, 800,
-            SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
-        );
-
-        if (!window) {
-            SDL_Quit();
-            return 1;
-        }
-
-        SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-        bool running = true;
-        SDL_Event event;
-
-        while (running) {
-            while (SDL_PollEvent(&event)) {
-                if (event.type == SDL_QUIT) running = false;
-                if (event.type == SDL_KEYDOWN) {
-                    switch (event.key.keysym.sym) {
-                        case SDLK_1: switch_workspace(ActiveApp::Word); break;
-                        case SDLK_2: switch_workspace(ActiveApp::Sheets); break;
-                        case SDLK_3: switch_workspace(ActiveApp::Slides); break;
-                        case SDLK_4: switch_workspace(ActiveApp::Mail); break;
-                        case SDLK_RIGHT:
-                            if (active_app_ == ActiveApp::Sheets) { move_sheet_selection(1, 0); break; }
-                            if (models_.slide_deck && active_slide_idx_ + 1 < models_.slide_deck->slides().size()) {
-                                select_slide(active_slide_idx_ + 1);
-                            }
-                            break;
-                        case SDLK_LEFT:
-                            if (active_app_ == ActiveApp::Sheets) { move_sheet_selection(-1, 0); break; }
-                            if (active_slide_idx_ > 0) select_slide(active_slide_idx_ - 1);
-                            break;
-                        case SDLK_f:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_find_replace(false);
-                            break;
-                        case SDLK_h:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_find_replace(true);
-                            break;
-                        case SDLK_c:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) copy_active_selection_to_clipboard();
-                            break;
-                        case SDLK_v:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) paste_clipboard_into_active();
-                            break;
-                        case SDLK_s:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) save_workspace_bos();
-                            break;
-                        case SDLK_o:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) open_workspace_bos();
-                            break;
-                        case SDLK_UP:
-                            if (active_app_ == ActiveApp::Sheets) move_sheet_selection(0, -1);
-                            break;
-                        case SDLK_DOWN:
-                            if (active_app_ == ActiveApp::Sheets) move_sheet_selection(0, 1);
-                            break;
-                        case SDLK_RETURN:
-                        case SDLK_KP_ENTER:
-                            if (active_app_ == ActiveApp::Sheets) (void)commit_formula_bar_and_advance();
-                            break;
-                        case SDLK_EQUALS:
-                            if (active_app_ == ActiveApp::Sheets && (event.key.keysym.mod & KMOD_ALT) != 0) {
-                                (void)trigger_auto_sum();
-                            }
-                            break;
-                        case SDLK_PAGEDOWN:
-                            if (active_app_ == ActiveApp::Sheets) scroll_sheet_viewport(0, 10);
-                            break;
-                        case SDLK_PAGEUP:
-                            if (active_app_ == ActiveApp::Sheets) scroll_sheet_viewport(0, -10);
-                            break;
-                        case SDLK_k:
-                            if ((event.key.keysym.mod & (KMOD_GUI | KMOD_CTRL)) != 0) {
-                                if (command_palette_open_) close_command_palette();
-                                else open_command_palette();
-                            }
-                            break;
-                        case SDLK_TAB:
-                            if (split_pane_enabled_ && !command_palette_open_ && !global_search_open_) {
-                                toggle_split_pane_focus();
-                            }
-                            break;
-                        case SDLK_ESCAPE: running = false; break;
-                        default: break;
-                    }
-                }
-            }
-
-            render_imgui_panels();
-
-            if (renderer) {
-                switch (active_app_) {
-                    case ActiveApp::Word:   SDL_SetRenderDrawColor(renderer, 18, 24, 38, 255); break;
-                    case ActiveApp::Sheets: SDL_SetRenderDrawColor(renderer, 16, 36, 28, 255); break;
-                    case ActiveApp::Slides: SDL_SetRenderDrawColor(renderer, 36, 20, 38, 255); break;
-                    case ActiveApp::Mail:   SDL_SetRenderDrawColor(renderer, 34, 28, 18, 255); break;
-                }
-                SDL_RenderClear(renderer);
-
-                if (active_app_ == ActiveApp::Slides) {
-                    render_slide_gpu_primitives(renderer);
-                }
-
-                SDL_RenderPresent(renderer);
-            }
-        }
-
-        if (renderer) SDL_DestroyRenderer(renderer);
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return 0;
-#else
-        std::cout << "[GPU Shell] SDL2 headers not linked; running in headless verification mode.\n";
-        return 0;
-#endif
-    }
-
     [[nodiscard]] size_t word_caret_position() const noexcept { return word_caret_pos_; }
 
 private:
@@ -5087,49 +4541,94 @@ private:
         if (fit != workbook_formulas_.end()) return fit->second;
         const auto val = workbook_.sheets()[sheet_idx].store.get_cell(col, row);
         if (std::holds_alternative<std::string>(val)) return std::get<std::string>(val);
+        if (std::holds_alternative<double>(val)) return bos::sheets::CsvCodec::number_text(std::get<double>(val));
         return {};
+    }
+
+    [[nodiscard]] static std::string inspect_value_text(const bos::sheets::CellValue& v) {
+        if (std::holds_alternative<std::string>(v)) return std::get<std::string>(v);
+        return std::holds_alternative<double>(v) ? bos::sheets::CsvCodec::number_text(std::get<double>(v)) : std::string();
+    }
+
+    struct CellChange {
+        bos::sheets::FormulaKey key;
+        CellContent before;
+        CellContent after;
+    };
+    using SheetUndo = std::vector<CellChange>;
+
+    // Changes one cell without recalculating
+    void put_cell(const bos::sheets::FormulaKey& k, const CellContent& content) {
+        if (k.sheet >= workbook_.sheet_count()) return;
+        const std::string key = k.str();
+        calculator_.forget(workbook_, k);
+        if (content.formula.empty()) {
+            workbook_formulas_.erase(key);
+            workbook_.sheet_at(k.sheet).store.set_value(k.col, k.row, content.value);
+        } else {
+            workbook_formulas_[key] = content.formula;
+        }
+        if (content.format) cell_number_formats_[key] = *content.format;
+        else cell_number_formats_.erase(key);
+    }
+
+    bool replay_sheet_edit(std::vector<SheetUndo>& from, std::vector<SheetUndo>& to, bool backwards) {
+        if (from.empty()) return false;
+        SheetUndo step = std::move(from.back());
+        from.pop_back();
+        if (backwards) for (auto it = step.rbegin(); it != step.rend(); ++it) put_cell(it->key, it->before);
+        else for (const auto& c : step) put_cell(c.key, c.after);
+        if (!step.empty()) {
+            (void)select_sheet_tab(step.front().key.sheet);
+            select_sheet_cell(step.front().key.col, step.front().key.row);
+        }
+        to.push_back(std::move(step));
+        recalculate_workbook();
+        return true;
+    }
+
+    [[nodiscard]] std::tuple<uint32_t, size_t, uint32_t, size_t> selection_bounds() const noexcept {
+        return {std::min(selection_anchor_col_, selected_col_), std::min(selection_anchor_row_, selected_row_),
+                std::max(selection_anchor_col_, selected_col_), std::max(selection_anchor_row_, selected_row_)};
+    }
+
+    [[nodiscard]] static std::string tsv_field(const std::string& s) {
+        if (s.find_first_of("\t\n\"") == std::string::npos) return s;
+        std::string out = "\"";
+        for (char c : s) { if (c == '"') out.push_back('"'); out.push_back(c); }
+        return out + "\"";
+    }
+
+    [[nodiscard]] static std::string to_upper_copy(std::string_view sv) {
+        std::string out(sv);
+        for (char& c : out) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return out;
+    }
+
+    template <typename DocT>
+    static void stamp_metadata(DocT& doc, const std::filesystem::path& path) {
+        const auto now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+        auto& m = doc.metadata();
+        m.title = path.stem().string();
+        if (m.created_unix_ms == 0) m.created_unix_ms = now;
+        m.modified_unix_ms = now;
     }
 
     [[nodiscard]] static std::string make_sheet_cell_key(size_t sheet_idx, uint32_t col, size_t row) {
         return std::to_string(sheet_idx) + ":" + std::to_string(col) + ":" + std::to_string(row);
     }
 
-    void recalculate_cross_sheet_cascade() {
+    void recalculate_workbook() {
+        calculator_.recalculate(workbook_, workbook_formulas_, models_.sql_driver);
+        models_.sheet_store = &workbook_.active_sheet().store;
         sync_live_charts();
-        for (size_t pass = 0; pass < 4; ++pass) {
-            bool any_changed = false;
-            for (const auto& [cell_key, formula_expr] : workbook_formulas_) {
-                const size_t c1 = cell_key.find(':');
-                const size_t c2 = cell_key.find(':', c1 + 1);
-                if (c1 == std::string::npos || c2 == std::string::npos) continue;
-
-                const size_t s_idx = static_cast<size_t>(std::stoull(cell_key.substr(0, c1)));
-                const uint32_t col = static_cast<uint32_t>(std::stoul(cell_key.substr(c1 + 1, c2 - c1 - 1)));
-                const size_t row = static_cast<size_t>(std::stoull(cell_key.substr(c2 + 1)));
-                if (s_idx >= workbook_.sheet_count()) continue;
-
-                const size_t prev_active = workbook_.active_index();
-                workbook_.select_sheet(s_idx);
-                auto old_cell = workbook_.active_sheet().store.get_cell(col, row);
-                const double old_val = std::holds_alternative<double>(old_cell) ? std::get<double>(old_cell) : 0.0;
-                if (formula_expr.find('!') != std::string::npos) {
-                    (void)bos::sheets::CrossSheetEvaluator::evaluate_in_workbook(workbook_, s_idx, col, row, formula_expr);
-                } else {
-                    (void)bos::sheets::FormulaEvaluator::evaluate_into_cell(workbook_.active_sheet().store, col, row, formula_expr);
-                }
-                auto new_cell = workbook_.active_sheet().store.get_cell(col, row);
-                const double new_val = std::holds_alternative<double>(new_cell) ? std::get<double>(new_cell) : 0.0;
-                if (!std::holds_alternative<double>(old_cell) || std::abs(new_val - old_val) > 1e-9) {
-                    any_changed = true;
-                }
-                workbook_.select_sheet(prev_active);
-            }
-            if (!any_changed) break;
-        }
-        if (models_.sheet_store && workbook_.active_index() < workbook_.sheet_count()) {
-            models_.sheet_store = &workbook_.active_sheet().store;
-        }
         sync_formula_bar_from_selection();
+    }
+
+    [[nodiscard]] static size_t previous_char(std::string_view text, size_t pos) noexcept {
+        pos = std::min(pos, text.size());
+        while (pos > 0 && (static_cast<unsigned char>(text[--pos]) & 0xC0U) == 0x80U) {}
+        return pos;
     }
 
     [[nodiscard]] static size_t move_caret_vertical(std::string_view text, size_t pos, int dir) noexcept {
@@ -5156,18 +4655,15 @@ private:
     template <size_t N>
     static void copy_to_buf(std::array<char, N>& dst, std::string_view src) noexcept {
         dst.fill('\0');
-        const size_t n = std::min(src.size(), N - 1);
+        size_t n = std::min(src.size(), N - 1);
+        while (n > 0 && n < src.size() && (static_cast<unsigned char>(src[n]) & 0xC0U) == 0x80U) --n; // Never cut a character in half
         std::copy_n(src.data(), n, dst.data());
     }
 
-    [[nodiscard]] static uint64_t pack_coord(uint32_t col, size_t row) noexcept {
-        return (static_cast<uint64_t>(col) << 32) ^ static_cast<uint64_t>(row);
-    }
-
     void sync_word_buffer_from_model() {
-        word_editor_buf_.fill('\0');
+        word_editor_text_.clear();
         if (!models_.word_doc) return;
-        copy_to_buf(word_editor_buf_, models_.word_doc->buffer().str());
+        word_editor_text_ = models_.word_doc->buffer().str();
     }
 
     void sync_slide_buffers_from_model() {
@@ -5188,84 +4684,21 @@ private:
 
     void sync_formula_bar_from_selection() {
         formula_bar_buf_.fill('\0');
-        const uint64_t key = pack_coord(selected_col_, selected_row_);
-        auto fit = raw_formulas_.find(key);
-        if (fit != raw_formulas_.end()) {
-            copy_to_buf(formula_bar_buf_, fit->second);
-            return;
-        }
-        if (!models_.sheet_store) return;
-        auto val = models_.sheet_store->get_cell(selected_col_, selected_row_);
-        if (std::holds_alternative<double>(val)) {
-            std::snprintf(formula_bar_buf_.data(), formula_bar_buf_.size(), "%.10g", std::get<double>(val));
-        } else if (std::holds_alternative<std::string>(val)) {
-            copy_to_buf(formula_bar_buf_, std::get<std::string>(val));
-        }
+        copy_to_buf(formula_bar_buf_, cell_edit_text(workbook_.active_index(), selected_col_, selected_row_));
     }
-
-#if defined(BOS_HAS_SDL2)
-    void render_slide_gpu_primitives(SDL_Renderer* renderer) const {
-        if (!models_.slide_deck || models_.slide_deck->slides().empty()) return;
-        const size_t idx = std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1);
-        const auto& slide = models_.slide_deck->slides()[idx];
-
-        for (const auto& el : slide.elements) {
-            if (el.kind == bos::slides::ElementKind::VectorRect || el.kind == bos::slides::ElementKind::TextBox) {
-                SDL_FRect box{el.position.x, el.position.y, el.size.x, el.size.y};
-                SDL_SetRenderDrawColor(renderer, 48, 62, 92, 255);
-                SDL_RenderFillRectF(renderer, &box);
-                SDL_SetRenderDrawColor(renderer, 110, 180, 255, 255);
-                SDL_RenderDrawRectF(renderer, &box);
-            }
-        }
-
-        const auto diagrams = build_active_slide_diagrams();
-        for (const auto& scene : diagrams) {
-            SDL_SetRenderDrawColor(renderer, 0, 229, 255, 255);
-            for (const auto& edge : scene.edges) {
-                SDL_RenderDrawLineF(renderer, edge.start_pt.x, edge.start_pt.y, edge.end_pt.x, edge.end_pt.y);
-
-                const float dx = edge.end_pt.x - edge.start_pt.x;
-                const float dy = edge.end_pt.y - edge.start_pt.y;
-                const float len = std::hypot(dx, dy);
-                if (len > 1.0f) {
-                    const float ux = dx / len;
-                    const float uy = dy / len;
-                    const float arrow_sz = 9.0f;
-                    const float left_x  = edge.end_pt.x - arrow_sz * (ux - 0.45f * uy);
-                    const float left_y  = edge.end_pt.y - arrow_sz * (uy + 0.45f * ux);
-                    const float right_x = edge.end_pt.x - arrow_sz * (ux + 0.45f * uy);
-                    const float right_y = edge.end_pt.y - arrow_sz * (uy - 0.45f * ux);
-                    SDL_RenderDrawLineF(renderer, edge.end_pt.x, edge.end_pt.y, left_x, left_y);
-                    SDL_RenderDrawLineF(renderer, edge.end_pt.x, edge.end_pt.y, right_x, right_y);
-                }
-            }
-
-            for (const auto& node : scene.nodes) {
-                SDL_FRect rect{node.position.x, node.position.y, node.size.x, node.size.y};
-                SDL_SetRenderDrawColor(renderer, 26, 44, 68, 255);
-                SDL_RenderFillRectF(renderer, &rect);
-                SDL_SetRenderDrawColor(renderer, 0, 229, 255, 255);
-                SDL_RenderDrawRectF(renderer, &rect);
-            }
-        }
-    }
-#endif
 
     ActiveApp active_app_{ActiveApp::Word};
     TriadOSWindowBackend triados_backend_;
     std::vector<DockPanel> panels_;
     WorkspaceModels models_{};
-    std::array<char, 512> formula_bar_buf_{};
-    std::array<char, 16384> word_editor_buf_{};
+    std::array<char, 32768> formula_bar_buf_{};
+    std::string word_editor_text_;
     std::array<char, 256> slide_title_buf_{};
-    std::array<char, 1024> mermaid_editor_buf_{};
-    std::array<char, 128> mail_from_buf_{};
-    std::array<char, 128> mail_to_buf_{};
-    std::array<char, 256> mail_subj_buf_{};
-    std::array<char, 8192> mail_body_buf_{};
-    std::array<char, 128> imap_host_buf_{};
-    std::array<char, 128> smtp_host_buf_{};
+    std::array<char, 16384> mermaid_editor_buf_{};
+    std::array<char, 256> mail_from_buf_{};
+    std::array<char, 2048> mail_to_buf_{};
+    std::array<char, 1024> mail_subj_buf_{};
+    std::array<char, 262144> mail_body_buf_{};
     uint32_t sheet_filter_col_{0};
     std::array<char, 128> sheet_filter_buf_{};
     std::vector<bos::sheets::AutoFilterRule> active_sheet_filters_;
@@ -5276,13 +4709,41 @@ private:
     std::array<char, 128> find_status_buf_{};
     std::array<char, 256> mail_search_buf_{};
     std::unordered_map<std::string, std::string> workbook_formulas_;
-    std::array<char, 128> mail_status_buf_{};
-    uint16_t imap_port_{993};
-    uint16_t smtp_port_{465};
+    std::array<char, 512> mail_status_buf_{};
     bool compose_mode_{false};
-    std::unordered_map<uint64_t, std::string> raw_formulas_;
+    bos::sheets::WorkbookCalculator calculator_;
+    std::vector<SheetUndo> sheet_undo_;
+    std::vector<SheetUndo> sheet_redo_;
+    struct SheetClipboard {
+        std::string text;
+        uint32_t col{0};
+        size_t row{0};
+        std::vector<std::vector<CellContent>> rows;
+    } sheet_clipboard_;
+    struct SlideState {
+        std::vector<bos::slides::Slide> slides;
+        bos::core::PropertyMap properties;
+        size_t active{0};
+    };
+    std::vector<SlideState> slide_undo_;
+    std::vector<SlideState> slide_redo_;
+    bool slide_accent_custom_{false};
+    std::array<std::string, 4> document_paths_;
     uint32_t selected_col_{0};
     size_t selected_row_{0};
+
+    bool swap_slide_state(std::vector<SlideState>& from, std::vector<SlideState>& to) {
+        if (from.empty() || !models_.slide_deck) return false;
+        store_slide_properties();
+        to.push_back({models_.slide_deck->slides(), models_.slide_deck->properties(), active_slide_idx_});
+        SlideState st = std::move(from.back());
+        from.pop_back();
+        models_.slide_deck->slides() = std::move(st.slides);
+        models_.slide_deck->properties() = std::move(st.properties);
+        active_slide_idx_ = st.active;
+        load_slide_properties();
+        return true;
+    }
     size_t selected_mail_idx_{0};
     size_t active_slide_idx_{0};
     size_t word_caret_pos_{0};
@@ -5331,6 +4792,9 @@ private:
     bool spellcheck_enabled_{true};
     std::filesystem::path custom_dict_path_;
     bos::core::SpellChecker spell_checker_;
+    mutable std::string spelling_text_;
+    mutable std::vector<bos::core::MisspelledSpan> spelling_spans_;
+    mutable bool spelling_valid_{false};
 
 private:
     bool presenter_view_open_{false};
@@ -5338,7 +4802,7 @@ private:
     uint64_t presenter_elapsed_ms_{0};
     std::chrono::steady_clock::time_point presenter_timer_start_{};
     std::unordered_map<size_t, std::string> slide_speaker_notes_;
-    std::array<char, 1024> slide_notes_buf_{};
+    std::array<char, 16384> slide_notes_buf_{};
 
 private:
     bos::mail::MailAttachmentVault mail_attachments_;
@@ -5397,6 +4861,11 @@ private:
 
 private:
     std::vector<MailContact> mail_contacts_;
+    MailAccount mail_account_;
+    std::vector<bos::mail::MailAttachment> compose_attachments_;
+    std::string compose_in_reply_to_;
+    std::filesystem::path export_dir_;
+    std::filesystem::path last_export_path_;
 
 private:
     bos::sheets::CellValidationStore cell_validation_;
@@ -5437,9 +4906,8 @@ private:
     bool show_slide_numbers_{true};
 
 private:
-    std::array<char, 256> mail_cc_buf_{};
-    std::array<char, 256> mail_bcc_buf_{};
-    std::unordered_map<size_t, MailCcBccRecord> mail_cc_bcc_map_;
+    std::array<char, 2048> mail_cc_buf_{};
+    std::array<char, 2048> mail_bcc_buf_{};
 
 private:
     bool slide_overview_mode_{false};
@@ -5495,8 +4963,8 @@ private:
     bool slide_date_visible_{false};
     std::optional<uint32_t> slide_subtitle_color_override_;
     SlideBulletStyle slide_bullet_style_{SlideBulletStyle::Disc};
-    std::string slide_date_text_{"2026-12-27"};
-    std::array<char, 64> slide_date_buf_{'2','0','2','6','-','1','2','-','2','7','\0'};
+    std::string slide_date_text_{today_text()};
+    std::array<char, 64> slide_date_buf_{};
 };
 
 } // namespace bos::ui

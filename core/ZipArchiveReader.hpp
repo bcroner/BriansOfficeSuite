@@ -8,9 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
-#if __has_include(<zlib.h>)
+#if defined(BOS_HAS_ZLIB)
   #include <zlib.h>
-  #define BOS_HAS_ZLIB 1
 #endif
 
 namespace bos::core {
@@ -25,6 +24,8 @@ struct ZipEntry {
 
 class ZipArchiveReader {
 public:
+    static constexpr uint32_t kMaxEntryBytes = 512U << 20U;
+
     bool open(const std::filesystem::path& zip_path) {
         std::ifstream in(zip_path, std::ios::binary | std::ios::ate);
         if (!in) return false;
@@ -79,6 +80,7 @@ public:
 
         if (entry.compression_method == 8) {
 #if defined(BOS_HAS_ZLIB)
+            if (entry.uncompressed_size > kMaxEntryBytes || entry.uncompressed_size / 1100 > entry.compressed_size) return {}; // Not a plausible deflate ratio
             std::vector<uint8_t> out(entry.uncompressed_size);
             z_stream strm{};
             strm.next_in = const_cast<Bytef*>(archive_bytes_.data() + data_offset);
@@ -89,7 +91,7 @@ public:
             if (inflateInit2(&strm, -MAX_WBITS) != Z_OK) return {};
             const int ret = inflate(&strm, Z_FINISH);
             inflateEnd(&strm);
-            if (ret != Z_STREAM_END && ret != Z_OK) return {};
+            if (ret != Z_STREAM_END) return {};
             out.resize(strm.total_out);
             return out;
 #endif

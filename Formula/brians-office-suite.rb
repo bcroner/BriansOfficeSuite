@@ -1,5 +1,5 @@
 class BriansOfficeSuite < Formula
-  desc "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression"
+  desc "Local-first word processor, spreadsheet, slides and mail without telemetry"
   homepage "https://github.com/bcroner/BriansOfficeSuite"
   url "https://github.com/bcroner/BriansOfficeSuite/archive/refs/tags/v1.9.0.tar.gz"
   sha256 "f663ac261d90ccd994a7c336982bf8491ceb43887a46bd612feae262945bdc5e"
@@ -8,7 +8,7 @@ class BriansOfficeSuite < Formula
 
   depends_on "cmake" => :build
   depends_on "openssl@3"
-  depends_on "sdl2" => :recommended
+  depends_on "sdl2"
 
   def install
     system "cmake", "-S", ".", "-B", "build",

@@ -1,10 +1,15 @@
 #pragma once
 #include <algorithm>
 #include <bitset>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <numeric>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <variant>
@@ -22,11 +27,10 @@ namespace bos::sheets {
 
 using CellValue = std::variant<std::monostate, double, std::string>;
 
-struct LinearRegressionResult {
-    double slope{0.0};
-    double intercept{0.0};
-    double r_squared{0.0};
-};
+// Sheet bounds (same limits as .xlsx). Writes outside them are ignored so that a
+// corrupt file or a mistyped address cannot make a column allocate gigabytes.
+inline constexpr size_t kMaxSheetRows = 1048576;
+inline constexpr uint32_t kMaxSheetCols = 16384;
 
 struct alignas(64) NumericColumn {
     std::vector<double> values;
@@ -77,23 +81,36 @@ struct alignas(64) NumericColumn {
         return total;
     }
 
+    // Number of populated cells in [start_row, end_row]; blanks are stored as 0.0
+    [[nodiscard]] size_t count_range(size_t start_row, size_t end_row) const noexcept {
+        size_t n = 0;
+        for (size_t r = start_row; r <= end_row && r < values.size(); ++r) n += has(r) ? 1U : 0U;
+        return n;
+    }
+
     [[nodiscard]] double average_range(size_t start_row, size_t end_row) const noexcept {
-        if (values.empty() || start_row >= values.size()) return 0.0;
-        const size_t clamped_end = std::min(end_row, values.size() - 1);
-        const size_t count = clamped_end - start_row + 1;
-        return sum_range(start_row, clamped_end) / static_cast<double>(count);
+        const size_t count = count_range(start_row, end_row);
+        return count == 0 ? 0.0 : sum_range(start_row, end_row) / static_cast<double>(count);
     }
 
     [[nodiscard]] double stdev_range(size_t start_row, size_t end_row) const noexcept {
         if (values.empty() || start_row >= values.size()) return 0.0;
         const size_t clamped_end = std::min(end_row, values.size() - 1);
         const size_t count = clamped_end - start_row + 1;
-        if (count < 2) return 0.0;
+        const size_t populated = count_range(start_row, clamped_end);
+        if (populated < 2) return 0.0;
 
         const double mean = average_range(start_row, clamped_end);
         const double* ptr = values.data() + start_row;
         size_t i = 0;
         double sq_diff_sum = 0.0;
+
+        if (populated != count) { // Blanks inside the range: skip them one by one
+            for (size_t r = start_row; r <= clamped_end; ++r) {
+                if (has(r)) sq_diff_sum += (values[r] - mean) * (values[r] - mean);
+            }
+            return std::sqrt(sq_diff_sum / static_cast<double>(populated - 1));
+        }
 
 #if defined(BOS_SIMD_NEON)
         const float64x2_t vmean = vdupq_n_f64(mean);
@@ -126,11 +143,14 @@ struct alignas(64) NumericColumn {
 class ColumnStore {
 public:
     void set_number(uint32_t col, size_t row, double val) {
-        string_cols_[col].erase(row);
+        if (col >= kMaxSheetCols || row >= kMaxSheetRows) return;
+        if (auto it = string_cols_.find(col); it != string_cols_.end()) it->second.erase(row);
         numeric_cols_[col].set(row, val);
     }
 
     void set_string(uint32_t col, size_t row, std::string val) {
+        if (col >= kMaxSheetCols || row >= kMaxSheetRows) return;
+        clear_numeric(col, row); // otherwise SUM would still see the old number
         string_cols_[col][row] = std::move(val);
     }
 
@@ -160,6 +180,11 @@ public:
         return (it != numeric_cols_.end()) ? it->second.sum_range(r0, r1) : 0.0;
     }
 
+    [[nodiscard]] bool has_text(uint32_t col) const {
+        auto it = string_cols_.find(col);
+        return it != string_cols_.end() && !it->second.empty();
+    }
+
     [[nodiscard]] double average_column(uint32_t col, size_t r0, size_t r1) const {
         auto it = numeric_cols_.find(col);
         return (it != numeric_cols_.end()) ? it->second.average_range(r0, r1) : 0.0;
@@ -170,107 +195,65 @@ public:
         return (it != numeric_cols_.end()) ? it->second.stdev_range(r0, r1) : 0.0;
     }
 
-    [[nodiscard]] double correl_columns(uint32_t col_x, uint32_t col_y, size_t r0, size_t r1) const {
-        auto it_x = numeric_cols_.find(col_x);
-        auto it_y = numeric_cols_.find(col_y);
-        if (it_x == numeric_cols_.end() || it_y == numeric_cols_.end()) return 0.0;
-
-        const size_t max_r = std::min({r1, it_x->second.values.size() - 1, it_y->second.values.size() - 1});
-        if (r0 > max_r) return 0.0;
-        const size_t count = max_r - r0 + 1;
-
-        const double mean_x = it_x->second.average_range(r0, max_r);
-        const double mean_y = it_y->second.average_range(r0, max_r);
-        const double* px = it_x->second.values.data() + r0;
-        const double* py = it_y->second.values.data() + r0;
-
-        size_t i = 0;
-        double sum_xy = 0.0, sum_xx = 0.0, sum_yy = 0.0;
-
-#if defined(BOS_SIMD_NEON)
-        const float64x2_t vmx = vdupq_n_f64(mean_x);
-        const float64x2_t vmy = vdupq_n_f64(mean_y);
-        float64x2_t vxy = vdupq_n_f64(0.0);
-        float64x2_t vxx = vdupq_n_f64(0.0);
-        float64x2_t vyy = vdupq_n_f64(0.0);
-        for (; i + 2 <= count; i += 2) {
-            float64x2_t dx = vsubq_f64(vld1q_f64(px + i), vmx);
-            float64x2_t dy = vsubq_f64(vld1q_f64(py + i), vmy);
-            vxy = vfmaq_f64(vxy, dx, dy);
-            vxx = vfmaq_f64(vxx, dx, dx);
-            vyy = vfmaq_f64(vyy, dy, dy);
-        }
-        sum_xy = vaddvq_f64(vxy);
-        sum_xx = vaddvq_f64(vxx);
-        sum_yy = vaddvq_f64(vyy);
-#elif defined(BOS_SIMD_AVX2)
-        const __m256d vmx = _mm256_set1_pd(mean_x);
-        const __m256d vmy = _mm256_set1_pd(mean_y);
-        __m256d vxy = _mm256_setzero_pd();
-        __m256d vxx = _mm256_setzero_pd();
-        __m256d vyy = _mm256_setzero_pd();
-        for (; i + 4 <= count; i += 4) {
-            __m256d dx = _mm256_sub_pd(_mm256_loadu_pd(px + i), vmx);
-            __m256d dy = _mm256_sub_pd(_mm256_loadu_pd(py + i), vmy);
-            vxy = _mm256_fmadd_pd(dx, dy, vxy);
-            vxx = _mm256_fmadd_pd(dx, dx, vxx);
-            vyy = _mm256_fmadd_pd(dy, dy, vyy);
-        }
-        alignas(32) double lxy[4], lxx[4], lyy[4];
-        _mm256_store_pd(lxy, vxy);
-        _mm256_store_pd(lxx, vxx);
-        _mm256_store_pd(lyy, vyy);
-        sum_xy = lxy[0] + lxy[1] + lxy[2] + lxy[3];
-        sum_xx = lxx[0] + lxx[1] + lxx[2] + lxx[3];
-        sum_yy = lyy[0] + lyy[1] + lyy[2] + lyy[3];
-#endif
-
-        for (; i < count; ++i) {
-            const double dx = px[i] - mean_x;
-            const double dy = py[i] - mean_y;
-            sum_xy += dx * dy;
-            sum_xx += dx * dx;
-            sum_yy += dy * dy;
-        }
-
-        const double denom = std::sqrt(sum_xx * sum_yy);
-        return (denom > 0.0) ? (sum_xy / denom) : 0.0;
-    }
-
-    [[nodiscard]] LinearRegressionResult linest_columns(uint32_t col_y, uint32_t col_x, size_t r0, size_t r1) const {
-        LinearRegressionResult res{};
-        auto it_x = numeric_cols_.find(col_x);
-        auto it_y = numeric_cols_.find(col_y);
-        if (it_x == numeric_cols_.end() || it_y == numeric_cols_.end()) return res;
-
-        const size_t max_r = std::min({r1, it_x->second.values.size() - 1, it_y->second.values.size() - 1});
-        if (r0 > max_r) return res;
-
-        const double mean_x = it_x->second.average_range(r0, max_r);
-        const double mean_y = it_y->second.average_range(r0, max_r);
-        const double sd_x = it_x->second.stdev_range(r0, max_r);
-        const double sd_y = it_y->second.stdev_range(r0, max_r);
-        const double r = correl_columns(col_x, col_y, r0, max_r);
-
-        if (sd_x > 0.0) {
-            res.slope = r * (sd_y / sd_x);
-            res.intercept = mean_y - res.slope * mean_x;
-            res.r_squared = r * r;
-        }
-        return res;
-    }
-
     void clear_cell(uint32_t col, size_t row) {
         auto sit = string_cols_.find(col);
         if (sit != string_cols_.end()) sit->second.erase(row);
-        auto nit = numeric_cols_.find(col);
-        if (nit != numeric_cols_.end() && row < nit->second.values.size()) {
-            nit->second.values.at(row) = 0.0;
-            nit->second.presence_mask.at(row / 64).set(row % 64, false);
+        clear_numeric(col, row);
+    }
+
+    void set_value(uint32_t col, size_t row, const CellValue& v) {
+        if (std::holds_alternative<double>(v)) set_number(col, row, std::get<double>(v));
+        else if (std::holds_alternative<std::string>(v)) set_string(col, row, std::get<std::string>(v));
+        else clear_cell(col, row);
+    }
+
+    // Visits every populated cell as fn(col, row, CellValue), in (col, row) order
+    template <typename Fn>
+    void for_each_cell(Fn&& fn) const {
+        std::map<uint32_t, std::map<size_t, CellValue>> ordered;
+        for (const auto& [c, column] : numeric_cols_) {
+            for (size_t r = 0; r < column.values.size(); ++r) {
+                if (column.has(r)) ordered[c].emplace(r, column.values[r]);
+            }
+        }
+        for (const auto& [c, rows] : string_cols_) {
+            for (const auto& [r, text] : rows) ordered[c].insert_or_assign(r, text);
+        }
+        for (const auto& [c, rows] : ordered) {
+            for (const auto& [r, v] : rows) fn(c, r, v);
         }
     }
 
+    // One past the last populated row / column (0, 0 for an empty sheet)
+    [[nodiscard]] std::pair<uint32_t, size_t> used_extent() const {
+        uint32_t cols = 0;
+        size_t rows = 0;
+        for (const auto& [c, column] : numeric_cols_) {
+            for (size_t r = column.values.size(); r > 0; --r) {
+                if (column.has(r - 1)) {
+                    cols = std::max(cols, c + 1);
+                    rows = std::max(rows, r);
+                    break;
+                }
+            }
+        }
+        for (const auto& [c, entries] : string_cols_) {
+            for (const auto& [r, text] : entries) {
+                cols = std::max(cols, c + 1);
+                rows = std::max(rows, r + 1);
+            }
+        }
+        return {cols, rows};
+    }
+
 private:
+    void clear_numeric(uint32_t col, size_t row) {
+        auto nit = numeric_cols_.find(col);
+        if (nit == numeric_cols_.end() || row >= nit->second.values.size()) return;
+        nit->second.values[row] = 0.0;
+        nit->second.presence_mask[row / 64].set(row % 64, false);
+    }
+
     std::unordered_map<uint32_t, NumericColumn> numeric_cols_;
     std::unordered_map<uint32_t, std::unordered_map<size_t, std::string>> string_cols_;
 };
@@ -307,6 +290,20 @@ public:
     [[nodiscard]] SheetTab& active_sheet() noexcept { return tabs_[active_idx_]; }
     [[nodiscard]] const SheetTab& active_sheet() const noexcept { return tabs_[active_idx_]; }
     [[nodiscard]] const std::vector<SheetTab>& sheets() const noexcept { return tabs_; }
+    [[nodiscard]] SheetTab& sheet_at(size_t index) { return tabs_.at(index); }
+
+    // Case-insensitive lookup, as sheet names are used in formulas
+    [[nodiscard]] std::optional<size_t> find_sheet(std::string_view name) const {
+        const auto same = [](std::string_view a, std::string_view b) {
+            return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](unsigned char x, unsigned char y) {
+                return std::tolower(x) == std::tolower(y);
+            });
+        };
+        for (size_t i = 0; i < tabs_.size(); ++i) {
+            if (same(tabs_[i].name, name)) return i;
+        }
+        return std::nullopt;
+    }
 
 private:
     std::vector<SheetTab> tabs_;

@@ -21,13 +21,15 @@ jobs:
 
       - name: Configure & Build macOS Bundle
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBOS_USE_SYSTEM_BRIANSDB=OFF -DBOS_BUILD_MACOS_BUNDLE=ON
+          brew install sdl2 openssl@3
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBOS_USE_SYSTEM_BRIANSDB=OFF -DBOS_BUILD_MACOS_BUNDLE=ON -DBOS_STATIC_DEPS=ON
           cmake --build build --config Release -j4
 
       - name: Verify macOS Bundle & CLI
         run: |
-          ./build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite --headless
-          ./build/bos-cli --help
+          ctest --test-dir build --output-on-failure
+          # Nothing may point into Homebrew: the image has to run on Macs without it
+          ! otool -L build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite build/bos-cli | grep -E '/opt/homebrew|/usr/local'
 
       - name: Package macOS .dmg Disk Image
         run: ./scripts/package_dmg.sh "${{ steps.meta.outputs.VERSION }}" build
@@ -56,6 +58,7 @@ jobs:
         env:
           VER: ${{ steps.meta.outputs.VERSION }}
         run: |
+          brew install sdl2 openssl@3
           CELLAR_PREFIX="/opt/homebrew/Cellar/brians-office-suite/${VER}"
           STAGE_DIR="$PWD/bottle_stage/brians-office-suite/${VER}"
           mkdir -p "${STAGE_DIR}/bin" "${STAGE_DIR}/Applications"
@@ -63,7 +66,8 @@ jobs:
           cmake -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="${CELLAR_PREFIX}" \
             -DBOS_USE_SYSTEM_BRIANSDB=OFF \
-            -DBOS_BUILD_MACOS_BUNDLE=ON
+            -DBOS_BUILD_MACOS_BUNDLE=ON \
+            -DBOS_STATIC_DEPS=ON
           cmake --build build --config Release -j4
 
           cp -R build/BriansOfficeSuite.app "${STAGE_DIR}/Applications/"
@@ -112,13 +116,12 @@ jobs:
 
       - name: Verify Linux Binaries
         run: |
-          ./build/BriansOfficeSuite --headless
-          ./build/bos-cli --help
+          ctest --test-dir build --output-on-failure
 
       - name: Package Linux .tar.gz Archive
         run: |
           mkdir -p dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64
-          cp build/BriansOfficeSuite build/bos-cli README.md dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64/
+          cp build/BriansOfficeSuite build/bos-cli README.md LICENSE dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64/
           tar -czf dist/BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64.tar.gz -C dist BriansOfficeSuite-${{ steps.meta.outputs.VERSION }}-Linux-x86_64
 
       - name: Upload Linux .tar.gz Artifact
@@ -141,14 +144,14 @@ jobs:
       - name: Configure & Build Windows x64 Release
         shell: pwsh
         run: |
-          cmake -B build -G "Visual Studio 17 2022" -A x64 -DBOS_USE_SYSTEM_BRIANSDB=OFF
+          vcpkg install openssl zlib sdl2 --triplet x64-windows-static-md
+          cmake -B build -A x64 -DBOS_USE_SYSTEM_BRIANSDB=OFF "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
           cmake --build build --config Release --parallel
 
       - name: Verify Windows x64 Binaries
         shell: pwsh
         run: |
-          .\build\Release\BriansOfficeSuite.exe --headless
-          .\build\Release\bos-cli.exe --help
+          ctest --test-dir build -C Release --output-on-failure
 
       - name: Package Windows x64 .zip Archive
         shell: pwsh
@@ -159,6 +162,7 @@ jobs:
           Copy-Item "build\Release\BriansOfficeSuite.exe" $stage
           Copy-Item "build\Release\bos-cli.exe" $stage
           Copy-Item "README.md" $stage
+          Copy-Item "LICENSE" $stage
           Compress-Archive -Path $stage -DestinationPath "dist\BriansOfficeSuite-$ver-Windows-x64.zip" -Force
 
       - name: Upload Windows x64 .zip Artifact
@@ -208,9 +212,11 @@ jobs:
   update-homebrew-tap:
     needs: [build-macos-bottle, publish-github-release]
     runs-on: ubuntu-latest
-    if: ${{ secrets.TAP_GITHUB_TOKEN != '' }}
+    env:
+      TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }} # Secrets cannot be used in a job's own "if"
     steps:
       - name: Checkout bcroner/homebrew-tap
+        if: env.TAP_TOKEN != ''
         uses: actions/checkout@v4
         with:
           repository: bcroner/homebrew-tap
@@ -218,6 +224,7 @@ jobs:
           path: homebrew-tap
 
       - name: Bump Formula Version, Source SHA-256, & Apple Silicon Bottle Block
+        if: env.TAP_TOKEN != ''
         env:
           TAG_NAME: ${{ github.ref_name }}
           BOTTLE_SHA: ${{ needs.build-macos-bottle.outputs.bottle_sha }}
@@ -237,7 +244,7 @@ jobs:
           sha = hashlib.sha256(urllib.request.urlopen(tar_url).read()).hexdigest()
 
           formula = f'''class BriansOfficeSuite < Formula
-            desc "Zero-telemetry C++20 productivity suite with native BriansDB & IGDC compression"
+            desc "Local-first word processor, spreadsheet, slides and mail without telemetry"
             homepage "{gh}"
             url "{tar_url}"
             sha256 "{sha}"
@@ -252,7 +259,7 @@ jobs:
 
             depends_on "cmake" => :build
             depends_on "openssl@3"
-            depends_on "sdl2" => :recommended
+            depends_on "sdl2"
 
             def install
               system "cmake", "-S", ".", "-B", "build",
@@ -284,10 +291,11 @@ jobs:
           PY
 
       - name: Commit & Push Updated Bottle Formula to bcroner/homebrew-tap
+        if: env.TAP_TOKEN != ''
         working-directory: homebrew-tap
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/brians-office-suite.rb
           if ! git diff --cached --quiet; then
             git commit -m "brians-office-suite ${{ github.ref_name }} (arm64 bottle)"
