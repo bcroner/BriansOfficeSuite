@@ -2001,8 +2001,10 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
         }
         sync_live_charts();
 
-        if (models_.slide_deck->slides().empty() && create_new_slide_if_empty) {
-            add_new_slide(live_chart_.title);
+        // A slide that already shows something is left alone: the chart would cover it
+        if (create_new_slide_if_empty && (models_.slide_deck->slides().empty() ||
+            !models_.slide_deck->slides()[std::min(active_slide_idx_, models_.slide_deck->slides().size() - 1)].elements.empty())) {
+            active_slide_idx_ = add_new_slide(live_chart_.title);
         }
         if (models_.slide_deck->slides().empty()) return false;
 

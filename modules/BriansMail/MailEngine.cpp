@@ -241,6 +241,9 @@ void MailStoreDocument::ingest_raw_mime(std::string_view raw_mime) {
 }
 
 void MailStoreDocument::add_message(MailMessage msg) {
+    if (msg.body_plain.empty() && !msg.body_html.empty()) { // Search, replies and exports work on the plain text
+        for (const auto& line : MailPreviewRenderer::render_body(msg.body_html)) msg.body_plain += line.text + "\n";
+    }
     if (!msg.in_reply_to.empty()) {
         auto it = msg_id_to_thread_.find(msg.in_reply_to);
         if (it != msg_id_to_thread_.end()) {

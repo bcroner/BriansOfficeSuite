@@ -290,6 +290,30 @@ TEST(mail_compose_reply_and_store) {
     CHECK_EQ(b.shell.mail_signature(), "Brian");
 }
 
+TEST(html_only_mail_can_be_searched_and_answered) {
+    App a;
+    bos::mail::MailMessage m;
+    m.message_id = "<h@t>"; m.from = "z@x.org"; m.subject = "s"; m.body_html = "<p>Bring <b>bread</b> &amp; cheese</p>";
+    a.mail.add_message(m);
+    a.shell.set_mail_search_query("bread & cheese");
+    CHECK_EQ(a.shell.filtered_mail_messages().size(), size_t{1});
+    CHECK_EQ(a.shell.selected_mail_stats().word_count, size_t{4});
+    CHECK(a.shell.reply_to_selected_mail());
+    CHECK(a.shell.composed_message()->body_plain.find("> Bring bread & cheese") != std::string::npos);
+}
+
+TEST(a_chart_does_not_cover_other_content) {
+    App a;
+    a.put(0, 0, "x"); a.put(1, 0, "1");
+    (void)a.shell.add_new_slide("Text");
+    (void)a.shell.add_text_element("keep me visible");
+    a.shell.bind_live_chart("C", bos::sheets::LiveChartKind::Bar, 0, 1, 0, 0);
+    CHECK(a.shell.export_live_chart_to_slide());
+    CHECK_EQ(a.deck.slides().size(), size_t{2});
+    CHECK_EQ(a.deck.slides()[0].elements.size(), size_t{1});
+    CHECK_EQ(a.deck.slides()[1].elements.size(), size_t{1});
+}
+
 TEST(crash_recovery) {
     const auto dir = temp_file("recovery");
     {
