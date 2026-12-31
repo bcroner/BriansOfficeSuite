@@ -23,6 +23,7 @@ int main() {
     int bad = 0;
     for (const auto& t : all_tests()) {
         const int before = g_failures;
+        std::cout << t.name << std::endl; // Flushed, so that a crash can be traced to its test
         try {
             t.run();
         } catch (const std::exception& e) {

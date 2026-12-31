@@ -16,7 +16,9 @@ option(BOS_NATIVE_CPU "Tune for this machine's CPU; the binaries may not run els
 
 if(MSVC)
     add_compile_options(/W4 /utf-8 /arch:AVX2 /bigobj)
+    add_compile_options(/wd4324) # Padding from alignas is intended
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX)
+    add_link_options(/STACK:8388608) # As on Linux and macOS; the default is 1 MB
 else()
     add_compile_options(-Wall -Wextra -Wpedantic)
     if(BOS_NATIVE_CPU)

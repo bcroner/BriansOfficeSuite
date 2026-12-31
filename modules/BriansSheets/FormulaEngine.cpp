@@ -258,8 +258,10 @@ private:
     }
     FormulaNodePtr fail() { ok_ = false; return nullptr; }
 
-    static FormulaNodePtr make(FormulaNode::Type t, std::string name, std::vector<FormulaNodePtr> args) {
+    FormulaNodePtr make(FormulaNode::Type t, std::string name, std::vector<FormulaNodePtr> args) {
         auto n = std::make_shared<FormulaNode>();
+        for (const auto& a : args) n->height = std::max(n->height, a->height + 1);
+        if (n->height > 1000) return fail(); // Long chains (1+1+1+...) are deep without being nested
         n->type = t;
         n->name = std::move(name);
         n->args = std::move(args);

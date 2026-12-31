@@ -2381,7 +2381,7 @@ void set_mail_priority(size_t store_msg_index, MailPriority priority) {
 
     // --- BriansSlides Slide Master Custom Header Font Scale Slider ---
     void set_slide_title_scale(int scale) noexcept {
-        slide_master_typo_.title_font_scale = std::clamp(scale, 1, 4);
+        slide_master_typo_.title_font_scale = static_cast<uint8_t>(std::clamp(scale, 1, 4));
     }
 
     [[nodiscard]] int slide_title_scale() const noexcept {

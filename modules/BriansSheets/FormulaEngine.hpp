@@ -83,6 +83,7 @@ struct FormulaNode {
     FormulaRange range;
     std::string name; // Operator or upper-case function name
     std::vector<FormulaNodePtr> args;
+    int height{1}; // Limited, because evaluating walks the tree recursively
 };
 
 struct FormulaContext {

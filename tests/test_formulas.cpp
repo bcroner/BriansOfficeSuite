@@ -194,6 +194,18 @@ TEST(recalculation_follows_dependencies) {
     CHECK_EQ(b.get(0, "F20000"), "20000");
 }
 
+TEST(deep_nesting_is_limited_not_fatal) {
+    Book b;
+    const auto nest = [](int n) { std::string f = "="; for (int i = 0; i < n; ++i) f += "ABS("; f += "1"; f.append(static_cast<size_t>(n), ')'); return f; };
+    CHECK_EQ(b.eval(nest(60)), "1"); // Excel allows 64
+    CHECK_EQ(b.eval(nest(100000)), "#ERROR!");
+    CHECK_EQ(b.eval("=" + std::string(100000, '-') + "1"), "#ERROR!");
+    const auto chain = [](int n) { std::string f = "=0"; for (int i = 0; i < n; ++i) f += "+1"; return f; };
+    CHECK_EQ(b.eval(chain(900)), "900");
+    CHECK_EQ(b.eval(chain(20000)), "#ERROR!");
+    CHECK_EQ(b.eval("=1" + std::string(20000, '%')), "#ERROR!");
+}
+
 TEST(cycles_are_reported) {
     Book b;
     b.set(0, "A1", "=B1"); b.set(0, "B1", "=A1+1"); b.set(0, "C1", "=5"); b.set(0, "D1", "=SUM(D1:D3)");

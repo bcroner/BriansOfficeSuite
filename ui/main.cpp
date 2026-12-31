@@ -1,5 +1,6 @@
 #include "WorkspaceShell.hpp"
 #include <cstring>
+#include <memory>
 
 #if defined(BOS_HAS_GUI)
   #include "WorkspaceGui.hpp"
@@ -26,7 +27,8 @@ int self_test() {
     bos::sheets::BriansDBDriver sql;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail;
-    bos::ui::WorkspaceShell shell;
+    const auto owned = std::make_unique<bos::ui::WorkspaceShell>(); // Too large for the stack
+    bos::ui::WorkspaceShell& shell = *owned;
     shell.bind_models({&word, nullptr, &sql, &deck, &mail});
 
     shell.switch_workspace(bos::ui::ActiveApp::Sheets);
@@ -81,7 +83,8 @@ int main(int argc, char** argv) {
     bos::sheets::BriansDBDriver sql;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail;
-    bos::ui::WorkspaceShell shell;
+    const auto owned = std::make_unique<bos::ui::WorkspaceShell>(); // Too large for the stack
+    bos::ui::WorkspaceShell& shell = *owned;
     deck.add_slide("My presentation").add_textbox({80, 260}, {1120, 240}, "- Click text to select it, drag to move it\n- Edit it on the right");
     shell.bind_models({&word, nullptr, &sql, &deck, &mail});
     const auto settings = bos::core::CrashRecoveryDaemon::default_recovery_dir();

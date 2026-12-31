@@ -9,7 +9,8 @@ struct App {
     bos::sheets::BriansDBDriver sql;
     bos::slides::SlideDeckDocument deck;
     bos::mail::MailStoreDocument mail;
-    WorkspaceShell shell{temp_file("dict.txt")};
+    std::unique_ptr<WorkspaceShell> owned{std::make_unique<WorkspaceShell>(temp_file("dict.txt"))}; // Too large for the stack
+    WorkspaceShell& shell{*owned};
     App() {
         shell.bind_models({&word, nullptr, &sql, &deck, &mail});
         shell.set_export_directory(temp_file(""));
