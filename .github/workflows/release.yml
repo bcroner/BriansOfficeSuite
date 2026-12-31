@@ -21,7 +21,7 @@ jobs:
 
       - name: Configure & Build macOS Bundle
         run: |
-          brew install sdl2 openssl@3
+          brew install openssl@3
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DBOS_USE_SYSTEM_BRIANSDB=OFF -DBOS_BUILD_MACOS_BUNDLE=ON -DBOS_STATIC_DEPS=ON
           cmake --build build --config Release -j4
 
@@ -29,7 +29,7 @@ jobs:
         run: |
           ctest --test-dir build --output-on-failure
           # Nothing may point into Homebrew: the image has to run on Macs without it
-          ! otool -L build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite build/bos-cli | grep -E '/opt/homebrew|/usr/local'
+          if otool -L build/BriansOfficeSuite.app/Contents/MacOS/BriansOfficeSuite build/bos-cli | grep -E '/opt/homebrew|/usr/local'; then exit 1; fi
 
       - name: Package macOS .dmg Disk Image
         run: ./scripts/package_dmg.sh "${{ steps.meta.outputs.VERSION }}" build
@@ -58,7 +58,7 @@ jobs:
         env:
           VER: ${{ steps.meta.outputs.VERSION }}
         run: |
-          brew install sdl2 openssl@3
+          brew install openssl@3
           CELLAR_PREFIX="/opt/homebrew/Cellar/brians-office-suite/${VER}"
           STAGE_DIR="$PWD/bottle_stage/brians-office-suite/${VER}"
           mkdir -p "${STAGE_DIR}/bin" "${STAGE_DIR}/Applications"

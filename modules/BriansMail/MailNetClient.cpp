@@ -150,7 +150,10 @@ bool MailConnection::start_tls(const std::string& ca_file) {
     impl_->ssl = SSL_new(impl_->ctx);
     if (!impl_->ssl) return fail("TLS is not available");
     SSL_set_tlsext_host_name(impl_->ssl, impl_->host.c_str());
-    if (X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(impl_->ssl), impl_->host.c_str()) != 1) SSL_set1_host(impl_->ssl, impl_->host.c_str());
+    X509_VERIFY_PARAM* expected = SSL_get0_param(impl_->ssl);
+    if (X509_VERIFY_PARAM_set1_ip_asc(expected, impl_->host.c_str()) != 1 && X509_VERIFY_PARAM_set1_host(expected, impl_->host.c_str(), 0) != 1) {
+        return fail("The server name cannot be checked"); // Never connect without this check
+    }
     SSL_set_fd(impl_->ssl, static_cast<int>(impl_->fd));
     if (SSL_connect(impl_->ssl) != 1) {
         const long verify = SSL_get_verify_result(impl_->ssl);
